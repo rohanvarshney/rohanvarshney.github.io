@@ -236,7 +236,7 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('<ul class="hof-list">'), 'Hall Of Fame uses a bulletpoint list');
     assert.ok(!raasContent.includes('class="hof-card"'), 'Hall Of Fame does not use cards');
     assert.ok(raasContent.includes('Raas All Stars</a> Team Mixes (7)</h3>'), 'Has Raas All Stars Team Mixes (7) subsection');
-    assert.ok(raasContent.includes('<h3 class="hof-group-title">Competition Mixtapes (9)</h3>'), 'Has Competition Mixtapes (9) subsection');
+    assert.ok(raasContent.includes('<h3 class="hof-group-title">Competition Mixtapes (11)</h3>'), 'Has Competition Mixtapes (11) subsection');
     assert.strictEqual((raasContent.match(/<details class="hof-group">/g) || []).length, 2, 'Both Hall of Fame groups are collapsible <details> drawers starting closed');
     assert.strictEqual((raasContent.match(/<summary class="hof-group-summary">/g) || []).length, 2, 'Both Hall of Fame groups have <summary> headers');
     assert.ok(raasContent.includes('See more') && raasContent.includes('See less'), 'Hall of Fame collapsible groups have See more / See less labels');
@@ -247,15 +247,16 @@ test('raas/index.html structure and content', () => {
         ['UVA Hooraas (2021&ndash;22 &middot; Raas All Stars XIV)', 'hof-badge-mp3">MP3<'],
         ['GT Ramblin\' Raas (2021&ndash;22 &middot; Raas All Stars XIV)', 'hof-badge-mp3">MP3<'],
         ['GT Ramblin\' Raas (2022&ndash;23 &middot; Raas All Stars XV)', 'hof-badge-mp3">MP3<'],
-        ['Raas All Stars XII Mixtape (2019&ndash;20)', 'Full + 4 MP3s'],
-        ['Raas All Stars XIII: Raas Reboot Mixtape (2020&ndash;21)', 'Full + 3 MP3s'],
-        ['DTX Dandiya Mixtape (2021&ndash;22)', 'Full + 2 MP3s'],
-        ['Raas Rampage Mixtape (2021&ndash;22)', 'Full + 3 MP3s'],
-        ['Raas Collab (2021&ndash;22)', 'Full + 9 MP3s'],
-        ['Raas Rampage Mixtape (2022&ndash;23)', 'Full + 4 MP3s'],
-        ['Raas Collab (2022&ndash;23)', 'Full + 3 MP3s'],
-        ['Raas Chaos (2022&ndash;23)', '2 Track MP3s'],
-        ['Raas All Stars XV Album (2022&ndash;23)', '2 Track MP3s'],
+        ['Raas All Stars XII Mixtape (2020)', 'Full + 4 MP3s'],
+        ['Raas All Stars XIII: Raas Reboot Mixtape (2021)', 'Full + 3 MP3s'],
+        ['DTX Dandiya Mixtape (2022)', 'Full + 2 MP3s'],
+        ['Raas Rampage Mixtape (2022)', 'Full + 3 MP3s'],
+        ['Rangeelo Raas Mixtape (2022)', 'hof-badge-mp3">MP3<'],
+        ['Raas Collab (2022)', 'Full + 9 MP3s'],
+        ['Raas Rampage Mixtape (2023)', 'Full + 4 MP3s'],
+        ['Raas Collab (2023)', 'Full + 3 MP3s'],
+        ['Raas Chaos (2023)', '2 Track MP3s'],
+        ['Raas All Stars XV Album (2023)', '2 Track MP3s'],
     ]) {
         assert.ok(raasContent.includes(`<strong>${label}</strong>`), `Hall of Fame lists ${label}`);
         assert.ok(raasContent.includes(badge), `Hall of Fame marks MP3 status (${badge}) for ${label}`);
@@ -268,6 +269,43 @@ test('raas/index.html structure and content', () => {
         !raasContent.includes('SoundCloud Only'),
         'DSD 2022-23 links to SoundCloud'
     );
+    assert.ok(
+        raasContent.includes('href="https://soundcloud.com/djmawmba/ras-mixtape?in=user-478563090/sets/um"') &&
+        raasContent.includes('data-analytics-label="Raas All Stars XII Mixtape SoundCloud"'),
+        'Raas All Stars XII Mixtape links to SoundCloud'
+    );
+    assert.ok(
+        raasContent.includes('href="https://soundcloud.com/v_c_beats/dtx-dandiya-mixtape-2022-ft-dj-cub3d-rova"') &&
+        raasContent.includes('data-analytics-label="DTX Dandiya 2022 Mixtape SoundCloud"'),
+        'DTX Dandiya Mixtape (2022) links to SoundCloud'
+    );
+    assert.ok(
+        raasContent.includes('href="https://soundcloud.com/mirapedal/rangeelo-raas-2022-official-mixtape-ft-rova-rara?in=sckasturi/sets/raas-mixtapes-2022"') &&
+        raasContent.includes('data-analytics-label="Rangeelo Raas 2022 Mixtape SoundCloud"'),
+        'Rangeelo Raas Mixtape (2022) links to SoundCloud'
+    );
+    assert.ok(
+        raasContent.includes('href="https://soundcloud.com/mirapedal/the-raas-chaos-official-mixtape-ft-rova"') &&
+        raasContent.includes('data-analytics-label="Raas Chaos 2023 Mixtape SoundCloud"'),
+        'Raas Chaos (2023) links to SoundCloud'
+    );
+    assert.ok(
+        raasContent.includes('<strong>Raas All Stars XIV Album (2022)</strong>') &&
+        raasContent.includes('href="https://soundcloud.com/raasallstars/sets/raas-all-stars-xiv-album"') &&
+        raasContent.includes('data-analytics-label="Raas All Stars XIV Album SoundCloud"'),
+        'Raas All Stars XIV Album (2022) links to SoundCloud'
+    );
+    assert.ok(
+        raasContent.includes('href="https://soundcloud.com/raasallstars/sets/asmaan-official-ras-xv-album"') &&
+        raasContent.includes('data-analytics-label="Raas All Stars XV Album SoundCloud"'),
+        'Raas All Stars XV Album (2023) links to SoundCloud'
+    );
+    const themeAnnotations = [...raasContent.matchAll(/<span class="hof-theme">([^<]+)<\/span>/g)].map((m) => m[1]);
+    assert.deepStrictEqual(
+        themeAnnotations,
+        ['School', 'Jungle Book', 'Birthday', 'Minions', 'Medieval', 'Under The Sea', 'Halftime Show'],
+        'Annotates all 7 Raas All Stars team mixes with their themes in order'
+    );
     assert.strictEqual(
         (raasContent.match(/href="https:\/\/raasallstars\.com"/g) || []).length,
         3,
@@ -277,6 +315,7 @@ test('raas/index.html structure and content', () => {
     const hofLists = [...raasContent.matchAll(/<ul class="hof-list">([\s\S]*?)<\/ul>/g)];
     assert.strictEqual(hofLists.length, 2, 'Hall of Fame has 2 hof-list groups');
     assert.ok(hofLists.every((m) => !m[1].includes('&mdash;')), 'Hall Of Fame items omit descriptions after em dash');
+    assert.ok(!hofLists[1][1].includes('&ndash;'), 'Competition Mixtapes use single calendar years without two-year season spans');
     assert.ok(raasContent.includes('id="resources"'), 'Has Resources section');
     assert.ok(raasContent.includes('Resources'), 'Has Resources heading');
 
@@ -379,6 +418,12 @@ test('raas/index.html structure and content', () => {
         raasContent.includes('loading="lazy"') &&
         raasContent.includes('title="Spotify Embed: Raas &amp; Garba Playlist"'),
         'Has lazy-loaded Spotify playlist embed iframe with accessible title'
+    );
+    assert.ok(
+        raasContent.includes('<span class="resource-title">Raas All Stars SoundCloud</span>') &&
+        raasContent.includes('href="https://soundcloud.com/raasallstars"') &&
+        raasContent.includes('data-analytics-label="Raas All Stars Official SoundCloud" data-analytics-status="live"'),
+        'Has Raas All Stars SoundCloud resource card'
     );
     assert.ok(raasContent.includes('coming-soon-banner'), 'Has coming soon banner for unavailable links');
     assert.ok(raasContent.includes('src="../assets/logo.png"'), 'Has main logo');
