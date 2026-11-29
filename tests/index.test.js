@@ -546,6 +546,10 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(prodContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
     assert.ok(prodContent.includes('years of production and practice'), 'Production page highlights years of production and practice');
+    assert.ok(
+        prodContent.includes('Originals, remixes, mashups &amp; custom edits. <strong>Crafted with headphones, built for the speakers.</strong>'),
+        'Production hero lead uses updated copy'
+    );
 
     const prodWithoutFooter = prodContent.replace(/<footer[\s\S]*?<\/footer>/, '');
     assert.ok(
