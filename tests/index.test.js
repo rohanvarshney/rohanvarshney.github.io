@@ -570,6 +570,14 @@ test('production/index.html structure and content', () => {
         prodContent.includes('Show openers, mixtape intros, and custom soundtracks &amp; SFX for events, videos, and brands.'),
         'Intros & Sound Design card uses updated copy'
     );
+    const budgetSelectMatch = prodContent.match(/<select id="c-budget" name="budget">([\s\S]*?)<\/select>/);
+    assert.ok(budgetSelectMatch, 'Has #c-budget select');
+    const budgetOptions = [...budgetSelectMatch[1].matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map((m) => m[1]);
+    assert.deepStrictEqual(
+        budgetOptions,
+        ['&mdash;', 'Open to splits / collab', '$25', '$50', '$100', '$200', '$300', '$500', '$750', '$1,000+'],
+        'Budget dropdown lists expected Fibonacci-style progression up to $1,000+'
+    );
 
     const prodWithoutFooter = prodContent.replace(/<footer[\s\S]*?<\/footer>/, '');
     assert.ok(
