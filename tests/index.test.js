@@ -73,10 +73,10 @@ test('index.html structure and content', () => {
     const productionIndex = htmlContent.indexOf('data-analytics-label="Production"');
     const raasIndex = htmlContent.indexOf('data-analytics-label="Raas / Garba"');
     assert.ok(
-        djingIndex > portfolioIndex &&
-        productionIndex > djingIndex &&
-        raasIndex > productionIndex,
-        'Portfolio items appear in order: DJing -> Production -> Raas / Garba'
+        productionIndex > portfolioIndex &&
+        djingIndex > productionIndex &&
+        raasIndex > djingIndex,
+        'Portfolio items appear in order: Production -> DJing -> Raas / Garba'
     );
 
     // Portfolio & Projects Links and Coming Soon Banner
@@ -391,8 +391,13 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('<footer class="footer">'), 'Has semantic footer matching DJ/Production pages');
     assert.ok(raasContent.includes('class="footer-links"'), 'Footer has footer-links container');
     assert.ok(raasContent.includes('class="footer-social"'), 'Footer has footer-social container');
-    assert.ok(raasContent.includes('href="../dj/"'), 'Footer cross-links to DJing');
     assert.ok(raasContent.includes('href="../production/"'), 'Footer cross-links to Production');
+    assert.ok(raasContent.includes('href="../dj/"'), 'Footer cross-links to DJing');
+    assert.ok(
+        raasContent.indexOf('data-analytics-label="Footer Production"') <
+        raasContent.indexOf('data-analytics-label="Footer DJing"'),
+        'Raas footer links Production before DJing'
+    );
     assert.ok(
         raasContent.includes('class="footer-disclaimer"') &&
         raasContent.includes('non-monetized') &&
