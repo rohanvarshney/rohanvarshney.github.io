@@ -550,6 +550,26 @@ test('production/index.html structure and content', () => {
         prodContent.includes('Originals, remixes, mashups &amp; custom edits. <strong>Crafted with headphones, built for the speakers.</strong>'),
         'Production hero lead uses updated copy'
     );
+    assert.ok(
+        prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x?si=WoP-2OcWT6aess5ZswiUzA" target="_blank" rel="noopener noreferrer"\n            data-analytics-event="social_link_click" data-analytics-category="production" data-analytics-label="Hero Listen" data-analytics-status="live"'),
+        'Production Hero Listen button links to Spotify artist profile'
+    );
+    assert.ok(
+        prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x?si=WoP-2OcWT6aess5ZswiUzA" target="_blank" rel="noopener noreferrer"\n      data-analytics-event="social_link_click" data-analytics-category="production" data-analytics-label="Mobile Listen" data-analytics-status="live"'),
+        'Production Mobile Listen button links to Spotify artist profile'
+    );
+    assert.ok(!prodContent.includes('Start with the featured track.'), 'Removes static featured-track kicker copy');
+    assert.ok(
+        prodContent.includes('<span class="section-kicker">Press play on any track or browse by category.</span>'),
+        'Releases section uses evergreen kicker copy'
+    );
+    assert.ok(!prodContent.includes('Desi melodies over club-ready drums.'), 'Removes Desi melodies over club-ready drums sentence');
+    assert.ok(prodContent.includes('Official remixes for artists and musicians'), 'Remixes & Edits card targets artists and musicians');
+    assert.ok(prodContent.includes('Key-matched, tempo-locked mashups and transition segments'), 'Mashups for DJs card says transition segments');
+    assert.ok(
+        prodContent.includes('Show openers, mixtape intros, and custom soundtracks &amp; SFX for events, videos, and brands.'),
+        'Intros & Sound Design card uses updated copy'
+    );
 
     const prodWithoutFooter = prodContent.replace(/<footer[\s\S]*?<\/footer>/, '');
     assert.ok(
@@ -3290,4 +3310,245 @@ test('assets/js/portfolio.js tracks full audio player lifecycle, loop/continue a
     assert.strictEqual(raas.trackedEvents[2].name, 'raas_audio_complete');
     assert.strictEqual(raas.trackedEvents[3].name, 'raas_audio_play');
     assert.strictEqual(raas.trackedEvents[3].params.play_source, 'loop_auto');
+});
+
+test('arrangement bottom waveform renders 40 centered bars, follows arrangement stems, and switches to live playback', () => {
+    const prodHtml = fs.readFileSync(path.join(__dirname, '..', 'production', 'index.html'), 'utf8');
+    const cssContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+
+    const arrMetersMatch = prodHtml.match(/<div class="arr-meters" data-arr-waveform>([\s\S]*?)<\/div>/);
+    assert.ok(arrMetersMatch, 'production/index.html has .arr-meters[data-arr-waveform]');
+    const spanMatches = arrMetersMatch[1].match(/<span\b/g) || [];
+    assert.strictEqual(spanMatches.length, 40, 'production/index.html renders 40 bars inside .arr-meters');
+
+    assert.match(cssContent, /\.arr-meters\s*\{[^}]*align-items:\s*center;/, 'CSS centers .arr-meters bars');
+    assert.match(cssContent, /\.arr-meters span\s*\{[^}]*transform-origin:\s*center;/, 'CSS sets transform-origin: center on .arr-meters span');
+    assert.match(cssContent, /\.arr-meters\.is-dynamic span\s*\{[^}]*animation:\s*none;/, 'CSS disables fallback animation when .is-dynamic is active');
+
+    function createMockClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(cls) { set.add(cls); },
+            remove(cls) { set.delete(cls); },
+            contains(cls) { return set.has(cls); },
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (set.has(cls)) { set.delete(cls); return false; }
+                    set.add(cls); return true;
+                }
+                if (force) set.add(cls);
+                else set.delete(cls);
+                return Boolean(force);
+            },
+        };
+    }
+
+    function createEl(tag, { attrs = {}, classes = [], textContent = '', style = {} } = {}) {
+        const attrMap = Object.assign({}, attrs);
+        const listeners = {};
+        const children = [];
+        return {
+            tagName: tag.toUpperCase(),
+            style: Object.assign({}, style),
+            hidden: false,
+            children,
+            classList: createMockClassList(classes),
+            textContent,
+            clientWidth: 200,
+            getAttribute(name) {
+                return Object.prototype.hasOwnProperty.call(attrMap, name) ? attrMap[name] : null;
+            },
+            setAttribute(name, val) { attrMap[name] = String(val); },
+            removeAttribute(name) { delete attrMap[name]; },
+            hasAttribute(name) { return Object.prototype.hasOwnProperty.call(attrMap, name); },
+            addEventListener(type, fn) {
+                if (!listeners[type]) listeners[type] = [];
+                listeners[type].push(fn);
+            },
+            trigger(type, ev = {}) {
+                (listeners[type] || []).forEach((fn) => fn(Object.assign({ preventDefault() {} }, ev)));
+            },
+            querySelector(sel) {
+                if (sel === '.arr-label') return children.find((c) => c.classList.contains('arr-label')) || null;
+                if (sel === '.playhead') return children.find((c) => c.classList.contains('playhead')) || null;
+                if (sel === '[data-play-toggle]') return playBtn;
+                if (sel === '[data-waveform]') return playerWave;
+                if (sel === 'i') return playBtnIcon;
+                return null;
+            },
+            querySelectorAll(sel) {
+                if (sel === 'span') return children.filter((c) => c.tagName === 'SPAN');
+                if (sel === '.arr-lane') return children.filter((c) => c.classList.contains('arr-lane'));
+                if (sel === '.clip') return children.filter((c) => c.classList.contains('clip'));
+                return [];
+            },
+            closest(sel) {
+                if (sel === '.arrangement') return arrangement;
+                return null;
+            },
+            appendChild(child) { children.push(child); return child; },
+        };
+    }
+
+    // Build mock arrangement with 40 bars and lanes:
+    // Drop around 62.5%..99% (drums, bass, dhol, vox) vs sparse breakdown around 50%..62% (dhol, vox only)
+    const arrMeters = createEl('div', { classes: ['arr-meters'], attrs: { 'data-arr-waveform': '' } });
+    for (let i = 0; i < 40; i++) {
+        arrMeters.appendChild(createEl('span'));
+    }
+
+    const playhead = createEl('div', { classes: ['playhead'] });
+    const arrangement = createEl('div', { classes: ['arrangement'] });
+    arrangement.appendChild(playhead);
+    arrangement.appendChild(arrMeters);
+
+    function makeLane(label, clips) {
+        const lane = createEl('div', { classes: ['arr-lane'] });
+        lane.appendChild(createEl('span', { classes: ['arr-label'], textContent: label }));
+        for (const [left, width] of clips) {
+            lane.appendChild(createEl('span', { classes: ['clip'], style: { left: `${left}%`, width: `${width}%` } }));
+        }
+        arrangement.appendChild(lane);
+    }
+    makeLane('Drums', [[12.5, 37], [62.5, 37]]);
+    makeLane('Bass', [[25, 25], [62.5, 37]]);
+    makeLane('Dhol', [[0, 12], [50, 12], [75, 25]]);
+    makeLane('Synth', [[0, 50], [62.5, 12]]);
+    makeLane('Vox', [[12.5, 25], [50, 50]]);
+    makeLane('FX', [[46, 4], [96, 4]]);
+
+    // Mock audio player
+    const playBtnIcon = { className: 'fa fa-play' };
+    const playBtn = createEl('button', { attrs: { 'data-play-toggle': '' } });
+    const playerWave = createEl('div', {
+        attrs: {
+            'data-waveform': '',
+            'data-bars': '80',
+            'data-peaks': Array.from({ length: 80 }, () => 85).join(','),
+        },
+    });
+    const player = createEl('article', {
+        attrs: {
+            'data-audio-player': '',
+            'data-audio-base': '../assets/audio/',
+            'data-audio-file': 'mashups/western/move-like-i-do.mp3',
+            'data-track-title': 'Move Like I Do',
+            'data-track-duration': '2:52',
+        },
+    });
+
+    let domReadyHandler = null;
+    let rafCallback = null;
+    let playheadLeftPx = 150; // 75% (drop: Drums + Bass + Dhol + Vox)
+    const createdAudios = [];
+
+    function MockAudio() {
+        const listeners = {};
+        const inst = {
+            src: '',
+            preload: 'none',
+            loop: false,
+            paused: true,
+            ended: false,
+            currentTime: 10,
+            duration: 120,
+            addEventListener(type, fn) {
+                if (!listeners[type]) listeners[type] = [];
+                listeners[type].push(fn);
+            },
+            emit(type) { (listeners[type] || []).forEach((fn) => fn()); },
+            play() {
+                this.paused = false;
+                this.ended = false;
+                this.emit('playing');
+                return Promise.resolve();
+            },
+            pause() {
+                this.paused = true;
+                this.emit('pause');
+            },
+        };
+        createdAudios.push(inst);
+        return inst;
+    }
+
+    const sandbox = {
+        window: {
+            location: { href: 'https://rohanvarshney.github.io/production/', protocol: 'https:', origin: 'https://rohanvarshney.github.io' },
+            Audio: MockAudio,
+            requestAnimationFrame(cb) { rafCallback = cb; return 1; },
+            getComputedStyle(el, pseudo) {
+                if (el === playhead && pseudo === '::before') {
+                    return { left: `${playheadLeftPx}px` };
+                }
+                return {};
+            },
+        },
+        document: {
+            title: 'ROVA Production',
+            hidden: false,
+            body: { getAttribute() { return 'rohanvar@gmail.com'; } },
+            addEventListener(type, fn) { if (type === 'DOMContentLoaded') domReadyHandler = fn; },
+            querySelectorAll(sel) {
+                if (sel === '[data-arr-waveform]') return [arrMeters];
+                if (sel === '[data-audio-player]') return [player];
+                return [];
+            },
+            querySelector() { return null; },
+            createDocumentFragment() {
+                const children = [];
+                return { children, appendChild(c) { children.push(c); } };
+            },
+            createElement(tag) { return createEl(tag); },
+        },
+        navigator: { userAgent: 'Mozilla/5.0' },
+        performance: { now: () => 1000 },
+        Promise,
+        Math,
+        Date,
+        setTimeout,
+        clearTimeout,
+    };
+    sandbox.window.document = sandbox.document;
+    sandbox.window.navigator = sandbox.navigator;
+
+    vm.runInNewContext(portfolioJs, sandbox);
+    assert.ok(domReadyHandler, 'Registers DOMContentLoaded handler');
+    domReadyHandler();
+
+    assert.strictEqual(arrMeters.classList.contains('is-dynamic'), true, 'Adds .is-dynamic to .arr-meters');
+    assert.strictEqual(arrMeters.classList.contains('is-live'), false, 'Starts without .is-live when idle');
+
+    const initialScales = arrMeters.children.map((bar) => {
+        const m = String(bar.style.transform || '').match(/scaleY\(([0-9.]+)\)/);
+        assert.ok(m, 'Each bar has scaleY(...) transform');
+        return Number(m[1]);
+    });
+    const uniqueScales = new Set(initialScales);
+    assert.ok(uniqueScales.size >= 10, 'Initial 40 bars have varied non-repeating heights');
+
+    // Compare drop energy (75% = 150px) vs sparse breakdown (55% = 110px)
+    assert.ok(typeof rafCallback === 'function', 'Schedules requestAnimationFrame loop');
+    playheadLeftPx = 150;
+    for (let t = 1100; t <= 2100; t += 50) {
+        rafCallback(t);
+    }
+    const dropAvg = arrMeters.children.reduce((acc, b) => acc + Number(b.style.transform.match(/scaleY\(([0-9.]+)\)/)[1]), 0) / 40;
+
+    playheadLeftPx = 110;
+    for (let t = 2200; t <= 4200; t += 50) {
+        rafCallback(t);
+    }
+    const breakdownAvg = arrMeters.children.reduce((acc, b) => acc + Number(b.style.transform.match(/scaleY\(([0-9.]+)\)/)[1]), 0) / 40;
+    assert.ok(dropAvg > breakdownAvg, `Drop energy (${dropAvg.toFixed(3)}) exceeds breakdown energy (${breakdownAvg.toFixed(3)})`);
+
+    // Start playing a Releases track -> .is-live toggles on; pause -> toggles off
+    playBtn.trigger('click');
+    rafCallback(4300);
+    assert.strictEqual(arrMeters.classList.contains('is-live'), true, 'Adds .is-live when Releases track is playing');
+
+    createdAudios[0].pause();
+    rafCallback(4400);
+    assert.strictEqual(arrMeters.classList.contains('is-live'), false, 'Removes .is-live when Releases track is paused');
 });

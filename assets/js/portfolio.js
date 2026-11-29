@@ -20,6 +20,131 @@
 
   var toastTimeout;
 
+  var activeAudioState = {
+    isPlaying: false,
+    audio: null,
+    peaks: null,
+    analyser: null,
+    analyserData: null,
+    audioCtx: null,
+    analyserSourceAudio: null,
+    analyserBlocked: false,
+    silentAnalyserFrames: 0,
+  };
+
+  function canUseWebAudioAnalyser(url) {
+    if (!url || typeof window === 'undefined') {
+      return false;
+    }
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioCtx !== 'function') {
+      return false;
+    }
+    var loc = window.location;
+    if (!loc || (loc.protocol !== 'http:' && loc.protocol !== 'https:')) {
+      return false;
+    }
+    var ua = typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : '';
+    var isIOS = /iPad|iPhone|iPod/i.test(ua) || (ua.indexOf('Macintosh') !== -1 && typeof document !== 'undefined' && 'ontouchend' in document);
+    if (isIOS) {
+      return false;
+    }
+    try {
+      if (typeof URL === 'function' && loc.origin) {
+        return new URL(url, loc.href).origin === loc.origin;
+      }
+    } catch (e) {
+      return false;
+    }
+    return false;
+  }
+
+  function ensureAudioAnalyser(audioEl, url) {
+    if (!audioEl || activeAudioState.analyserBlocked || !canUseWebAudioAnalyser(url)) {
+      return;
+    }
+    try {
+      if (!activeAudioState.audioCtx) {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        activeAudioState.audioCtx = new AudioCtx();
+      }
+      if (activeAudioState.audioCtx.state === 'suspended' && typeof activeAudioState.audioCtx.resume === 'function') {
+        activeAudioState.audioCtx.resume().catch(function () {});
+      }
+      if (!activeAudioState.analyser) {
+        var analyser = activeAudioState.audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.65;
+        activeAudioState.analyser = analyser;
+        activeAudioState.analyserData = new Uint8Array(analyser.fftSize);
+      }
+      if (activeAudioState.analyserSourceAudio !== audioEl && typeof activeAudioState.audioCtx.createMediaElementSource === 'function') {
+        var source = activeAudioState.audioCtx.createMediaElementSource(audioEl);
+        source.connect(activeAudioState.analyser);
+        activeAudioState.analyser.connect(activeAudioState.audioCtx.destination);
+        activeAudioState.analyserSourceAudio = audioEl;
+      }
+    } catch (e) {
+      activeAudioState.analyserBlocked = true;
+    }
+  }
+
+  function sampleLiveAudioLevel(timeSec) {
+    if (!activeAudioState.isPlaying) {
+      return null;
+    }
+    if (
+      activeAudioState.analyser &&
+      activeAudioState.analyserData &&
+      !activeAudioState.analyserBlocked &&
+      activeAudioState.analyserSourceAudio === activeAudioState.audio
+    ) {
+      activeAudioState.analyser.getByteTimeDomainData(activeAudioState.analyserData);
+      var data = activeAudioState.analyserData;
+      var sumSq = 0;
+      var peak = 0;
+      for (var i = 0; i < data.length; i++) {
+        var norm = (data[i] - 128) / 128;
+        var abs = norm < 0 ? -norm : norm;
+        if (abs > peak) {
+          peak = abs;
+        }
+        sumSq += norm * norm;
+      }
+      var rms = Math.sqrt(sumSq / data.length);
+      if (peak > 0.002) {
+        activeAudioState.silentAnalyserFrames = 0;
+        var level = Math.min(1, rms * 2.8 + peak * 0.35);
+        return Math.max(0.1, Math.min(1, level));
+      }
+      activeAudioState.silentAnalyserFrames += 1;
+      if (activeAudioState.silentAnalyserFrames < 10) {
+        return 0.1;
+      }
+    }
+
+    var audioEl = activeAudioState.audio;
+    var peaks = activeAudioState.peaks;
+    var ratio = 0.5;
+    if (audioEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
+      ratio = Math.max(0, Math.min(1, (audioEl.currentTime || 0) / audioEl.duration));
+    }
+    var baseEnvelope = 0.55;
+    if (peaks && peaks.length) {
+      var pos = ratio * (peaks.length - 1);
+      var idx0 = Math.floor(pos);
+      var idx1 = Math.min(peaks.length - 1, idx0 + 1);
+      var frac = pos - idx0;
+      baseEnvelope = peaks[idx0] * (1 - frac) + peaks[idx1] * frac;
+    }
+    var ripple =
+      0.72 +
+      0.16 * Math.sin(timeSec * 14.3) +
+      0.1 * Math.sin(timeSec * 23.7 + 1.1) +
+      0.08 * Math.cos(timeSec * 37.1 + 2.4);
+    return Math.max(0.1, Math.min(1, baseEnvelope * ripple));
+  }
+
   function track(eventName, params) {
     if (typeof window.trackAnalyticsEvent === 'function') {
       window.trackAnalyticsEvent(eventName, params || {});
@@ -812,6 +937,9 @@
       function syncPlayState() {
         var isPlaying = Boolean(audio && !audio.paused && !audio.ended && loadedUrl === currentUrl);
         if (isPlaying) {
+          activeAudioState.isPlaying = true;
+          activeAudioState.audio = audio;
+          activeAudioState.peaks = parsePeaks(wave ? wave.getAttribute('data-peaks') : '');
           document.title = '\u25B6 ' + currentTitle + ' | ROVA';
           didSetDocTitle = true;
           if (typeof navigator !== 'undefined' && navigator.mediaSession) {
@@ -820,6 +948,9 @@
           updateMediaSessionMetadata();
           updateMediaSessionPosition();
         } else {
+          if (activeAudioState.audio === audio) {
+            activeAudioState.isPlaying = false;
+          }
           if (didSetDocTitle) {
             document.title = originalDocTitle;
             didSetDocTitle = false;
@@ -1032,6 +1163,7 @@
           );
           updateMediaSessionMetadata();
           registerMediaSessionHandlers();
+          ensureAudioAnalyser(instance, currentUrl);
           var playPromise = instance.play();
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(function (err) {
@@ -1442,6 +1574,210 @@
     });
   }
 
+  function initArrangementWaveform() {
+    var containers = document.querySelectorAll('[data-arr-waveform]');
+    if (!containers || !containers.length) {
+      return;
+    }
+
+    function parseClipStylePercent(clip, prop) {
+      var raw = '';
+      if (clip.style && clip.style[prop]) {
+        raw = String(clip.style[prop]);
+      } else if (typeof clip.getAttribute === 'function') {
+        var styleAttr = clip.getAttribute('style') || '';
+        var match = styleAttr.match(new RegExp(prop + '\\s*:\\s*([0-9.]+)%', 'i'));
+        if (match) {
+          raw = match[1];
+        }
+      }
+      var num = parseFloat(raw);
+      return isFinite(num) ? num : 0;
+    }
+
+    function parseArrangementLanes(arrangementEl) {
+      var lanes = [];
+      if (!arrangementEl || !arrangementEl.querySelectorAll) {
+        return lanes;
+      }
+      arrangementEl.querySelectorAll('.arr-lane').forEach(function (laneEl) {
+        var labelEl = laneEl.querySelector('.arr-label');
+        var name = labelEl ? labelEl.textContent.trim().toLowerCase() : '';
+        var clips = [];
+        laneEl.querySelectorAll('.clip').forEach(function (clipEl) {
+          var left = parseClipStylePercent(clipEl, 'left');
+          var width = parseClipStylePercent(clipEl, 'width');
+          if (width > 0) {
+            clips.push({ start: left, end: left + width });
+          }
+        });
+        if (name && clips.length) {
+          lanes.push({ name: name, clips: clips });
+        }
+      });
+      return lanes;
+    }
+
+    function getClipOverlap(clips, pct) {
+      for (var i = 0; i < clips.length; i++) {
+        if (pct >= clips[i].start && pct <= clips[i].end) {
+          var len = clips[i].end - clips[i].start;
+          return len > 0 ? (pct - clips[i].start) / len : 0;
+        }
+      }
+      return -1;
+    }
+
+    function sampleArrangementLevel(lanes, phase, timeSec) {
+      var pct = ((phase % 1) + 1) % 1 * 100;
+      var beatPhase = (phase * 16) % 1;
+      var barBeat = Math.floor(phase * 16) % 4;
+      var energy = 0.06;
+
+      for (var i = 0; i < lanes.length; i++) {
+        var lane = lanes[i];
+        var clipProg = getClipOverlap(lane.clips, pct);
+        if (clipProg < 0) {
+          continue;
+        }
+        if (lane.name === 'drums') {
+          var kick = Math.exp(-beatPhase * 5.5) * 0.42;
+          var snare = (barBeat === 1 || barBeat === 3) ? Math.exp(-beatPhase * 6.5) * 0.24 : 0;
+          var hat = Math.pow(Math.sin(beatPhase * Math.PI), 2) * 0.09;
+          energy += 0.14 + kick + snare + hat;
+        } else if (lane.name === 'bass') {
+          var sidechain = 0.35 + 0.65 * Math.min(1, beatPhase * 2.1);
+          energy += 0.24 * sidechain;
+        } else if (lane.name === 'dhol') {
+          var eighth = (phase * 32) % 1;
+          var dholHit = Math.exp(-eighth * 4.5) * (0.18 + 0.1 * Math.sin(phase * Math.PI * 12));
+          energy += 0.1 + dholHit;
+        } else if (lane.name === 'synth') {
+          var swell = 0.65 + 0.35 * Math.sin(phase * Math.PI * 6 + 0.4);
+          energy += 0.17 * swell;
+        } else if (lane.name === 'vox') {
+          var phrase = 0.5 + 0.5 * Math.sin(phase * Math.PI * 10 + 0.7);
+          var breath = Math.sin(phase * Math.PI * 22) > -0.65 ? 1 : 0.35;
+          energy += (0.11 + 0.16 * phrase) * breath;
+        } else if (lane.name === 'fx') {
+          energy += 0.08 + 0.28 * clipProg;
+        } else {
+          energy += 0.12;
+        }
+      }
+
+      var organic = 1 + 0.08 * Math.sin(timeSec * 9.7) + 0.05 * Math.cos(timeSec * 17.3);
+      var shaped = Math.tanh(energy * organic * 1.15);
+      return Math.max(0.08, Math.min(1, shaped));
+    }
+
+    containers.forEach(function (container) {
+      var bars = container.querySelectorAll ? Array.prototype.slice.call(container.querySelectorAll('span')) : [];
+      if (!bars.length) {
+        return;
+      }
+
+      if (container.classList) {
+        container.classList.add('is-dynamic');
+      }
+
+      var arrangementEl = container.closest ? container.closest('.arrangement') : null;
+      var playheadEl = arrangementEl && arrangementEl.querySelector ? arrangementEl.querySelector('.playhead') : null;
+      var lanes = parseArrangementLanes(arrangementEl);
+      var barCount = bars.length;
+      var history = [];
+      var displayed = [];
+      var nowFn = typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? function () { return performance.now(); }
+        : function () { return Date.now(); };
+      var startTime = nowFn();
+      var stepMs = 42;
+      var cycleMs = 9000;
+
+      function readPlayheadPhase(nowMs) {
+        if (playheadEl && typeof window.getComputedStyle === 'function') {
+          var trackWidth = playheadEl.clientWidth || 0;
+          if (trackWidth > 0) {
+            try {
+              var style = window.getComputedStyle(playheadEl, '::before');
+              if (style && style.left) {
+                var leftPx = parseFloat(style.left);
+                if (isFinite(leftPx)) {
+                  var normalized = leftPx / trackWidth;
+                  if (normalized >= 0 && normalized <= 1) {
+                    return normalized;
+                  }
+                }
+              }
+            } catch (e) {}
+          }
+        }
+        return (((nowMs - startTime) % cycleMs) + cycleMs) % cycleMs / cycleMs;
+      }
+
+      function renderBars() {
+        for (var i = 0; i < barCount; i++) {
+          var val = Math.max(0.08, Math.min(1, displayed[i]));
+          bars[i].style.transform = 'scaleY(' + val.toFixed(3) + ')';
+          bars[i].style.opacity = (0.45 + 0.55 * val).toFixed(2);
+        }
+      }
+
+      var initialPhase = readPlayheadPhase(startTime);
+      for (var i = 0; i < barCount; i++) {
+        var offsetSteps = barCount - 1 - i;
+        var histPhase = (((initialPhase - (offsetSteps * stepMs) / cycleMs) % 1) + 1) % 1;
+        var histTimeSec = (startTime - offsetSteps * stepMs) / 1000;
+        var level = sampleArrangementLevel(lanes, histPhase, histTimeSec);
+        history.push(level);
+        displayed.push(level);
+      }
+      renderBars();
+
+      if (typeof window.requestAnimationFrame !== 'function') {
+        return;
+      }
+
+      var isVisible = true;
+      if (typeof window.IntersectionObserver === 'function') {
+        var visObserver = new window.IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            isVisible = entry.isIntersecting;
+          });
+        });
+        visObserver.observe(container);
+      }
+
+      var lastStepTime = startTime;
+      function tick(nowMs) {
+        if (!document.hidden && isVisible) {
+          var liveLevel = sampleLiveAudioLevel(nowMs / 1000);
+          var isLive = liveLevel !== null;
+          if (container.classList) {
+            container.classList.toggle('is-live', isLive);
+          }
+
+          if (nowMs - lastStepTime >= stepMs) {
+            lastStepTime = nowMs;
+            var nextSample = isLive
+              ? liveLevel
+              : sampleArrangementLevel(lanes, readPlayheadPhase(nowMs), nowMs / 1000);
+            history.shift();
+            history.push(nextSample);
+          }
+
+          for (var j = 0; j < barCount; j++) {
+            displayed[j] += (history[j] - displayed[j]) * 0.35;
+          }
+          renderBars();
+        }
+        window.requestAnimationFrame(tick);
+      }
+
+      window.requestAnimationFrame(tick);
+    });
+  }
+
   function initYear() {
     document.querySelectorAll('[data-year]').forEach(function (el) {
       el.textContent = String(new Date().getFullYear());
@@ -1460,6 +1796,7 @@
     initFilters();
     initNav();
     initReveal();
+    initArrangementWaveform();
     initYear();
   });
 })();

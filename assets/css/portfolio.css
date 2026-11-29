@@ -2218,30 +2218,55 @@ details.faq .faq-body {
 }
 
 .arr-meters {
+  position: relative;
   display: flex;
-  gap: 4px;
-  align-items: flex-end;
-  height: 34px;
+  gap: 2px;
+  align-items: center;
+  height: 40px;
   margin-top: 14px;
+  padding: 2px 0;
+}
+
+.arr-meters::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  transition: background-color 0.25s ease;
+}
+
+.arr-meters.is-live::before {
+  background: rgba(255, 77, 109, 0.28);
 }
 
 .arr-meters span {
+  position: relative;
+  z-index: 1;
   flex: 1;
+  min-width: 1px;
   height: 100%;
-  background: linear-gradient(to top, var(--red), #ff7a93 70%, #ffd166);
-  border-radius: 2px;
+  background: linear-gradient(to bottom, #ffd166 0%, #ff7a93 20%, var(--red) 50%, #ff7a93 80%, #ffd166 100%);
+  border-radius: 999px;
   animation: meter 1.2s ease-in-out infinite alternate;
-  transform-origin: bottom;
-  will-change: transform;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.arr-meters.is-dynamic span {
+  animation: none;
 }
 
 @keyframes meter {
   from {
-    transform: scaleY(0.2);
+    transform: scaleY(0.14);
   }
 
   to {
-    transform: scaleY(1);
+    transform: scaleY(0.95);
   }
 }
 
