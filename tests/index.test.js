@@ -264,8 +264,9 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('<strong>Dirty South Dandiya (2022&ndash;23 &middot; Raas All Stars XV)</strong>'), 'Hall of Fame lists DSD 2022-23');
     assert.ok(
         raasContent.includes('href="https://soundcloud.com/arunabh-chaudhuri/dirty-south-dandiya-ras-xv-2023-1st-place-ft-rova-1"') &&
-        raasContent.includes('SoundCloud Only &nearr;'),
-        'DSD 2022-23 links to SoundCloud Only'
+        /\bSoundCloud\b/.test(raasContent) &&
+        !raasContent.includes('SoundCloud Only'),
+        'DSD 2022-23 links to SoundCloud'
     );
     assert.strictEqual(
         (raasContent.match(/href="https:\/\/raasallstars\.com"/g) || []).length,
