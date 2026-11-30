@@ -744,7 +744,7 @@
 
       function resolveMediaArtworkUrl() {
         var coverImg = coverEl && coverEl.querySelector ? coverEl.querySelector('img') : null;
-        var rawSrc = (coverImg && coverImg.getAttribute && coverImg.getAttribute('src')) || '../assets/logo.png';
+        var rawSrc = (coverImg && coverImg.getAttribute && coverImg.getAttribute('src')) || '../assets/logo-transparent.png';
         if (!rawSrc) {
           return '';
         }

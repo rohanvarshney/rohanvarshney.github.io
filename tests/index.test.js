@@ -426,7 +426,7 @@ test('raas/index.html structure and content', () => {
         'Has Raas All Stars SoundCloud resource card'
     );
     assert.ok(raasContent.includes('coming-soon-banner'), 'Has coming soon banner for unavailable links');
-    assert.ok(raasContent.includes('src="../assets/logo.png"'), 'Has main logo');
+    assert.ok(raasContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo');
     assert.ok(raasContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo');
     assert.ok(raasContent.includes('<nav class="topnav"'), 'Has sticky top navigation header');
     assert.ok(raasContent.includes('href="#statistics"'), 'Topnav links to Statistics section');
@@ -475,7 +475,7 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('data-bio-tab="long"'), 'Has long bio tab');
     assert.ok(djContent.includes('class="dj-rig"'), 'Has live DJ rig visual');
     assert.ok(!djContent.includes('Press photo placeholder'), 'Replaces static press photo placeholder');
-    assert.ok(djContent.includes('src="../assets/logo.png"'), 'Has main logo in header');
+    assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(djContent.includes('href="../production/"'), 'Cross-links to Production');
     assert.ok(djContent.includes('href="../raas/"'), 'Cross-links to Raas / Garba');
@@ -578,7 +578,7 @@ test('production/index.html structure and content', () => {
         'Defaults top-level release filter to Originals'
     );
     assert.ok(prodContent.includes('class="arrangement"'), 'Has studio arrangement DAW visual');
-    assert.ok(prodContent.includes('src="../assets/logo.png"'), 'Has main logo in header');
+    assert.ok(prodContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(prodContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
     assert.ok(prodContent.includes('href="../raas/"'), 'Cross-links to Raas / Garba');
@@ -1268,7 +1268,7 @@ test('assets/js/analytics.js tracks click and middle-click (auxclick) with norma
     const subpageScenario = runAnalyticsScenario('https://rohanvarshney.github.io/raas/', [
         { attrs: { href: '../dj/', 'data-analytics-event': 'portfolio_link_click', 'data-analytics-label': 'Footer DJing' } },
         { attrs: { href: '../', 'data-analytics-event': 'navigation_click', 'data-analytics-label': 'Home' } },
-        { attrs: { href: '../assets/logo.png', 'data-analytics-event': 'press_download', 'data-analytics-label': 'Logo PNG' } },
+        { attrs: { href: '../assets/logo-transparent.png', 'data-analytics-event': 'press_download', 'data-analytics-label': 'Logo PNG' } },
         { attrs: { href: '#statistics', 'data-analytics-event': 'navigation_click', 'data-analytics-label': 'Nav Statistics' } },
         { attrs: { href: 'mailto:rohanvar@gmail.com?subject=DJ%20Booking', 'data-analytics-event': 'contact_click', 'data-analytics-label': 'Booking Email' } },
     ]);
@@ -1280,7 +1280,7 @@ test('assets/js/analytics.js tracks click and middle-click (auxclick) with norma
         [
             'https://rohanvarshney.github.io/dj/',
             'https://rohanvarshney.github.io/',
-            'https://rohanvarshney.github.io/assets/logo.png',
+            'https://rohanvarshney.github.io/assets/logo-transparent.png',
             '#statistics',
             'mailto:rohanvar@gmail.com?subject=DJ%20Booking',
         ],
@@ -2528,7 +2528,7 @@ test('assets/js/portfolio.js syncs song title and controls to Media Session and 
     assert.strictEqual(prod.mediaSession.metadata.album, 'ROVA Production', 'Sets mediaSession.metadata.album for production');
     assert.strictEqual(
         prod.mediaSession.metadata.artwork[0].src,
-        'https://rohanvarshney.github.io/assets/logo.png',
+        'https://rohanvarshney.github.io/assets/logo-transparent.png',
         'Resolves fallback artwork URL relative to page'
     );
     assert.strictEqual(prod.sandbox.document.title, '▶ Airplanes × 9:45 | ROVA', 'Updates document.title while playing');
