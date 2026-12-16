@@ -1905,9 +1905,10 @@ details.faq .faq-body {
 }
 
 .release .cover {
-  font-size: 0.6rem;
+  font-size: 0.55rem;
+  letter-spacing: 0.04em;
   line-height: 1.15;
-  padding: 6px;
+  padding: 5px;
   border-radius: 8px;
 }
 
@@ -2639,6 +2640,11 @@ details.faq .faq-body {
 
   .release {
     grid-template-columns: 48px 1fr;
+  }
+
+  .release .cover {
+    font-size: 0.48rem;
+    letter-spacing: 0.02em;
   }
 
   .release-links {

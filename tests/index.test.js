@@ -460,7 +460,8 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('<!DOCTYPE html>'), 'Has doctype declaration');
     assert.ok(djContent.includes('<title>DJ ROVA — Bookings | Rohan Varshney</title>'), 'Has correct title');
     assert.ok(djContent.includes('data-contact-email='), 'Has data-contact-email attribute');
-    assert.ok(djContent.includes('id="listen"'), 'Has Listen section');
+    assert.ok(djContent.includes('id="sound"'), 'Has Sound section');
+    assert.ok(!djContent.includes('id="listen"'), 'Removes Listen section');
     assert.ok(djContent.includes('id="events"'), 'Has Events section');
     assert.ok(djContent.includes('id="gigs"'), 'Has Gigs section');
     assert.ok(djContent.includes('id="press"'), 'Has Press Kit section');
@@ -470,7 +471,11 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('data-share'), 'Has share button');
     assert.ok(djContent.includes('title="Copy page URL"'), 'DJ share button advertises copying the page URL');
     assert.ok(djContent.includes('id="coming-soon-banner"'), 'DJ page has toast banner element');
-    assert.ok(djContent.includes('data-waveform'), 'Has waveform visual');
+    assert.ok(!djContent.includes('data-waveform'), 'Removes placeholder waveform visual');
+    assert.ok(!djContent.includes('class="player"'), 'Removes featured mix player placeholder');
+    assert.ok(!djContent.includes('mix-card'), 'Removes mix card placeholders');
+    assert.ok(!djContent.includes('Brooklyn After Hours'), 'Removes Brooklyn After Hours placeholder set');
+    assert.ok(!djContent.includes('Mixcloud'), 'Removes Mixcloud placeholder link');
     assert.ok(djContent.includes('data-bio-tab="short"'), 'Has short bio tab');
     assert.ok(djContent.includes('data-bio-tab="long"'), 'Has long bio tab');
     assert.ok(djContent.includes('class="dj-rig"'), 'Has live DJ rig visual');
