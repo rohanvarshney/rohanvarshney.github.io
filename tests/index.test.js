@@ -38,6 +38,9 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('href="https://www.instagram.com/rohanvar"'), 'Has Instagram link');
     assert.ok(htmlContent.includes('href="https://open.spotify.com/user/rohanvar'), 'Has Spotify link');
     assert.ok(htmlContent.includes('href="https://beliapp.co/app/rohanvar"'), 'Has Beli app link');
+    assert.ok(htmlContent.includes('href="/culture/"'), 'Has Culture Card link');
+    assert.ok(htmlContent.includes('data-analytics-label="Culture Card"'), 'Labels Culture Card in Projects');
+    assert.ok(htmlContent.includes('fa-credit-card'), 'Uses credit card icon for Culture Card');
     
     // Sections and Taglines
     assert.ok(htmlContent.includes('Professional'), 'Has Professional section');
@@ -160,7 +163,7 @@ test('index.html structure and content', () => {
     }
 
     const indexAnchors = htmlContent.match(/<a\b[^>]*>/gi) || [];
-    assert.strictEqual(indexAnchors.length, 11, 'Homepage has all 11 icon links');
+    assert.strictEqual(indexAnchors.length, 12, 'Homepage has all 12 icon links');
     for (const tag of indexAnchors) {
         assert.ok(
             !/\btitle=/.test(tag),
@@ -563,6 +566,34 @@ test('dj/index.html structure and content', () => {
     for (const token of leftoverPlaceholders) {
         assert.ok(!djContent.includes(token), `Removes leftover placeholder token: ${token}`);
     }
+});
+
+test('culture/index.html structure and content', () => {
+    const culturePath = path.join(__dirname, '..', 'culture', 'index.html');
+    const cultureContent = fs.readFileSync(culturePath, 'utf8');
+
+    assert.ok(cultureContent.includes('<!DOCTYPE html>'), 'Has doctype declaration');
+    assert.ok(cultureContent.includes('<title>Culture Credential — Rohan Varshney | ROVA</title>'), 'Has correct title');
+    assert.ok(cultureContent.includes('class="cred-card"'), 'Has Culture Credential card visual');
+    assert.ok(cultureContent.includes('data-filter-group="#culture-grid"'), 'Has category filter chips');
+    assert.ok(cultureContent.includes('data-share'), 'Has share button');
+    assert.ok(cultureContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
+    assert.ok(cultureContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
+
+    const categories = [
+        'Top Albums of All Time',
+        'Cuisines',
+        'Concerts',
+        'Movies',
+        'TV Shows',
+        'Cities',
+    ];
+    for (const category of categories) {
+        assert.ok(cultureContent.includes(category), `Includes ${category} category`);
+    }
+
+    assert.strictEqual((cultureContent.match(/class="tile culture-card"/g) || []).length, 6, 'Renders 6 category cards');
+    assert.strictEqual((cultureContent.match(/class="culture-item"/g) || []).length, 18, 'Renders 3 ranked items per category (18 total)');
 });
 
 test('production/index.html structure and content', () => {
