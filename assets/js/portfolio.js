@@ -744,7 +744,7 @@
 
       function resolveMediaArtworkUrl() {
         var coverImg = coverEl && coverEl.querySelector ? coverEl.querySelector('img') : null;
-        var rawSrc = (coverImg && coverImg.getAttribute && coverImg.getAttribute('src')) || '../assets/logo-transparent.png';
+        var rawSrc = (coverImg && coverImg.getAttribute && coverImg.getAttribute('src')) || '../assets/img/media-artwork.png';
         if (!rawSrc) {
           return '';
         }
@@ -768,6 +768,9 @@
           var entry = { src: artworkUrl };
           if (/\.png(\?|$)/i.test(artworkUrl)) {
             entry.type = 'image/png';
+          }
+          if (artworkUrl.indexOf('media-artwork.png') !== -1) {
+            entry.sizes = '512x512';
           }
           artwork.push(entry);
         }

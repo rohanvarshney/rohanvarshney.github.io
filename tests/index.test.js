@@ -2533,8 +2533,13 @@ test('assets/js/portfolio.js syncs song title and controls to Media Session and 
     assert.strictEqual(prod.mediaSession.metadata.album, 'ROVA Production', 'Sets mediaSession.metadata.album for production');
     assert.strictEqual(
         prod.mediaSession.metadata.artwork[0].src,
-        'https://rohanvarshney.github.io/assets/logo-transparent.png',
-        'Resolves fallback artwork URL relative to page'
+        'https://rohanvarshney.github.io/assets/img/media-artwork.png',
+        'Resolves fallback square signature artwork URL relative to page'
+    );
+    assert.strictEqual(
+        prod.mediaSession.metadata.artwork[0].sizes,
+        '512x512',
+        'Includes 512x512 square dimensions on Media Session artwork'
     );
     assert.strictEqual(prod.sandbox.document.title, '▶ Airplanes × 9:45 | ROVA', 'Updates document.title while playing');
     assert.ok(prod.positionStates.length >= 1, 'Reports duration/position to mediaSession.setPositionState');
