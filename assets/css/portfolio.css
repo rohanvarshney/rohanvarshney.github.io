@@ -2564,12 +2564,116 @@ details.faq .faq-body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 36px 24px 80px;
 }
 
 .culture-stage .cred-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 880px;
+  padding: 30px 34px;
+  gap: 20px;
+}
+
+.cred-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cred-cat {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(208, 208, 208, 0.75);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cred-cat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.cred-cat-title {
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+.cred-cat-title i {
+  color: var(--red);
+  font-size: 0.82rem;
+}
+
+.cred-cat-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red);
+  font-weight: 700;
+}
+
+.cred-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cred-pick {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.cred-pick-rank {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.cred-pick-title {
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.cred-pick-note {
+  font-size: 0.72rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 720px) {
+  .culture-stage {
+    padding: 20px 14px 80px;
+  }
+
+  .culture-stage .cred-card {
+    padding: 22px 18px;
+    gap: 16px;
+  }
+
+  .cred-picks {
+    grid-template-columns: 1fr;
+  }
 }
 
 .culture-download-btn {

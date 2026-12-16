@@ -1972,6 +1972,91 @@
       });
     }
 
+    // Categories grid (.cred-cat)
+    card.querySelectorAll('.cred-cat').forEach(function (catEl) {
+      var catRect = relRect(catEl);
+      ctx.save();
+      roundedRectPath(ctx, catRect.x, catRect.y, catRect.width, catRect.height, 10);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(208, 208, 208, 0.75)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+
+      var headEl = catEl.querySelector('.cred-cat-head');
+      if (headEl) {
+        var headRect = relRect(headEl);
+        ctx.save();
+        ctx.strokeStyle = '#d0d0d0';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(headRect.x, headRect.y + headRect.height - 0.5);
+        ctx.lineTo(headRect.x + headRect.width, headRect.y + headRect.height - 0.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      var titleEl = catEl.querySelector('.cred-cat-title');
+      if (titleEl) {
+        var titleRect = relRect(titleEl);
+        var iconEl = titleEl.querySelector('i');
+        var textOffsetX = iconEl ? iconEl.getBoundingClientRect().width + 7 : 0;
+        if (iconEl) {
+          var iconRect = relRect(iconEl);
+          ctx.fillStyle = '#dc143c';
+          ctx.beginPath();
+          ctx.arc(iconRect.x + iconRect.width / 2, iconRect.y + iconRect.height / 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.font = getComputedFont(titleEl, '700 14px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif');
+        ctx.fillStyle = '#000000';
+        ctx.textAlign = 'left';
+        ctx.fillText(titleEl.textContent.trim(), titleRect.x + textOffsetX, titleRect.y);
+      }
+
+      var countEl = catEl.querySelector('.cred-cat-count');
+      if (countEl) {
+        var countRect = relRect(countEl);
+        ctx.font = getComputedFont(countEl, '700 10.4px ui-monospace, SFMono-Regular, Menlo, monospace');
+        ctx.fillStyle = '#dc143c';
+        ctx.textAlign = 'right';
+        ctx.fillText(countEl.textContent.trim().toUpperCase(), countRect.x + countRect.width, countRect.y);
+      }
+
+      catEl.querySelectorAll('.cred-pick').forEach(function (pickEl) {
+        var rankEl = pickEl.querySelector('.cred-pick-rank');
+        if (rankEl) {
+          var rankRect = relRect(rankEl);
+          ctx.font = getComputedFont(rankEl, '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace');
+          ctx.fillStyle = '#dc143c';
+          ctx.textAlign = 'left';
+          ctx.fillText(rankEl.textContent.trim(), rankRect.x, rankRect.y);
+        }
+
+        var pickTitleEl = pickEl.querySelector('.cred-pick-title');
+        if (pickTitleEl) {
+          var pickTitleRect = relRect(pickTitleEl);
+          ctx.font = getComputedFont(pickTitleEl, '600 13.4px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif');
+          ctx.fillStyle = '#000000';
+          ctx.textAlign = 'left';
+          var titleLh = parseFloat(window.getComputedStyle(pickTitleEl).lineHeight) || 17;
+          drawWrappedText(ctx, pickTitleEl.textContent.trim(), pickTitleRect.x, pickTitleRect.y, pickTitleRect.width + 2, titleLh);
+        }
+
+        var pickNoteEl = pickEl.querySelector('.cred-pick-note');
+        if (pickNoteEl) {
+          var pickNoteRect = relRect(pickNoteEl);
+          ctx.font = getComputedFont(pickNoteEl, '400 11.5px Courier New, Monaco, monospace');
+          ctx.fillStyle = '#666666';
+          ctx.textAlign = 'left';
+          var noteLh = parseFloat(window.getComputedStyle(pickNoteEl).lineHeight) || 15;
+          drawWrappedText(ctx, pickNoteEl.textContent.trim(), pickNoteRect.x, pickNoteRect.y, pickNoteRect.width + 2, noteLh);
+        }
+      });
+    });
+
     // Stamp (rotated -3deg)
     var stampEl = card.querySelector('.cred-stamp');
     if (stampEl) {

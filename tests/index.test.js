@@ -579,6 +579,21 @@ test('culture/index.html structure and content', () => {
     assert.ok(!cultureContent.includes('<footer'), 'Removes footer');
     assert.ok(cultureContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(cultureContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
+
+    const categories = [
+        'Top Albums of All Time',
+        'Cuisines',
+        'Concerts',
+        'Movies',
+        'TV Shows',
+        'Cities',
+    ];
+    for (const category of categories) {
+        assert.ok(cultureContent.includes(category), `Includes ${category} category`);
+    }
+
+    assert.strictEqual((cultureContent.match(/class="cred-cat"/g) || []).length, 6, 'Renders 6 category cards inside credential card');
+    assert.strictEqual((cultureContent.match(/class="cred-pick"/g) || []).length, 18, 'Renders 3 ranked items per category (18 total)');
 });
 
 test('production/index.html structure and content', () => {
