@@ -487,6 +487,8 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('data-bio-tab="short"'), 'Has short bio tab');
     assert.ok(djContent.includes('data-bio-tab="long"'), 'Has long bio tab');
     assert.ok(djContent.includes('class="dj-rig"'), 'Has live DJ rig visual');
+    assert.ok(djContent.includes('src="../assets/img/faces/dj1.JPG"'), 'Deck A displays dj1.JPG artwork');
+    assert.ok(djContent.includes('src="../assets/img/faces/dj2.JPG"'), 'Deck B displays dj2.JPG artwork');
     assert.ok(!djContent.includes('Press photo placeholder'), 'Replaces static press photo placeholder');
     assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');

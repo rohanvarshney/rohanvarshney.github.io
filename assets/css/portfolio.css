@@ -564,6 +564,88 @@ img {
   min-width: 0;
 }
 
+.dj-deck-panel {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 5px;
+  margin-bottom: 10px;
+}
+
+.dj-deck.is-a .dj-deck-panel {
+  border-color: rgba(220, 20, 60, 0.42);
+  box-shadow: 0 8px 20px -12px rgba(220, 20, 60, 0.65);
+}
+
+.dj-deck.is-b .dj-deck-panel {
+  border-color: rgba(0, 194, 168, 0.38);
+  box-shadow: 0 8px 20px -12px rgba(0, 194, 168, 0.55);
+}
+
+.dj-deck-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #0e0e0e;
+}
+
+.dj-deck-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.dj-art-tag {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(12, 12, 14, 0.78);
+  backdrop-filter: blur(4px);
+  font-family: var(--sans);
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.dj-deck.is-a .dj-art-tag {
+  color: #ff7a93;
+}
+
+.dj-deck.is-b .dj-art-tag {
+  color: #5ef2dc;
+}
+
+.dj-deck-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 2px 1px;
+  font-size: 0.54rem;
+}
+
+.dj-deck-song {
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dj-deck-bpm {
+  color: rgba(255, 255, 255, 0.5);
+  font-family: var(--mono);
+  flex-shrink: 0;
+}
+
 .dj-platter {
   position: relative;
   width: 100%;
