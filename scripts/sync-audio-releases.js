@@ -205,7 +205,7 @@ const CURATED_TRACKS = {
 
   // Performances
   'performances/zerena-time-to-disco.mp3': {
-    title: 'Zerena — Time To Disco',
+    title: 'zerena (disco time)',
     description: "It's The Time To Disco (Vasundhara Das, KK, Shaan & Loy Mendonsa) · Custom Stage Routine",
   },
 };
