@@ -597,6 +597,21 @@ test('culture/index.html structure and content', () => {
 
     assert.strictEqual((cultureContent.match(/class="cred-cat"/g) || []).length, 6, 'Renders 6 category cards inside credential card');
     assert.strictEqual((cultureContent.match(/class="cred-pick"/g) || []).length, 18, 'Renders 3 ranked items per category (18 total)');
+    assert.ok(cultureContent.includes('Fred again.. &middot; 2022'), 'Includes Actual Life 3 artist and year');
+    assert.ok(cultureContent.includes('KSHMR &middot; 2021'), 'Includes Harmonica Andromeda artist and year');
+    assert.ok(cultureContent.includes('Frank Ocean &middot; 2016'), 'Includes Blonde artist and year');
+    assert.ok(!cultureContent.includes('Late-night Brooklyn staple'), 'Removes vibe annotation from Actual Life 3');
+    assert.ok(!cultureContent.includes('Cinematic &amp; orchestral'), 'Removes vibe annotation from Harmonica Andromeda');
+    assert.ok(!cultureContent.includes('Zero skips, ever'), 'Removes vibe annotation from Blonde');
+
+    const cssContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    const cultureCssStart = cssContent.indexOf('/* ---------- Culture Credential (/culture/) ---------- */');
+    const cultureCssEnd = cssContent.indexOf('.culture-home-link', cultureCssStart);
+    assert.ok(cultureCssStart !== -1 && cultureCssEnd !== -1, 'Finds Culture Credential CSS section');
+    const cultureCss = cssContent.slice(cultureCssStart, cultureCssEnd);
+    assert.ok(cultureCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'Keeps 3-column grid for culture card');
+    assert.ok(!cultureCss.includes('grid-template-columns: repeat(2,'), 'Does not collapse culture card to 2 columns');
+    assert.ok(!cultureCss.includes('grid-template-columns: 1fr;'), 'Does not collapse culture card to 1 column');
 });
 
 test('production/index.html structure and content', () => {
