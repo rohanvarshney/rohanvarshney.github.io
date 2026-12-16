@@ -525,6 +525,10 @@ test('dj/index.html structure and content', () => {
     assert.strictEqual((eventsMatch[0].match(/class="tile"/g) || []).length, 4, 'Events section has 4 cards');
     assert.ok(!eventsMatch[0].includes('Weddings &amp; Sangeets'), 'Events section removes Weddings & Sangeets');
     assert.ok(!eventsMatch[0].includes('College &amp; Showcases'), 'Events section removes College & Showcases');
+    assert.ok(!eventsMatch[0].includes('Corporate &amp; Brand'), 'Events section removes Corporate & Brand');
+    assert.ok(eventsMatch[0].includes('House &amp; Apartment Parties'), 'Events section highlights House & Apartment Parties');
+    assert.ok(!/wedding|sangeet|corporate|conference/i.test(djContent), 'DJ page removes formal wedding/conference copy');
+    assert.ok(djContent.includes('Plug-and-play setup'), 'DJ page highlights plug-and-play setup');
 
     const gigsMatch = djContent.match(/<section[^>]*id="gigs"[\s\S]*?<\/section>/);
     assert.ok(gigsMatch, 'Has Gigs section');
