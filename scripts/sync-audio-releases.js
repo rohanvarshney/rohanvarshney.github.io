@@ -198,10 +198,6 @@ const CURATED_TRACKS = {
     title: 'Ghoomar (ROVA Remix)',
     description: 'Ghoomar (Shreya Ghoshal & Swaroop Khan) · Lounge Edit',
   },
-  'remixes/khuda-jaane-urban.mp3': {
-    title: 'Khuda Jaane (ROVA Remix)',
-    description: 'Khuda Jaane (KK & Shilpa Rao) · Urban Edit',
-  },
 
   // Performances
   'performances/zerena-time-to-disco.mp3': {

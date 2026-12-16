@@ -789,7 +789,7 @@ test('production/index.html structure and content', () => {
         }
     }
     walkMp3s(audioRoot);
-    assert.strictEqual(diskMp3s.length, 22, 'Discovers all 22 non-Raas uploaded MP3 files under assets/audio/');
+    assert.strictEqual(diskMp3s.length, 21, 'Discovers all 21 non-Raas uploaded MP3 files under assets/audio/');
 
     assert.strictEqual(
         (prodContent.match(/data-release-play/g) || []).length,
