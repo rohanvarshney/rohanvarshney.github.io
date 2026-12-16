@@ -2663,7 +2663,12 @@ details.faq .faq-body {
 
 @media (max-width: 720px) {
   .culture-stage {
-    padding: 20px 14px 80px;
+    padding: 72px 14px 80px;
+  }
+
+  .culture-home-link {
+    top: 16px;
+    left: 16px;
   }
 
   .culture-stage .cred-card {
@@ -2674,6 +2679,34 @@ details.faq .faq-body {
   .cred-picks {
     grid-template-columns: 1fr;
   }
+}
+
+.culture-home-link {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(17, 17, 24, 0.1);
+  transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  z-index: 20;
+}
+
+.culture-home-link:hover,
+.culture-home-link:focus-visible {
+  border-color: var(--red);
+  color: var(--red);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(220, 20, 60, 0.16);
 }
 
 .culture-download-btn {

@@ -571,6 +571,7 @@ test('culture/index.html structure and content', () => {
     assert.ok(cultureContent.includes('<!DOCTYPE html>'), 'Has doctype declaration');
     assert.ok(cultureContent.includes('<title>Culture Credential — Rohan Varshney | ROVA</title>'), 'Has correct title');
     assert.ok(cultureContent.includes('class="cred-card"'), 'Has Culture Credential card visual');
+    assert.ok(cultureContent.includes('class="culture-home-link"') && cultureContent.includes('href="../"'), 'Has top-left back-to-home link');
     assert.ok(cultureContent.includes('data-download-card="#culture-card"'), 'Has download card button');
     assert.ok(cultureContent.includes('fa-download'), 'Uses download icon for card download button');
     assert.ok(!cultureContent.includes('<nav class="topnav"'), 'Removes topnav header');
