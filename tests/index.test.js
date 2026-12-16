@@ -471,7 +471,7 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('id="sound"'), 'Has Sound section');
     assert.ok(!djContent.includes('id="listen"'), 'Removes Listen section');
     assert.ok(djContent.includes('id="events"'), 'Has Events section');
-    assert.ok(djContent.includes('id="gigs"'), 'Has Gigs section');
+    assert.ok(!djContent.includes('id="gigs"') && !djContent.includes('Selected Gigs') && !djContent.includes('href="#gigs"'), 'Removes Selected Gigs section and nav link');
     assert.ok(djContent.includes('id="press"'), 'Has Press Kit section');
     assert.ok(djContent.includes('id="faq"'), 'Has FAQ section');
     assert.ok(djContent.includes('id="book"'), 'Has Booking section');
@@ -532,10 +532,6 @@ test('dj/index.html structure and content', () => {
     assert.ok(eventsMatch[0].includes('House &amp; Apartment Parties'), 'Events section highlights House & Apartment Parties');
     assert.ok(!/wedding|sangeet|corporate|conference/i.test(djContent), 'DJ page removes formal wedding/conference copy');
     assert.ok(djContent.includes('Plug-and-play setup'), 'DJ page highlights plug-and-play setup');
-
-    const gigsMatch = djContent.match(/<section[^>]*id="gigs"[\s\S]*?<\/section>/);
-    assert.ok(gigsMatch, 'Has Gigs section');
-    assert.strictEqual((gigsMatch[0].match(/<li class="gig/g) || []).length, 2, 'Selected Gigs has 2 items');
 
     assert.ok(!djContent.includes('id="testimonials"') && !djContent.includes('Kind Words'), 'Removes Kind Words section');
     assert.ok(!djContent.includes('ig.me/m/'), 'DJ page does not use broken ig.me/m/ links');
