@@ -2569,14 +2569,16 @@ details.faq .faq-body {
 
 .culture-stage .cred-card {
   width: 100%;
-  max-width: 880px;
-  padding: 30px 34px;
-  gap: 20px;
+  max-width: 1040px;
+  aspect-ratio: 85.6 / 53.98;
+  padding: 28px 34px;
+  gap: 16px;
+  justify-content: space-between;
 }
 
 .cred-picks {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -2659,6 +2661,17 @@ details.faq .faq-body {
   font-size: 0.72rem;
   color: var(--muted);
   line-height: 1.35;
+}
+
+@media (max-width: 960px) {
+  .culture-stage .cred-card {
+    aspect-ratio: auto;
+    max-width: 760px;
+  }
+
+  .cred-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
