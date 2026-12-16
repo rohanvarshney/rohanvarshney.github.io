@@ -344,7 +344,7 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00 / 2:38</span>'), 'Raas featured player time span is intact');
     assert.ok(!raasPlayerMatch[0].includes('<li') && !raasPlayerMatch[0].includes('RAAS-AUDIO:'), 'Raas featured player contains no list items or sync markers');
     assert.ok(raasPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="false"'), 'Raas player includes Loop toggle defaulting to off');
-    assert.ok(raasPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="false"'), 'Raas player includes Continue toggle defaulting to off');
+    assert.ok(raasPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="true"'), 'Raas player includes Continue toggle defaulting to on');
     assert.ok(raasContent.includes('.player-mode-btn[aria-pressed="true"]'), 'Raas CSS styles active playback mode toggle');
 
     const raasListMatch = raasContent.match(/<ul class="release-list" id="raas-release-list">([\s\S]*?)<\/ul>/);
@@ -656,7 +656,7 @@ test('production/index.html structure and content', () => {
     assert.ok(!featuredPlayerMatch[0].includes('<li') && !featuredPlayerMatch[0].includes('AUDIO-RELEASES:'), 'Featured player contains no list items or sync markers');
     assert.ok(!featuredPlayerMatch[0].includes('data-category='), 'Featured player has no data-category so category filters never hide it');
     assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="false"'), 'Production player includes Loop toggle defaulting to off');
-    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="false"'), 'Production player includes Continue toggle defaulting to off');
+    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="true"'), 'Production player includes Continue toggle defaulting to on');
     assert.strictEqual((prodContent.match(/<!-- AUDIO-RELEASES:START -->/g) || []).length, 1, 'Has exactly one AUDIO-RELEASES:START marker');
     assert.strictEqual((prodContent.match(/<!-- AUDIO-RELEASES:END -->/g) || []).length, 1, 'Has exactly one AUDIO-RELEASES:END marker');
     assert.ok(
