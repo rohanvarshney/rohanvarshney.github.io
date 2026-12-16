@@ -370,9 +370,6 @@ function buildTrackMetadata(fullPath) {
   const cover = isRaas ? 'RAAS' : section.cover;
 
   const metaParts = isRaas ? [] : [section.label];
-  if (!isRaas && subLabel) {
-    metaParts.push(subLabel);
-  }
   if (description) {
     metaParts.push(description);
   }
@@ -386,6 +383,7 @@ function buildTrackMetadata(fullPath) {
     cover,
     subfolder,
     subcategory,
+    subLabel: !isRaas ? subLabel : null,
     title,
     meta: metaParts.join(' \u00b7 '),
     duration,
@@ -429,7 +427,14 @@ function renderReleaseItem(track) {
     `          data-peaks="${track.peaks}">`,
     `          <div class="cover" aria-hidden="true">${escapeHtml(track.cover)}</div>`,
     '          <div>',
-    `            <div class="release-title">${escapeHtml(track.title)}</div>`,
+    ...(track.subLabel
+      ? [
+          '            <div class="release-head">',
+          `              <div class="release-title">${escapeHtml(track.title)}</div>`,
+          `              <span class="release-genre">${escapeHtml(track.subLabel)}</span>`,
+          '            </div>',
+        ]
+      : [`            <div class="release-title">${escapeHtml(track.title)}</div>`]),
     `            <div class="release-meta">${escapeHtml(track.meta)}</div>`,
     '          </div>',
     '          <div class="release-links">',

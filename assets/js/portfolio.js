@@ -1407,6 +1407,7 @@
   function initFilters() {
     document.querySelectorAll('[data-filter-group]').forEach(function (group) {
       var targetSelector = group.getAttribute('data-filter-group');
+      var targetEl = targetSelector ? document.querySelector(targetSelector) : null;
       var emptySelector = group.getAttribute('data-filter-empty');
       var emptyEl = emptySelector ? document.querySelector(emptySelector) : null;
       var emptyTitleEl = emptyEl ? emptyEl.querySelector('[data-empty-title]') : null;
@@ -1467,6 +1468,10 @@
           b.setAttribute('aria-pressed', String(b === activeButton));
         });
         syncSubGroups();
+        if (targetEl && targetEl.getAttribute && targetEl.classList) {
+          var scrollCats = (targetEl.getAttribute('data-scroll-categories') || '').split(/[\s,]+/).filter(Boolean);
+          targetEl.classList.toggle('is-scrollable', scrollCats.indexOf(activeFilter) !== -1);
+        }
         updateVisibility();
       }
 

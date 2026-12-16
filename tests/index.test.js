@@ -678,8 +678,17 @@ test('production/index.html structure and content', () => {
         'Featured player appears above the filterable release list'
     );
     assert.ok(
-        prodContent.includes('data-subfilter-group="#release-list" data-subfilter-for="mashup" role="group" aria-label="Filter mashups by style" hidden'),
-        'Includes mashup sub-filter bar hidden by default'
+        !prodContent.includes('data-subfilter-group='),
+        'Removes mashup sub-filter subsection in favor of a single scrollable list'
+    );
+    assert.ok(
+        prodContent.includes('id="release-list" data-scroll-categories="mashup"'),
+        'Marks release list as scrollable when viewing Mashups'
+    );
+    assert.ok(
+        prodContent.includes('<span class="release-genre">Indo-Western Fusion</span>') &&
+        prodContent.includes('<span class="release-genre">Western</span>'),
+        'Renders genre annotation badge inside mashup title cards'
     );
     assert.ok(!prodContent.includes('house-pool-party.mp3'), 'Removes all usage of house-pool-party.mp3');
     assert.ok(!prodContent.includes('Featured house pool party Spotify'), 'Removes Featured house pool party Spotify link');
@@ -777,7 +786,7 @@ test('production/index.html structure and content', () => {
         remixes: 'remix',
         performances: 'performance',
     };
-    const prodListMatch = prodContent.match(/<ul class="release-list" id="release-list">([\s\S]*?)<\/ul>/);
+    const prodListMatch = prodContent.match(/<ul class="release-list" id="release-list"[^>]*>([\s\S]*?)<\/ul>/);
     assert.ok(prodListMatch, 'Production page has #release-list container');
     assert.match(prodListMatch[1], /<!-- AUDIO-RELEASES:END -->\s*$/, 'Nothing except whitespace appears between AUDIO-RELEASES:END and </ul>');
 
