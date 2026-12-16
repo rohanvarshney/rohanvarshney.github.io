@@ -575,25 +575,14 @@ test('culture/index.html structure and content', () => {
     assert.ok(cultureContent.includes('<!DOCTYPE html>'), 'Has doctype declaration');
     assert.ok(cultureContent.includes('<title>Culture Credential — Rohan Varshney | ROVA</title>'), 'Has correct title');
     assert.ok(cultureContent.includes('class="cred-card"'), 'Has Culture Credential card visual');
-    assert.ok(cultureContent.includes('data-filter-group="#culture-grid"'), 'Has category filter chips');
-    assert.ok(cultureContent.includes('data-share'), 'Has share button');
+    assert.ok(cultureContent.includes('data-download-card="#culture-card"'), 'Has download card button');
+    assert.ok(cultureContent.includes('fa-download'), 'Uses download icon for card download button');
+    assert.ok(!cultureContent.includes('<nav class="topnav"'), 'Removes topnav header');
+    assert.ok(!cultureContent.includes('<header class="hero"'), 'Removes hero header');
+    assert.ok(!cultureContent.includes('<section'), 'Removes page sections');
+    assert.ok(!cultureContent.includes('<footer'), 'Removes footer');
     assert.ok(cultureContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(cultureContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
-
-    const categories = [
-        'Top Albums of All Time',
-        'Cuisines',
-        'Concerts',
-        'Movies',
-        'TV Shows',
-        'Cities',
-    ];
-    for (const category of categories) {
-        assert.ok(cultureContent.includes(category), `Includes ${category} category`);
-    }
-
-    assert.strictEqual((cultureContent.match(/class="tile culture-card"/g) || []).length, 6, 'Renders 6 category cards');
-    assert.strictEqual((cultureContent.match(/class="culture-item"/g) || []).length, 18, 'Renders 3 ranked items per category (18 total)');
 });
 
 test('production/index.html structure and content', () => {

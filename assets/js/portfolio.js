@@ -1786,6 +1786,287 @@
     });
   }
 
+  function roundedRectPath(ctx, x, y, width, height, radius) {
+    var r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+    var words = (text || '').trim().split(/\s+/);
+    var line = '';
+    var currentY = y;
+    for (var i = 0; i < words.length; i++) {
+      var testLine = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(testLine).width > maxWidth && line) {
+        ctx.fillText(line, x, currentY);
+        line = words[i];
+        currentY += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    if (line) {
+      ctx.fillText(line, x, currentY);
+    }
+  }
+
+  function getComputedFont(el, fallback) {
+    if (typeof window.getComputedStyle !== 'function' || !el) {
+      return fallback;
+    }
+    var style = window.getComputedStyle(el);
+    var weight = style.fontWeight || '400';
+    var size = style.fontSize || '14px';
+    var family = style.fontFamily || fallback;
+    return weight + ' ' + size + ' ' + family;
+  }
+
+  function loadImageForCanvas(imgEl) {
+    return new Promise(function (resolve) {
+      if (!imgEl || !imgEl.getAttribute('src')) {
+        resolve(null);
+        return;
+      }
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        resolve(imgEl);
+        return;
+      }
+      var img = new window.Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = imgEl.currentSrc || imgEl.src;
+    });
+  }
+
+  function renderCredCardToCanvas(card) {
+    var cardRect = card.getBoundingClientRect();
+    var width = Math.round(cardRect.width) || 520;
+    var height = Math.round(cardRect.height) || 320;
+    var scale = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return Promise.reject(new Error('Canvas 2D context unavailable'));
+    }
+
+    ctx.scale(scale, scale);
+
+    function relRect(el) {
+      var r = el.getBoundingClientRect();
+      return {
+        x: r.left - cardRect.left,
+        y: r.top - cardRect.top,
+        width: r.width,
+        height: r.height,
+      };
+    }
+
+    // Card background & top gradient bar clipped to rounded corners
+    ctx.save();
+    roundedRectPath(ctx, 0, 0, width, height, 16);
+    ctx.clip();
+
+    var bgGrad = ctx.createLinearGradient(0, 0, width * 0.45, height);
+    bgGrad.addColorStop(0, '#ffffff');
+    bgGrad.addColorStop(1, '#f6f6f9');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    var topGrad = ctx.createLinearGradient(0, 0, width, 0);
+    topGrad.addColorStop(0, '#dc143c');
+    topGrad.addColorStop(1, '#ff5c7c');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, width, 4);
+    ctx.restore();
+
+    // Card border
+    ctx.strokeStyle = '#d0d0d0';
+    ctx.lineWidth = 1;
+    roundedRectPath(ctx, 0.5, 0.5, width - 1, height - 1, 16);
+    ctx.stroke();
+
+    ctx.textBaseline = 'top';
+
+    // Top metadata row
+    var badgeEl = card.querySelector('.cred-badge');
+    if (badgeEl) {
+      var badgeRect = relRect(badgeEl);
+      ctx.font = getComputedFont(badgeEl, '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace');
+      ctx.fillStyle = '#dc143c';
+      ctx.textAlign = 'left';
+      ctx.fillText(badgeEl.textContent.trim().toUpperCase(), badgeRect.x, badgeRect.y);
+    }
+
+    var locEl = card.querySelector('.cred-top span:last-child');
+    if (locEl && locEl !== badgeEl) {
+      var locRect = relRect(locEl);
+      ctx.font = getComputedFont(locEl, '400 11.5px ui-monospace, SFMono-Regular, Menlo, monospace');
+      ctx.fillStyle = '#666666';
+      ctx.textAlign = 'right';
+      ctx.fillText(locEl.textContent.trim().toUpperCase(), locRect.x + locRect.width, locRect.y);
+    }
+
+    // Identity
+    var nameEl = card.querySelector('.cred-name');
+    if (nameEl) {
+      var nameRect = relRect(nameEl);
+      ctx.font = getComputedFont(nameEl, '800 21.6px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif');
+      ctx.fillStyle = '#000000';
+      ctx.textAlign = 'left';
+      ctx.fillText(nameEl.textContent.trim(), nameRect.x, nameRect.y);
+    }
+
+    var subEl = card.querySelector('.cred-sub');
+    if (subEl) {
+      var subRect = relRect(subEl);
+      ctx.font = getComputedFont(subEl, '400 13.6px Courier New, Monaco, monospace');
+      ctx.fillStyle = '#666666';
+      ctx.textAlign = 'left';
+      var lineHeight = parseFloat(window.getComputedStyle(subEl).lineHeight) || 21;
+      drawWrappedText(ctx, subEl.textContent.trim(), subRect.x, subRect.y, subRect.width + 2, lineHeight);
+    }
+
+    // Stats row + dashed dividers
+    var statsEl = card.querySelector('.cred-stats');
+    if (statsEl) {
+      var statsRect = relRect(statsEl);
+      ctx.save();
+      ctx.strokeStyle = '#d0d0d0';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(statsRect.x, statsRect.y + 0.5);
+      ctx.lineTo(statsRect.x + statsRect.width, statsRect.y + 0.5);
+      ctx.moveTo(statsRect.x, statsRect.y + statsRect.height - 0.5);
+      ctx.lineTo(statsRect.x + statsRect.width, statsRect.y + statsRect.height - 0.5);
+      ctx.stroke();
+      ctx.restore();
+
+      card.querySelectorAll('.cred-stat-val').forEach(function (valEl) {
+        var valRect = relRect(valEl);
+        ctx.font = getComputedFont(valEl, '700 16.8px ui-monospace, SFMono-Regular, Menlo, monospace');
+        ctx.fillStyle = '#000000';
+        ctx.textAlign = 'left';
+        ctx.fillText(valEl.textContent.trim(), valRect.x, valRect.y);
+      });
+
+      card.querySelectorAll('.cred-stat-lbl').forEach(function (lblEl) {
+        var lblRect = relRect(lblEl);
+        ctx.font = getComputedFont(lblEl, '400 11.5px ui-monospace, SFMono-Regular, Menlo, monospace');
+        ctx.fillStyle = '#666666';
+        ctx.textAlign = 'left';
+        ctx.fillText(lblEl.textContent.trim().toUpperCase(), lblRect.x, lblRect.y);
+      });
+    }
+
+    // Stamp (rotated -3deg)
+    var stampEl = card.querySelector('.cred-stamp');
+    if (stampEl) {
+      var stampRect = relRect(stampEl);
+      var cx = stampRect.x + stampRect.width / 2;
+      var cy = stampRect.y + stampRect.height / 2;
+      var stampW = stampEl.offsetWidth || stampRect.width;
+      var stampH = stampEl.offsetHeight || stampRect.height;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((-3 * Math.PI) / 180);
+      ctx.strokeStyle = 'rgba(220, 20, 60, 0.35)';
+      ctx.lineWidth = 1.5;
+      roundedRectPath(ctx, -stampW / 2, -stampH / 2, stampW, stampH, 6);
+      ctx.stroke();
+
+      ctx.font = getComputedFont(stampEl, '400 11.2px ui-monospace, SFMono-Regular, Menlo, monospace');
+      ctx.fillStyle = '#dc143c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stampEl.textContent.trim().toUpperCase(), 0, 0.5);
+      ctx.restore();
+    }
+
+    // Signature image
+    var sigEl = card.querySelector('.cred-sig');
+    return loadImageForCanvas(sigEl).then(function (img) {
+      if (img && sigEl) {
+        var sigRect = relRect(sigEl);
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(img, sigRect.x, sigRect.y, sigRect.width, sigRect.height);
+        ctx.restore();
+      }
+      return canvas;
+    });
+  }
+
+  function triggerCanvasDownload(canvas, filename) {
+    return new Promise(function (resolve) {
+      function downloadHref(href, revoke) {
+        var link = document.createElement('a');
+        link.download = filename;
+        link.href = href;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        if (revoke && typeof URL.revokeObjectURL === 'function') {
+          setTimeout(function () { URL.revokeObjectURL(href); }, 1000);
+        }
+        resolve();
+      }
+
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob(function (blob) {
+          if (blob && typeof URL.createObjectURL === 'function') {
+            downloadHref(URL.createObjectURL(blob), true);
+          } else {
+            downloadHref(canvas.toDataURL('image/png'), false);
+          }
+        }, 'image/png');
+      } else {
+        downloadHref(canvas.toDataURL('image/png'), false);
+      }
+    });
+  }
+
+  function initDownloadCards() {
+    document.querySelectorAll('[data-download-card]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var selector = btn.getAttribute('data-download-card');
+        var card = selector ? document.querySelector(selector) : null;
+        if (!card || btn.disabled) {
+          return;
+        }
+        btn.disabled = true;
+        renderCredCardToCanvas(card)
+          .then(function (canvas) {
+            return triggerCanvasDownload(canvas, 'rova-culture-card.png');
+          })
+          .then(function () {
+            showToast('Card downloaded.');
+          })
+          .catch(function () {
+            showToast('Unable to download card image.');
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    });
+  }
+
   function initYear() {
     document.querySelectorAll('[data-year]').forEach(function (el) {
       el.textContent = String(new Date().getFullYear());
@@ -1805,6 +2086,7 @@
     initNav();
     initReveal();
     initArrangementWaveform();
+    initDownloadCards();
     initYear();
   });
 })();

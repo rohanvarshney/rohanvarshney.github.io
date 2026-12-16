@@ -39,316 +39,50 @@
 <body>
   <a class="skip-link" href="#main" data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Skip to content">Skip to content</a>
 
-  <nav class="topnav" aria-label="Page">
-    <div class="topnav-inner">
-      <a class="topnav-brand" href="../" title="Home"
-        data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Logo Home">
-        <img src="../assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">
-        <img src="../assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">
-      </a>
-      <ul class="topnav-links">
-        <li><a href="#picks" data-analytics-event="navigation_click" data-analytics-category="culture" data-analytics-label="Nav Picks">Top 3s</a></li>
-        <li><a href="../production/" data-analytics-event="portfolio_link_click" data-analytics-category="culture" data-analytics-label="Nav Production">Production</a></li>
-        <li><a href="../dj/" data-analytics-event="portfolio_link_click" data-analytics-category="culture" data-analytics-label="Nav DJing">DJing</a></li>
-      </ul>
-      <button type="button" class="topnav-cta" data-share aria-label="Share Culture Credential" title="Copy page URL">
-        <i class="fa fa-share-alt" aria-hidden="true"></i> Share
-      </button>
+  <main id="main" class="culture-stage">
+    <div class="cred-card" id="culture-card">
+      <div class="cred-top">
+        <span class="cred-badge">ROVA // CULTURE ID</span>
+        <span>BROOKLYN, NY</span>
+      </div>
+      <div class="cred-identity">
+        <h1 class="cred-name">Rohan Varshney</h1>
+        <p class="cred-sub">Always exploring, always eating, always listening.</p>
+      </div>
+      <div class="cred-stats">
+        <div>
+          <span class="cred-stat-val">06</span>
+          <span class="cred-stat-lbl">Categories</span>
+        </div>
+        <div>
+          <span class="cred-stat-val">18</span>
+          <span class="cred-stat-lbl">Top Picks</span>
+        </div>
+        <div>
+          <span class="cred-stat-val">NYC</span>
+          <span class="cred-stat-lbl">Home Base</span>
+        </div>
+      </div>
+      <div class="cred-foot">
+        <img src="../assets/freehand-signature-3.png" alt="Rohan Varshney signature" class="cred-sig">
+        <span class="cred-stamp">Verified Taste</span>
+      </div>
     </div>
-  </nav>
-
-  <main id="main" class="container">
-
-    <!-- ================= HERO ================= -->
-    <header class="hero">
-      <div class="hero-copy">
-        <div class="status-chip"><span class="status-dot" aria-hidden="true"></span> Culture Credential</div>
-        <p class="eyebrow">Rohan Varshney &middot; Taste &amp; Favorites</p>
-        <h1 class="title">Culture<span class="cursor"></span></h1>
-        <p class="lead">
-          My unscientific, endlessly debatable <strong>top 3</strong> across albums, food, live shows, screen, and cities.
-          Consider this the unofficial passport to what I&rsquo;m listening to, eating, and rewatching.
-        </p>
-        <div class="meta-row">
-          <span><i class="fa fa-map-marker" aria-hidden="true"></i>Brooklyn, NYC</span>
-          <span><i class="fa fa-th-large" aria-hidden="true"></i>6 categories</span>
-          <span><i class="fa fa-trophy" aria-hidden="true"></i>Top 3 each</span>
-        </div>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="#picks" data-analytics-event="navigation_click" data-analytics-category="culture" data-analytics-label="Hero Browse Picks">
-            <i class="fa fa-compass" aria-hidden="true"></i> Browse top 3s
-          </a>
-          <button type="button" class="btn btn-ghost" data-share aria-label="Share this page" title="Copy page URL">
-            <i class="fa fa-share-alt" aria-hidden="true"></i> Share credential
-          </button>
-        </div>
-      </div>
-
-      <div class="hero-visual" aria-hidden="true">
-        <div class="cred-card">
-          <div class="cred-top">
-            <span class="cred-badge">ROVA // CULTURE ID</span>
-            <span>BROOKLYN, NY</span>
-          </div>
-          <div class="cred-identity">
-            <div class="cred-name">Rohan Varshney</div>
-            <div class="cred-sub">Always exploring, always eating, always listening.</div>
-          </div>
-          <div class="cred-stats">
-            <div>
-              <span class="cred-stat-val">06</span>
-              <span class="cred-stat-lbl">Categories</span>
-            </div>
-            <div>
-              <span class="cred-stat-val">18</span>
-              <span class="cred-stat-lbl">Top Picks</span>
-            </div>
-            <div>
-              <span class="cred-stat-val">NYC</span>
-              <span class="cred-stat-lbl">Home Base</span>
-            </div>
-          </div>
-          <div class="cred-foot">
-            <img src="../assets/freehand-signature-3.png" alt="" class="cred-sig">
-            <span class="cred-stamp">Verified Taste</span>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- ================= PICKS ================= -->
-    <section class="section reveal" id="picks">
-      <div class="section-head">
-        <h2 class="section-title">The Top 3s</h2>
-        <span class="section-kicker">Six categories. No ties allowed.</span>
-      </div>
-
-      <div class="chips" data-filter-group="#culture-grid" role="group" aria-label="Filter culture categories" style="margin-bottom:18px">
-        <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" class="chip" data-filter="albums" aria-pressed="false">Albums</button>
-        <button type="button" class="chip" data-filter="cuisines" aria-pressed="false">Cuisines</button>
-        <button type="button" class="chip" data-filter="concerts" aria-pressed="false">Concerts</button>
-        <button type="button" class="chip" data-filter="movies" aria-pressed="false">Movies</button>
-        <button type="button" class="chip" data-filter="tv" aria-pressed="false">TV Shows</button>
-        <button type="button" class="chip" data-filter="cities" aria-pressed="false">Cities</button>
-      </div>
-
-      <div class="grid-2" id="culture-grid">
-        <article class="tile culture-card" data-category="albums">
-          <div class="culture-card-head">
-            <div class="culture-card-title-wrap">
-              <div class="tile-icon"><i class="fa fa-music" aria-hidden="true"></i></div>
-              <h3 class="tile-title" style="margin-bottom:0">Top Albums of All Time</h3>
-            </div>
-            <span class="culture-count">Top 3</span>
-          </div>
-          <ol class="culture-list">
-            <li class="culture-item">
-              <span class="culture-rank">01</span>
-              <div>
-                <div class="culture-item-title">[Album #1]</div>
-                <div class="culture-item-note">[Artist &middot; Year &middot; Why it hits]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">02</span>
-              <div>
-                <div class="culture-item-title">[Album #2]</div>
-                <div class="culture-item-note">[Artist &middot; Year &middot; Why it hits]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">03</span>
-              <div>
-                <div class="culture-item-title">[Album #3]</div>
-                <div class="culture-item-note">[Artist &middot; Year &middot; Why it hits]</div>
-              </div>
-            </li>
-          </ol>
-        </article>
-
-        <article class="tile culture-card" data-category="cuisines">
-          <div class="culture-card-head">
-            <div class="culture-card-title-wrap">
-              <div class="tile-icon"><i class="fa fa-cutlery" aria-hidden="true"></i></div>
-              <h3 class="tile-title" style="margin-bottom:0">Cuisines</h3>
-            </div>
-            <span class="culture-count">Top 3</span>
-          </div>
-          <ol class="culture-list">
-            <li class="culture-item">
-              <span class="culture-rank">01</span>
-              <div>
-                <div class="culture-item-title">[Cuisine #1]</div>
-                <div class="culture-item-note">[Go-to dish or favorite spot]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">02</span>
-              <div>
-                <div class="culture-item-title">[Cuisine #2]</div>
-                <div class="culture-item-note">[Go-to dish or favorite spot]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">03</span>
-              <div>
-                <div class="culture-item-title">[Cuisine #3]</div>
-                <div class="culture-item-note">[Go-to dish or favorite spot]</div>
-              </div>
-            </li>
-          </ol>
-        </article>
-
-        <article class="tile culture-card" data-category="concerts">
-          <div class="culture-card-head">
-            <div class="culture-card-title-wrap">
-              <div class="tile-icon"><i class="fa fa-ticket" aria-hidden="true"></i></div>
-              <h3 class="tile-title" style="margin-bottom:0">Concerts</h3>
-            </div>
-            <span class="culture-count">Top 3</span>
-          </div>
-          <ol class="culture-list">
-            <li class="culture-item">
-              <span class="culture-rank">01</span>
-              <div>
-                <div class="culture-item-title">[Concert #1]</div>
-                <div class="culture-item-note">[Artist &middot; Venue / City &middot; Year]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">02</span>
-              <div>
-                <div class="culture-item-title">[Concert #2]</div>
-                <div class="culture-item-note">[Artist &middot; Venue / City &middot; Year]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">03</span>
-              <div>
-                <div class="culture-item-title">[Concert #3]</div>
-                <div class="culture-item-note">[Artist &middot; Venue / City &middot; Year]</div>
-              </div>
-            </li>
-          </ol>
-        </article>
-
-        <article class="tile culture-card" data-category="movies">
-          <div class="culture-card-head">
-            <div class="culture-card-title-wrap">
-              <div class="tile-icon"><i class="fa fa-film" aria-hidden="true"></i></div>
-              <h3 class="tile-title" style="margin-bottom:0">Movies</h3>
-            </div>
-            <span class="culture-count">Top 3</span>
-          </div>
-          <ol class="culture-list">
-            <li class="culture-item">
-              <span class="culture-rank">01</span>
-              <div>
-                <div class="culture-item-title">[Movie #1]</div>
-                <div class="culture-item-note">[Director &middot; Year &middot; Note]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">02</span>
-              <div>
-                <div class="culture-item-title">[Movie #2]</div>
-                <div class="culture-item-note">[Director &middot; Year &middot; Note]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">03</span>
-              <div>
-                <div class="culture-item-title">[Movie #3]</div>
-                <div class="culture-item-note">[Director &middot; Year &middot; Note]</div>
-              </div>
-            </li>
-          </ol>
-        </article>
-
-        <article class="tile culture-card" data-category="tv">
-          <div class="culture-card-head">
-            <div class="culture-card-title-wrap">
-              <div class="tile-icon"><i class="fa fa-television" aria-hidden="true"></i></div>
-              <h3 class="tile-title" style="margin-bottom:0">TV Shows</h3>
-            </div>
-            <span class="culture-count">Top 3</span>
-          </div>
-          <ol class="culture-list">
-            <li class="culture-item">
-              <span class="culture-rank">01</span>
-              <div>
-                <div class="culture-item-title">[TV Show #1]</div>
-                <div class="culture-item-note">[Genre / Why it&rsquo;s elite]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">02</span>
-              <div>
-                <div class="culture-item-title">[TV Show #2]</div>
-                <div class="culture-item-note">[Genre / Why it&rsquo;s elite]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">03</span>
-              <div>
-                <div class="culture-item-title">[TV Show #3]</div>
-                <div class="culture-item-note">[Genre / Why it&rsquo;s elite]</div>
-              </div>
-            </li>
-          </ol>
-        </article>
-
-        <article class="tile culture-card" data-category="cities">
-          <div class="culture-card-head">
-            <div class="culture-card-title-wrap">
-              <div class="tile-icon"><i class="fa fa-globe" aria-hidden="true"></i></div>
-              <h3 class="tile-title" style="margin-bottom:0">Cities</h3>
-            </div>
-            <span class="culture-count">Top 3</span>
-          </div>
-          <ol class="culture-list">
-            <li class="culture-item">
-              <span class="culture-rank">01</span>
-              <div>
-                <div class="culture-item-title">[City #1]</div>
-                <div class="culture-item-note">[Neighborhood or favorite memory]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">02</span>
-              <div>
-                <div class="culture-item-title">[City #2]</div>
-                <div class="culture-item-note">[Neighborhood or favorite memory]</div>
-              </div>
-            </li>
-            <li class="culture-item">
-              <span class="culture-rank">03</span>
-              <div>
-                <div class="culture-item-title">[City #3]</div>
-                <div class="culture-item-note">[Neighborhood or favorite memory]</div>
-              </div>
-            </li>
-          </ol>
-        </article>
-      </div>
-    </section>
-
-    <footer class="footer">
-      <div class="footer-links">
-        <a href="../" data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Home">&larr; rohanvarshney.github.io</a>
-        <a href="../production/" data-analytics-event="portfolio_link_click" data-analytics-category="portfolio" data-analytics-label="Footer Production">Production</a>
-        <a href="../dj/" data-analytics-event="portfolio_link_click" data-analytics-category="portfolio" data-analytics-label="Footer DJing">DJing</a>
-        <a href="../raas/" data-analytics-event="portfolio_link_click" data-analytics-category="portfolio" data-analytics-label="Footer Raas / Garba">Raas / Garba</a>
-      </div>
-      <div class="footer-social">
-        <a href="https://www.instagram.com/rohanvar" target="_blank" rel="noopener noreferrer" title="Instagram"
-          data-analytics-event="social_link_click" data-analytics-category="culture" data-analytics-label="Footer Instagram"><i class="fa fa-instagram" aria-hidden="true"></i></a>
-        <a href="https://open.spotify.com/user/rohanvar?si=cfe3baaac7294839" target="_blank" rel="noopener noreferrer" title="Spotify"
-          data-analytics-event="social_link_click" data-analytics-category="culture" data-analytics-label="Footer Spotify"><i class="fa fa-spotify" aria-hidden="true"></i></a>
-      </div>
-    </footer>
   </main>
+
+  <button
+    type="button"
+    class="culture-download-btn"
+    id="download-culture-card"
+    data-download-card="#culture-card"
+    aria-label="Download culture card as image"
+    title="Download card as image"
+    data-analytics-event="culture_card_download"
+    data-analytics-category="culture"
+    data-analytics-label="Download Culture Card"
+  >
+    <i class="fa fa-download" aria-hidden="true"></i>
+  </button>
 
   <div id="coming-soon-banner" class="toast" role="status" aria-live="polite">
     <span id="coming-soon-text">Coming soon!</span>

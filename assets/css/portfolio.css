@@ -2558,6 +2558,54 @@ details.faq .faq-body {
 
 /* ---------- Culture Credential (/culture/) ---------- */
 
+.culture-stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.culture-stage .cred-card {
+  width: 100%;
+  max-width: 520px;
+}
+
+.culture-download-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(17, 17, 24, 0.12);
+  transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  z-index: 20;
+}
+
+.culture-download-btn:hover,
+.culture-download-btn:focus-visible {
+  border-color: var(--red);
+  color: var(--red);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(220, 20, 60, 0.16);
+}
+
+.culture-download-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
 .cred-card {
   position: relative;
   border: 1px solid var(--border);
