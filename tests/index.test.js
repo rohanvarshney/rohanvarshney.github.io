@@ -18,6 +18,11 @@ test('index.html structure and content', () => {
     
     // Main Content
     assert.ok(htmlContent.includes('<h1 class="question">Rohan Varshney'), 'Has main heading');
+    assert.ok(htmlContent.includes('src="./assets/freehand-signature-3.png"'), 'Has hand signature image');
+    const headingIdx = htmlContent.indexOf('<h1 class="question">Rohan Varshney');
+    const sigIdx = htmlContent.indexOf('src="./assets/freehand-signature-3.png"');
+    const introIdx = htmlContent.indexOf('SENIOR SOFTWARE ENGINEER @ <span class="lyft-pink">LYFT</span>');
+    assert.ok(headingIdx < sigIdx && sigIdx < introIdx, 'Places hand signature below name and above Lyft title');
     assert.ok(htmlContent.includes('.lyft-pink'), 'Has Lyft pink CSS class');
     assert.ok(htmlContent.includes('SENIOR SOFTWARE ENGINEER @ <span class="lyft-pink">LYFT</span>'), 'Has job title description with pink LYFT');
     
