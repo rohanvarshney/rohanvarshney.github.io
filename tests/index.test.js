@@ -579,7 +579,7 @@ test('production/index.html structure and content', () => {
     assert.ok(!prodContent.includes('id="testimonials"') && !prodContent.includes('Kind Words'), 'Removes Kind Words section');
     assert.ok(!prodContent.includes('ig.me/m/'), 'Production page does not use broken ig.me/m/ links');
     assert.ok(prodContent.includes('href="https://www.instagram.com/rohanvar"'), 'Production page links to instagram.com/rohanvar');
-    assert.ok(prodContent.includes('id="faq"'), 'Has FAQ section');
+    assert.ok(!prodContent.includes('id="faq"') && !prodContent.includes('href="#faq"'), 'Removes FAQ section and nav link');
     assert.ok(prodContent.includes('id="collab"'), 'Has Collab section');
     assert.ok(prodContent.includes('data-mailto-form'), 'Has mailto collab form');
     assert.ok(prodContent.includes('data-share'), 'Has share button');
@@ -607,7 +607,7 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
     assert.ok(prodContent.includes('years of production and practice'), 'Production page highlights years of production and practice');
     assert.ok(
-        prodContent.includes('Originals, remixes, mashups &amp; custom edits. <strong>Crafted with headphones, built for the speakers.</strong>'),
+        prodContent.includes('Originals, remixes, mashups &amp; custom edits. <strong>Crafted with headphones, built for speakers.</strong>'),
         'Production hero lead uses updated copy'
     );
     assert.ok(
