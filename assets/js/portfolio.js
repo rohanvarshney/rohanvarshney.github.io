@@ -1954,11 +1954,18 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    var topGrad = ctx.createLinearGradient(0, 0, width, 0);
-    topGrad.addColorStop(0, '#dc143c');
-    topGrad.addColorStop(1, '#ff5c7c');
-    ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, width, 4);
+    var splitX = width * 0.75;
+    var leftGrad = ctx.createLinearGradient(0, 0, splitX, 0);
+    leftGrad.addColorStop(0, '#dc143c');
+    leftGrad.addColorStop(1, '#ef3054');
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(0, 0, splitX, 4);
+
+    var rightGrad = ctx.createLinearGradient(splitX, 0, width, 0);
+    rightGrad.addColorStop(0, '#006778');
+    rightGrad.addColorStop(1, '#00869c');
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(splitX, 0, width - splitX, 4);
     ctx.restore();
 
     // Card border
@@ -2089,7 +2096,7 @@
       if (countEl) {
         var countRect = relRect(countEl);
         ctx.font = getComputedFont(countEl, '700 10.4px ui-monospace, SFMono-Regular, Menlo, monospace');
-        ctx.fillStyle = '#dc143c';
+        ctx.fillStyle = '#006778';
         ctx.textAlign = 'right';
         ctx.fillText(countEl.textContent.trim().toUpperCase(), countRect.x + countRect.width, countRect.y);
       }
@@ -2138,13 +2145,13 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate((-3 * Math.PI) / 180);
-      ctx.strokeStyle = 'rgba(220, 20, 60, 0.35)';
+      ctx.strokeStyle = 'rgba(0, 103, 120, 0.42)';
       ctx.lineWidth = 1.5;
       roundedRectPath(ctx, -stampW / 2, -stampH / 2, stampW, stampH, 6);
       ctx.stroke();
 
       ctx.font = getComputedFont(stampEl, '400 11.2px ui-monospace, SFMono-Regular, Menlo, monospace');
-      ctx.fillStyle = '#dc143c';
+      ctx.fillStyle = '#006778';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(stampEl.textContent.trim().toUpperCase(), 0, 0.5);

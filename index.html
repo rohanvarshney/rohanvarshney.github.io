@@ -172,7 +172,7 @@
       display: inline-block;
       width: 3px;
       height: 1.2em;
-      background-color: #dc143c;
+      background-color: #006778;
       animation: blink 1s infinite;
       margin-left: 4px;
       vertical-align: baseline;
@@ -252,6 +252,10 @@
       text-decoration: none;
     }
 
+    .social-icons.social-icons-teal a {
+      color: #006778;
+    }
+
     .social-icons a i,
     .social-icons a svg {
       transition: opacity 0.2s;
@@ -320,6 +324,14 @@
         visibility: visible;
         transform: translate(-50%, 0);
       }
+
+      .social-icons.social-icons-teal a[data-tooltip]::after {
+        border-color: #006778;
+      }
+
+      .social-icons.social-icons-teal a[data-tooltip]::before {
+        border-top-color: #006778;
+      }
     }
 
     .banner {
@@ -328,10 +340,10 @@
       justify-content: space-between;
       padding: 10px 14px;
       margin-top: 16px;
-      border: 1px solid #dc143c;
+      border: 1px solid #006778;
       border-radius: 8px;
-      background-color: #fff5f7;
-      color: #dc143c;
+      background-color: #eef7f8;
+      color: #006778;
       font-size: 0.85rem;
       letter-spacing: 0.03em;
     }
@@ -343,7 +355,7 @@
     .banner-close {
       background: none;
       border: none;
-      color: #dc143c;
+      color: #006778;
       font-family: inherit;
       font-size: 1rem;
       cursor: pointer;
@@ -488,7 +500,7 @@
       <div class="social-section">
         <div class="social-section-title">Projects</div>
         <div class="social-section-tagline">Taking ideas from concept to code.</div>
-        <div class="social-icons">
+        <div class="social-icons social-icons-teal">
           <a href="/SpotKit" aria-label="SpotKit" data-tooltip="SpotKit"
             data-analytics-event="project_link_click" data-analytics-category="projects"
             data-analytics-label="SpotKit" data-analytics-status="live">

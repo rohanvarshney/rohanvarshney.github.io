@@ -3919,3 +3919,30 @@ test('arrangement bottom waveform renders 40 centered bars, follows arrangement 
     rafCallback(4400);
     assert.strictEqual(arrMeters.classList.contains('is-live'), false, 'Removes .is-live when Releases track is paused');
 });
+
+test('secondary #006778 teal color motif across portfolio pages and assets', () => {
+    const cssContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    assert.ok(cssContent.includes('--red: #dc143c;'), 'Preserves crimson primary --red token');
+    assert.ok(cssContent.includes('--teal: #006778;'), 'Defines #006778 secondary --teal token');
+    assert.ok(cssContent.includes('--teal-soft: #eef7f8;'), 'Defines --teal-soft tint token');
+    assert.ok(cssContent.includes('color: var(--teal);'), 'Applies var(--teal) to secondary UI accents');
+
+    const indexContent = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.ok(indexContent.includes('#dc143c'), 'Homepage keeps #dc143c primary color');
+    assert.ok(indexContent.includes('#006778'), 'Homepage includes #006778 secondary teal motif');
+    assert.ok(indexContent.includes('class="social-icons social-icons-teal"'), 'Homepage applies teal motif to Projects icon row');
+
+    const raasContent = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+    assert.ok(raasContent.includes('#dc143c'), 'Raas page keeps #dc143c primary color');
+    assert.ok(raasContent.includes('#006778'), 'Raas page includes #006778 secondary teal motif');
+    assert.ok(raasContent.includes('id="heat-glow-teal"'), 'Raas map defines teal radial glow for featured championship pins');
+
+    const djContent = fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8');
+    assert.ok(djContent.includes('#00869c') && djContent.includes('#4bc3d6'), 'DJ Deck B waveform uses unified #006778 teal family');
+    assert.ok(!djContent.includes('#00c2a8'), 'DJ Deck B waveform removes off-hue #00c2a8 cyan');
+
+    const jsContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+    assert.ok(jsContent.includes("leftGrad.addColorStop(0, '#dc143c');"), 'Culture Card canvas export preserves crimson primary');
+    assert.ok(jsContent.includes("rightGrad.addColorStop(0, '#006778');"), 'Culture Card canvas export includes #006778 teal top accent');
+    assert.ok(jsContent.includes("ctx.fillStyle = '#006778';"), 'Culture Card canvas export uses #006778 for secondary metadata and stamp');
+});
