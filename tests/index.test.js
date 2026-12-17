@@ -58,23 +58,22 @@ test('index.html structure and content', () => {
     const projectsIndex = htmlContent.indexOf('<div class="social-section-title">Projects</div>');
     const spotkitIndex = htmlContent.indexOf('data-analytics-label="SpotKit"');
     const beliNormIndex = htmlContent.indexOf('data-analytics-label="Beli Ranking Normalization"');
+    const cultureCardIndex = htmlContent.indexOf('data-analytics-label="Culture Card"');
     assert.ok(
         professionalIndex !== -1 &&
         personalIndex !== -1 &&
         portfolioIndex !== -1 &&
         projectsIndex !== -1 &&
-        professionalIndex < projectsIndex &&
-        projectsIndex < personalIndex &&
-        personalIndex < portfolioIndex,
-        'Sections appear in order: Professional -> Projects -> Personal -> Portfolio'
+        professionalIndex < personalIndex &&
+        personalIndex < portfolioIndex &&
+        portfolioIndex < projectsIndex,
+        'Sections appear in order: Professional -> Personal -> Portfolio -> Projects'
     );
     assert.ok(
-        spotkitIndex > projectsIndex && spotkitIndex < personalIndex,
-        'SpotKit appears under Projects section'
-    );
-    assert.ok(
-        beliNormIndex > spotkitIndex && beliNormIndex < personalIndex,
-        'Beli Ranking Normalization appears as second item under Projects section'
+        spotkitIndex > projectsIndex &&
+        beliNormIndex > spotkitIndex &&
+        cultureCardIndex > beliNormIndex,
+        'Projects items appear in order under Projects section: SpotKit -> Beli Ranking Normalization -> Culture Card'
     );
 
     const djingIndex = htmlContent.indexOf('data-analytics-label="DJing"');
@@ -83,7 +82,8 @@ test('index.html structure and content', () => {
     assert.ok(
         productionIndex > portfolioIndex &&
         djingIndex > productionIndex &&
-        raasIndex > djingIndex,
+        raasIndex > djingIndex &&
+        raasIndex < projectsIndex,
         'Portfolio items appear in order: Production -> DJing -> Raas / Garba'
     );
 
@@ -474,7 +474,17 @@ test('dj/index.html structure and content', () => {
     assert.ok(!djContent.includes('id="gigs"') && !djContent.includes('Selected Gigs') && !djContent.includes('href="#gigs"'), 'Removes Selected Gigs section and nav link');
     assert.ok(djContent.includes('id="press"'), 'Has Press Kit section');
     assert.ok(djContent.includes('id="faq"'), 'Has FAQ section');
+    const djFaqMatch = djContent.match(/<section[^>]*id="faq"[\s\S]*?<\/section>/);
+    assert.ok(djFaqMatch, 'Matches DJ FAQ section');
+    assert.ok(
+        !/(?:—|&mdash;|&#8212;|&#x2014;)/i.test(djFaqMatch[0]),
+        'DJ FAQ section contains no em dashes'
+    );
     assert.ok(djContent.includes('id="book"'), 'Has Booking section');
+    assert.ok(
+        djContent.includes('<h2 class="contact-title">Let&rsquo;s give your night <span>motion.</span></h2>'),
+        'Booking heading reads Let’s give your night motion.'
+    );
     assert.ok(djContent.includes('data-mailto-form'), 'Has mailto inquiry form');
     assert.ok(djContent.includes('data-share'), 'Has share button');
     assert.ok(djContent.includes('title="Copy page URL"'), 'DJ share button advertises copying the page URL');
@@ -487,8 +497,32 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('data-bio-tab="short"'), 'Has short bio tab');
     assert.ok(djContent.includes('data-bio-tab="long"'), 'Has long bio tab');
     assert.ok(djContent.includes('class="dj-rig"'), 'Has live DJ rig visual');
+    assert.ok(djContent.includes('<header class="hero hero-dj">'), 'DJ hero uses hero-dj class for horizontal console proportions');
     assert.ok(djContent.includes('src="../assets/img/faces/dj1.JPG"'), 'Deck A displays dj1.JPG artwork');
     assert.ok(djContent.includes('src="../assets/img/faces/dj2.JPG"'), 'Deck B displays dj2.JPG artwork');
+
+    const deckAMatch = djContent.match(/<div class="dj-deck is-a">([\s\S]*?)<div class="dj-mixer">/);
+    assert.ok(deckAMatch, 'Finds Deck A block before mixer');
+    assert.ok(
+        deckAMatch[1].indexOf('dj1.JPG') < deckAMatch[1].indexOf('class="dj-deck-wheel"') &&
+        deckAMatch[1].indexOf('class="dj-deck-wheel"') < deckAMatch[1].indexOf('class="dj-platter"'),
+        'Deck A places dj1.JPG panel on the outer left of the circle platter'
+    );
+
+    const deckBMatch = djContent.match(/<div class="dj-deck is-b">([\s\S]*?)<div class="dj-xfader">/);
+    assert.ok(deckBMatch, 'Finds Deck B block before crossfader');
+    assert.ok(
+        deckBMatch[1].indexOf('class="dj-deck-wheel"') < deckBMatch[1].indexOf('class="dj-platter"') &&
+        deckBMatch[1].indexOf('class="dj-platter"') < deckBMatch[1].indexOf('dj2.JPG'),
+        'Deck B places dj2.JPG panel on the outer right of the circle platter'
+    );
+
+    const cssContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    assert.match(
+        cssContent,
+        /\.dj-deck\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:/,
+        'CSS styles .dj-deck as a horizontal 2-column grid'
+    );
     assert.ok(!djContent.includes('Press photo placeholder'), 'Replaces static press photo placeholder');
     assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
