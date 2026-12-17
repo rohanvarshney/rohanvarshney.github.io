@@ -4028,7 +4028,18 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     );
     assert.ok(indexContent.includes('#dc143c'), 'Homepage keeps #dc143c primary color');
     assert.ok(indexContent.includes('#006778'), 'Homepage includes #006778 secondary teal motif');
-    assert.ok(indexContent.includes('class="social-icons social-icons-teal"'), 'Homepage applies teal motif to Projects icon row');
+    const personalSectionMatch = indexContent.match(/<div class="social-section-title">Personal<\/div>[\s\S]*?<div class="(social-icons[^"]*)">/);
+    assert.strictEqual(
+        personalSectionMatch && personalSectionMatch[1],
+        'social-icons social-icons-teal',
+        'Homepage applies teal motif to Personal icon row'
+    );
+    const projectsSectionMatch = indexContent.match(/<div class="social-section-title">Projects<\/div>[\s\S]*?<div class="(social-icons[^"]*)">/);
+    assert.strictEqual(
+        projectsSectionMatch && projectsSectionMatch[1],
+        'social-icons social-icons-teal',
+        'Homepage applies teal motif to Projects icon row'
+    );
 
     const raasContent = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
     assert.ok(raasContent.includes('#dc143c'), 'Raas page keeps #dc143c primary color');
