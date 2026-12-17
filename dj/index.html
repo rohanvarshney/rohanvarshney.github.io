@@ -10,46 +10,181 @@
     gtag('config', 'G-8RL9F3RF9E');
   </script>
   <meta charset="utf-8" />
-  <link rel="apple-touch-icon" sizes="208x208" href="../assets/img/logo.ico">
-  <link rel="icon" type="image/ico" href="../assets/img/logo.ico">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/x-icon" href="../assets/img/logo.ico">
+  <link rel="icon" type="image/png" sizes="48x48" href="../assets/img/favicon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="../assets/img/favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/img/favicon-192x192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/img/apple-touch-icon.png">
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
   <title>DJ ROVA — Bookings | Rohan Varshney</title>
   <meta content='width=device-width, initial-scale=1.0, shrink-to-fit=no' name='viewport' />
-  <meta name="description" content="Open-format DJ based in Brooklyn, NYC, blending Bollywood, house (disco, tech, progressive), hip-hop &amp; throwbacks. Available for house parties, bars, lounges, rooftops, and casual NYC nights — minimal setup or plug-and-play into your venue's rig.">
+  <meta name="author" content="Rohan Varshney">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="description" content="Open-format DJ in Brooklyn, NYC blending Bollywood, house (disco, tech, progressive), hip-hop &amp; throwbacks for house parties, bars &amp; NYC nights.">
   <meta name="theme-color" content="#dc143c">
   <link rel="canonical" href="https://rohanvarshney.github.io/dj/">
 
-  <!-- Link previews (iMessage, WhatsApp, Instagram DMs, Slack, LinkedIn).
-       TODO: swap og:image for a 1200x630 DJ action shot, e.g. ../assets/img/og-dj.jpg -->
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="Rohan Varshney">
   <meta property="og:url" content="https://rohanvarshney.github.io/dj/">
   <meta property="og:title" content="DJ ROVA — Now Booking">
   <meta property="og:description" content="Open-format DJ in Brooklyn, NYC blending Bollywood, house (disco, tech, progressive), hip-hop &amp; throwbacks. House parties, bars, lounges &amp; NYC nights.">
-  <meta property="og:image" content="https://rohanvarshney.github.io/assets/logo-transparent.png">
+  <meta property="og:image" content="https://rohanvarshney.github.io/assets/img/og-dj.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:alt" content="DJ ROVA — Open-Format DJ in Brooklyn, NYC">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DJ ROVA — Now Booking">
   <meta name="twitter:description" content="Open-format DJ in Brooklyn, NYC blending Bollywood, house (disco, tech, progressive), hip-hop &amp; throwbacks. House parties, bars, lounges &amp; NYC nights.">
-  <meta name="twitter:image" content="https://rohanvarshney.github.io/assets/logo-transparent.png">
+  <meta name="twitter:image" content="https://rohanvarshney.github.io/assets/img/og-dj.jpg">
+  <meta name="twitter:image:alt" content="DJ ROVA — Open-Format DJ in Brooklyn, NYC">
 
+  <link rel="preconnect" href="https://maxcdn.bootstrapcdn.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
   <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/latest/css/font-awesome.min.css">
   <link rel="stylesheet" href="../assets/css/portfolio.css">
-  <script src="../assets/js/analytics.js"></script>
-  <script src="../assets/js/portfolio.js"></script>
+  <script src="../assets/js/analytics.js" defer></script>
+  <script src="../assets/js/portfolio.js" defer></script>
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "Person",
-    "name": "Rohan Varshney",
-    "alternateName": "ROVA",
-    "jobTitle": "DJ",
-    "homeLocation": {
-      "@type": "Place",
-      "name": "Brooklyn, NY"
-    },
-    "url": "https://rohanvarshney.github.io/dj/",
-    "sameAs": ["https://www.instagram.com/rohanvar"]
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://rohanvarshney.github.io/dj/#webpage",
+        "url": "https://rohanvarshney.github.io/dj/",
+        "name": "DJ ROVA — Bookings | Rohan Varshney",
+        "description": "Open-format DJ in Brooklyn, NYC blending Bollywood, house (disco, tech, progressive), hip-hop & throwbacks for house parties, bars, lounges & NYC nights.",
+        "isPartOf": {
+          "@id": "https://rohanvarshney.github.io/#website"
+        },
+        "about": {
+          "@id": "https://rohanvarshney.github.io/dj/#dj-service"
+        }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://rohanvarshney.github.io/#person",
+        "name": "Rohan Varshney",
+        "alternateName": "ROVA",
+        "jobTitle": "DJ",
+        "homeLocation": {
+          "@type": "Place",
+          "name": "Brooklyn, NY"
+        },
+        "url": "https://rohanvarshney.github.io/",
+        "sameAs": ["https://www.instagram.com/rohanvar"]
+      },
+      {
+        "@type": ["Service", "MusicGroup"],
+        "@id": "https://rohanvarshney.github.io/dj/#dj-service",
+        "name": "DJ ROVA",
+        "serviceType": "Open-Format DJ",
+        "provider": {
+          "@id": "https://rohanvarshney.github.io/#person"
+        },
+        "areaServed": [
+          {
+            "@type": "City",
+            "name": "New York"
+          },
+          {
+            "@type": "AdministrativeArea",
+            "name": "Brooklyn, NY"
+          }
+        ],
+        "genre": [
+          "Bollywood",
+          "House",
+          "Disco House",
+          "Tech House",
+          "Progressive House",
+          "Hip-Hop",
+          "R&B",
+          "Punjabi",
+          "Pop",
+          "Electronic",
+          "Throwbacks"
+        ],
+        "url": "https://rohanvarshney.github.io/dj/",
+        "image": "https://rohanvarshney.github.io/assets/img/og-dj.jpg"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://rohanvarshney.github.io/dj/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How far in advance should I book?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A couple weeks' notice is usually plenty for bars, house parties, and NYC nights, and even last-minute inquiries are welcome. Send a note and I'll tell you right away if I'm free."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do you take requests and do-not-play lists?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "For sure. Send over a playlist, must-plays, or anything you definitely don't want played ahead of time, and live requests are always welcome when they fit the room."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do you bring speakers or lighting?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "I focus on spots that already have speakers or a house sound system in place. I just bring my Serato controller and laptop and connect via Bluetooth or AUX."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can you play custom edits or specific tracks?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes, backed by years of production and practice. If you have a specific edit, mashup, or vibe in mind, send it over ahead of time."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Where do you play?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "I'm based in Brooklyn and primarily play around NYC (Brooklyn, Manhattan, Queens, and nearby). Reach out with the spot and we'll figure it out."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What are your rates?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Depends on the night and set length, and I keep pricing straightforward for casual and local NYC gigs. Drop a few details below and I'll reply within 48 hours."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://rohanvarshney.github.io/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "DJing",
+            "item": "https://rohanvarshney.github.io/dj/"
+          }
+        ]
+      }
+    ]
   }
   </script>
 </head>
@@ -203,7 +338,7 @@
             <div class="dj-deck is-a">
               <div class="dj-deck-panel">
                 <div class="dj-deck-art">
-                  <img src="../assets/img/faces/dj1.JPG" alt="ROVA live DJ set artwork for Deck A">
+                  <img src="../assets/img/faces/dj1.JPG" alt="ROVA live DJ set artwork for Deck A" width="675" height="900" decoding="async">
                   <span class="dj-art-tag">DECK A</span>
                 </div>
                 <div class="dj-deck-meta">
@@ -267,7 +402,7 @@
               </div>
               <div class="dj-deck-panel">
                 <div class="dj-deck-art">
-                  <img src="../assets/img/faces/dj2.JPG" alt="ROVA live DJ set artwork for Deck B">
+                  <img src="../assets/img/faces/dj2.JPG" alt="ROVA live DJ set artwork for Deck B" width="900" height="675" decoding="async">
                   <span class="dj-art-tag">DECK B</span>
                 </div>
                 <div class="dj-deck-meta">

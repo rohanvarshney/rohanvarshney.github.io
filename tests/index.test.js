@@ -105,7 +105,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('href="/raas/"'), 'Home page links directly to /raas/');
     assert.ok(htmlContent.includes('href="/dj/"'), 'Home page links directly to /dj/');
     assert.ok(htmlContent.includes('href="/production/"'), 'Home page links directly to /production/');
-    assert.ok(htmlContent.includes('href="/SpotKit"'), 'Home page links directly to /SpotKit');
+    assert.ok(htmlContent.includes('href="/SpotKit/"'), 'Home page links directly to /SpotKit/');
     assert.ok(htmlContent.includes('src="./assets/js/analytics.js"'), 'Includes shared analytics script');
     assert.ok(htmlContent.includes('data-analytics-event="resume_download"'), 'Tracks resume downloads');
 
@@ -1440,51 +1440,145 @@ test('assets/js/analytics.js tracks click and middle-click (auxclick) with norma
     );
 });
 
-test('SEO metadata, JSON-LD schema, sitemap.xml, and robots.txt', () => {
+test('SEO metadata, JSON-LD schema, favicons, optimized images, sitemap.xml, and robots.txt', () => {
     const pages = [
-        { file: 'index.html', url: 'https://rohanvarshney.github.io/' },
-        { file: path.join('dj', 'index.html'), url: 'https://rohanvarshney.github.io/dj/' },
-        { file: path.join('production', 'index.html'), url: 'https://rohanvarshney.github.io/production/' },
-        { file: path.join('raas', 'index.html'), url: 'https://rohanvarshney.github.io/raas/' },
+        { file: 'index.html', url: 'https://rohanvarshney.github.io/', ogImage: 'og-home.jpg', hasPortfolioJs: false },
+        { file: path.join('dj', 'index.html'), url: 'https://rohanvarshney.github.io/dj/', ogImage: 'og-dj.jpg', hasPortfolioJs: true },
+        { file: path.join('production', 'index.html'), url: 'https://rohanvarshney.github.io/production/', ogImage: 'og-production.jpg', hasPortfolioJs: true },
+        { file: path.join('raas', 'index.html'), url: 'https://rohanvarshney.github.io/raas/', ogImage: 'og-raas.jpg', hasPortfolioJs: true },
+        { file: path.join('culture', 'index.html'), url: 'https://rohanvarshney.github.io/culture/', ogImage: 'og-culture.jpg', hasPortfolioJs: true },
     ];
 
     for (const page of pages) {
         const content = fs.readFileSync(path.join(__dirname, '..', page.file), 'utf8');
-        assert.match(content, /<meta name="description" content="[^"]{50,}">/, `${page.file} has meta description`);
+        const descMatch = content.match(/<meta name="description" content="([^"]+)">/);
+        assert.ok(descMatch && descMatch[1].length >= 50, `${page.file} has meta description (>= 50 chars)`);
+        if (page.file === path.join('dj', 'index.html')) {
+            assert.ok(descMatch[1].length <= 160, `${page.file} meta description is <= 160 chars (${descMatch[1].length})`);
+        }
+        assert.ok(content.includes('<meta name="author" content="Rohan Varshney">'), `${page.file} has author meta tag`);
+        assert.ok(content.includes('<meta name="robots" content="index, follow, max-image-preview:large">'), `${page.file} has robots meta tag`);
+        assert.ok(content.includes('<meta name="theme-color" content="#dc143c">'), `${page.file} has theme-color meta tag`);
         assert.ok(content.includes(`<link rel="canonical" href="${page.url}">`), `${page.file} has canonical URL`);
+        assert.ok(content.includes('<meta property="og:locale" content="en_US">'), `${page.file} has og:locale`);
         assert.ok(content.includes('<meta property="og:site_name" content="Rohan Varshney">'), `${page.file} has og:site_name`);
         assert.ok(content.includes(`<meta property="og:url" content="${page.url}">`), `${page.file} has og:url`);
         assert.match(content, /<meta property="og:title" content="[^"]+">/, `${page.file} has og:title`);
         assert.match(content, /<meta property="og:description" content="[^"]+">/, `${page.file} has og:description`);
-        assert.match(content, /<meta property="og:image" content="https:\/\/rohanvarshney\.github\.io\/[^"]+">/, `${page.file} has og:image`);
+        assert.ok(
+            content.includes(`<meta property="og:image" content="https://rohanvarshney.github.io/assets/img/${page.ogImage}">`),
+            `${page.file} uses dedicated 1200x630 og:image (${page.ogImage})`
+        );
+        assert.ok(content.includes('<meta property="og:image:width" content="1200">'), `${page.file} has og:image:width`);
+        assert.ok(content.includes('<meta property="og:image:height" content="630">'), `${page.file} has og:image:height`);
+        assert.match(content, /<meta property="og:image:alt" content="[^"]+">/, `${page.file} has og:image:alt`);
         assert.ok(content.includes('<meta name="twitter:card" content="summary_large_image">'), `${page.file} has twitter:card`);
+        assert.ok(
+            content.includes(`<meta name="twitter:image" content="https://rohanvarshney.github.io/assets/img/${page.ogImage}">`),
+            `${page.file} uses dedicated twitter:image (${page.ogImage})`
+        );
+        assert.match(content, /<meta name="twitter:image:alt" content="[^"]+">/, `${page.file} has twitter:image:alt`);
+        assert.ok(content.includes('sizes="48x48"') && content.includes('sizes="96x96"') && content.includes('sizes="192x192"'), `${page.file} declares multi-size PNG favicons`);
+        assert.ok(content.includes('sizes="180x180"') && content.includes('apple-touch-icon.png'), `${page.file} declares 180x180 apple-touch-icon`);
+        assert.match(content, /analytics\.js" defer><\/script>/, `${page.file} defers analytics.js`);
+        if (page.hasPortfolioJs) {
+            assert.match(content, /portfolio\.js" defer><\/script>/, `${page.file} defers portfolio.js`);
+        }
+
+        const jsonLdMatch = content.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/);
+        assert.ok(jsonLdMatch, `${page.file} has JSON-LD structured data`);
+        const jsonLd = JSON.parse(jsonLdMatch[1]);
+        assert.ok(Array.isArray(jsonLd['@graph']), `${page.file} JSON-LD uses @graph`);
     }
 
     const indexContent = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-    const jsonLdMatch = indexContent.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/);
-    assert.ok(jsonLdMatch, 'index.html has JSON-LD structured data');
-    const jsonLd = JSON.parse(jsonLdMatch[1]);
-    assert.ok(Array.isArray(jsonLd['@graph']), 'index.html JSON-LD uses @graph');
-    const websiteNode = jsonLd['@graph'].find((node) => node['@type'] === 'WebSite');
-    const personNode = jsonLd['@graph'].find((node) => node['@type'] === 'Person');
+    assert.ok(
+        indexContent.includes('<meta name="msvalidate.01" content="67C6AC61A5185ACBF041E94DD59EC41D">'),
+        'index.html includes Bing Webmaster Tools verification meta tag'
+    );
+    const indexJsonLd = JSON.parse(indexContent.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]);
+    const websiteNode = indexJsonLd['@graph'].find((node) => node['@type'] === 'WebSite');
+    const personNode = indexJsonLd['@graph'].find((node) => node['@type'] === 'Person');
+    assert.strictEqual(websiteNode['@id'], 'https://rohanvarshney.github.io/#website', 'WebSite schema sets canonical @id');
     assert.strictEqual(websiteNode.name, 'Rohan Varshney', 'WebSite schema sets site name');
     assert.strictEqual(websiteNode.url, 'https://rohanvarshney.github.io/', 'WebSite schema sets root URL');
+    assert.strictEqual(personNode['@id'], 'https://rohanvarshney.github.io/#person', 'Person schema sets canonical @id');
     assert.strictEqual(personNode.name, 'Rohan Varshney', 'Person schema sets name');
     assert.strictEqual(personNode.jobTitle, 'Senior Software Engineer', 'Person schema sets jobTitle');
     assert.strictEqual(personNode.worksFor.name, 'Lyft', 'Person schema sets worksFor Lyft');
     assert.ok(personNode.sameAs.includes('https://linkedin.com/in/rohanvarshney'), 'Person schema links LinkedIn');
     assert.ok(personNode.sameAs.includes('https://github.com/rohanvarshney'), 'Person schema links GitHub');
 
+    const djJsonLd = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8')
+            .match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]
+    );
+    const djFaq = djJsonLd['@graph'].find((n) => n['@type'] === 'FAQPage');
+    assert.ok(djFaq && Array.isArray(djFaq.mainEntity) && djFaq.mainEntity.length === 6, 'dj/index.html JSON-LD includes 6 FAQPage items');
+    assert.ok(djJsonLd['@graph'].some((n) => Array.isArray(n['@type']) && n['@type'].includes('Service')), 'dj/index.html JSON-LD includes Service');
+    assert.ok(djJsonLd['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'dj/index.html JSON-LD includes BreadcrumbList');
+
+    const prodJsonLd = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '..', 'production', 'index.html'), 'utf8')
+            .match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]
+    );
+    const prodList = prodJsonLd['@graph'].find((n) => n['@type'] === 'ItemList');
+    assert.ok(prodList && prodList.itemListElement.length >= 5, 'production/index.html JSON-LD includes ItemList of releases');
+    assert.ok(prodJsonLd['@graph'].some((n) => n['@type'] === 'Service'), 'production/index.html JSON-LD includes Service');
+    assert.ok(prodJsonLd['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'production/index.html JSON-LD includes BreadcrumbList');
+
+    const raasJsonLd = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8')
+            .match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]
+    );
+    assert.ok(raasJsonLd['@graph'].some((n) => n['@type'] === 'CollectionPage'), 'raas/index.html JSON-LD includes CollectionPage');
+    assert.ok(raasJsonLd['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'raas/index.html JSON-LD includes BreadcrumbList');
+
+    const cultureJsonLd = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '..', 'culture', 'index.html'), 'utf8')
+            .match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]
+    );
+    assert.ok(cultureJsonLd['@graph'].some((n) => n['@type'] === 'ProfilePage'), 'culture/index.html JSON-LD includes ProfilePage');
+    assert.ok(cultureJsonLd['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'culture/index.html JSON-LD includes BreadcrumbList');
+
+    const djingContent = fs.readFileSync(path.join(__dirname, '..', 'djing', 'index.html'), 'utf8');
+    assert.ok(djingContent.includes('<meta name="robots" content="noindex, follow">'), 'djing/index.html redirect stub sets noindex, follow');
+
     const sitemap = fs.readFileSync(path.join(__dirname, '..', 'sitemap.xml'), 'utf8');
     for (const page of pages) {
         assert.ok(sitemap.includes(`<loc>${page.url}</loc>`), `sitemap.xml includes ${page.url}`);
     }
+    assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/SpotKit/</loc>'), 'sitemap.xml includes SpotKit');
+    assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/beli-ranking-normalization/</loc>'), 'sitemap.xml includes beli-ranking-normalization');
+    assert.strictEqual((sitemap.match(/<lastmod>2026-12-17<\/lastmod>/g) || []).length, 7, 'sitemap.xml sets 2026-12-17 lastmod on all 7 URLs');
 
     const robots = fs.readFileSync(path.join(__dirname, '..', 'robots.txt'), 'utf8');
     assert.ok(robots.includes('User-agent: *'), 'robots.txt allows all user agents');
     assert.ok(robots.includes('Allow: /'), 'robots.txt allows root');
     assert.ok(robots.includes('Disallow: /assets/audio/'), 'robots.txt disallows raw audio directory indexing');
     assert.ok(robots.includes('Sitemap: https://rohanvarshney.github.io/sitemap.xml'), 'robots.txt points to sitemap.xml');
+
+    for (const icoRel of ['favicon.ico', path.join('assets', 'img', 'logo.ico')]) {
+        const icoBuf = fs.readFileSync(path.join(__dirname, '..', icoRel));
+        assert.strictEqual(icoBuf.readUInt32BE(0), 0x00000100, `${icoRel} has valid binary ICO header`);
+    }
+    for (const pngRel of [
+        path.join('assets', 'img', 'favicon-48x48.png'),
+        path.join('assets', 'img', 'favicon-96x96.png'),
+        path.join('assets', 'img', 'favicon-192x192.png'),
+        path.join('assets', 'img', 'apple-touch-icon.png'),
+    ]) {
+        assert.ok(fs.existsSync(path.join(__dirname, '..', pngRel)), `${pngRel} exists`);
+    }
+    for (const imgRel of [
+        path.join('assets', 'img', 'faces', 'rohan.jpg'),
+        path.join('assets', 'img', 'faces', 'dj1.JPG'),
+        path.join('assets', 'img', 'faces', 'dj2.JPG'),
+        ...pages.map((p) => path.join('assets', 'img', p.ogImage)),
+    ]) {
+        const sz = fs.statSync(path.join(__dirname, '..', imgRel)).size;
+        assert.ok(sz > 0 && sz < 300 * 1024, `${imgRel} is optimized under 300KB (${Math.round(sz / 1024)}KB)`);
+    }
 });
 
 test('assets/js/portfolio.js audio player lazy-loads tracks, scrubs, switches tracks, and handles errors', () => {
@@ -3928,6 +4022,10 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     assert.ok(cssContent.includes('color: var(--teal);'), 'Applies var(--teal) to secondary UI accents');
 
     const indexContent = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.ok(
+        indexContent.includes('<meta name="msvalidate.01" content="67C6AC61A5185ACBF041E94DD59EC41D">'),
+        'index.html includes Bing Webmaster Tools verification meta tag'
+    );
     assert.ok(indexContent.includes('#dc143c'), 'Homepage keeps #dc143c primary color');
     assert.ok(indexContent.includes('#006778'), 'Homepage includes #006778 secondary teal motif');
     assert.ok(indexContent.includes('class="social-icons social-icons-teal"'), 'Homepage applies teal motif to Projects icon row');
