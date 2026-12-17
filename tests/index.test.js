@@ -38,9 +38,8 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('href="https://www.instagram.com/rohanvar"'), 'Has Instagram link');
     assert.ok(htmlContent.includes('href="https://open.spotify.com/user/rohanvar'), 'Has Spotify link');
     assert.ok(htmlContent.includes('href="https://beliapp.co/app/rohanvar"'), 'Has Beli app link');
-    assert.ok(htmlContent.includes('href="/culture/"'), 'Has Culture Card link');
-    assert.ok(htmlContent.includes('data-analytics-label="Culture Card"'), 'Labels Culture Card in Projects');
-    assert.ok(htmlContent.includes('fa-credit-card'), 'Uses credit card icon for Culture Card');
+    assert.ok(!htmlContent.includes('href="/culture/"'), 'Does not include Culture Card link');
+    assert.ok(!htmlContent.includes('data-analytics-label="Culture Card"'), 'Removes Culture Card from Projects');
     
     // Sections and Taglines
     assert.ok(htmlContent.includes('Professional'), 'Has Professional section');
@@ -58,7 +57,6 @@ test('index.html structure and content', () => {
     const projectsIndex = htmlContent.indexOf('<div class="social-section-title">Projects</div>');
     const spotkitIndex = htmlContent.indexOf('data-analytics-label="SpotKit"');
     const beliNormIndex = htmlContent.indexOf('data-analytics-label="Beli Ranking Normalization"');
-    const cultureCardIndex = htmlContent.indexOf('data-analytics-label="Culture Card"');
     assert.ok(
         professionalIndex !== -1 &&
         personalIndex !== -1 &&
@@ -71,9 +69,8 @@ test('index.html structure and content', () => {
     );
     assert.ok(
         spotkitIndex > projectsIndex &&
-        beliNormIndex > spotkitIndex &&
-        cultureCardIndex > beliNormIndex,
-        'Projects items appear in order under Projects section: SpotKit -> Beli Ranking Normalization -> Culture Card'
+        beliNormIndex > spotkitIndex,
+        'Projects items appear in order under Projects section: SpotKit -> Beli Ranking Normalization'
     );
 
     const djingIndex = htmlContent.indexOf('data-analytics-label="DJing"');
@@ -163,7 +160,7 @@ test('index.html structure and content', () => {
     }
 
     const indexAnchors = htmlContent.match(/<a\b[^>]*>/gi) || [];
-    assert.strictEqual(indexAnchors.length, 12, 'Homepage has all 12 icon links');
+    assert.strictEqual(indexAnchors.length, 11, 'Homepage has all 11 icon links');
     for (const tag of indexAnchors) {
         assert.ok(
             !/\btitle=/.test(tag),
@@ -628,54 +625,6 @@ test('dj/index.html structure and content', () => {
     for (const token of leftoverPlaceholders) {
         assert.ok(!djContent.includes(token), `Removes leftover placeholder token: ${token}`);
     }
-});
-
-test('culture/index.html structure and content', () => {
-    const culturePath = path.join(__dirname, '..', 'culture', 'index.html');
-    const cultureContent = fs.readFileSync(culturePath, 'utf8');
-
-    assert.ok(cultureContent.includes('<!DOCTYPE html>'), 'Has doctype declaration');
-    assert.ok(cultureContent.includes('<title>Culture Credential — Rohan Varshney | ROVA</title>'), 'Has correct title');
-    assert.ok(cultureContent.includes('class="cred-card"'), 'Has Culture Credential card visual');
-    assert.ok(cultureContent.includes('class="culture-home-link"') && cultureContent.includes('href="../"'), 'Has top-left back-to-home link');
-    assert.ok(cultureContent.includes('data-download-card="#culture-card"'), 'Has download card button');
-    assert.ok(cultureContent.includes('fa-download'), 'Uses download icon for card download button');
-    assert.ok(!cultureContent.includes('<nav class="topnav"'), 'Removes topnav header');
-    assert.ok(!cultureContent.includes('<header class="hero"'), 'Removes hero header');
-    assert.ok(!cultureContent.includes('<section'), 'Removes page sections');
-    assert.ok(!cultureContent.includes('<footer'), 'Removes footer');
-    assert.ok(cultureContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
-    assert.ok(cultureContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
-
-    const categories = [
-        'Top Albums of All Time',
-        'Cuisines',
-        'Concerts',
-        'Movies',
-        'TV Shows',
-        'Cities',
-    ];
-    for (const category of categories) {
-        assert.ok(cultureContent.includes(category), `Includes ${category} category`);
-    }
-
-    assert.strictEqual((cultureContent.match(/class="cred-cat"/g) || []).length, 6, 'Renders 6 category cards inside credential card');
-    assert.strictEqual((cultureContent.match(/class="cred-pick"/g) || []).length, 18, 'Renders 3 ranked items per category (18 total)');
-    assert.ok(cultureContent.includes('Fred again.. &middot; 2022'), 'Includes Actual Life 3 artist and year');
-    assert.ok(cultureContent.includes('KSHMR &middot; 2021'), 'Includes Harmonica Andromeda artist and year');
-    assert.ok(cultureContent.includes('Frank Ocean &middot; 2016'), 'Includes Blonde artist and year');
-    assert.ok(!cultureContent.includes('Late-night Brooklyn staple'), 'Removes vibe annotation from Actual Life 3');
-    assert.ok(!cultureContent.includes('Cinematic &amp; orchestral'), 'Removes vibe annotation from Harmonica Andromeda');
-    assert.ok(!cultureContent.includes('Zero skips, ever'), 'Removes vibe annotation from Blonde');
-
-    const cssContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
-    const cultureCssStart = cssContent.indexOf('/* ---------- Culture Credential (/culture/) ---------- */');
-    const cultureCssEnd = cssContent.indexOf('.culture-home-link', cultureCssStart);
-    assert.ok(cultureCssStart !== -1 && cultureCssEnd !== -1, 'Finds Culture Credential CSS section');
-    const cultureCss = cssContent.slice(cultureCssStart, cultureCssEnd);
-    assert.ok(cultureCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'Keeps 3-column grid for culture card');
-    assert.ok(!cultureCss.includes('grid-template-columns: repeat(2,'), 'Does not collapse culture card to 2 columns');
-    assert.ok(!cultureCss.includes('grid-template-columns: 1fr;'), 'Does not collapse culture card to 1 column');
 });
 
 test('production/index.html structure and content', () => {
@@ -1446,7 +1395,6 @@ test('SEO metadata, JSON-LD schema, favicons, optimized images, sitemap.xml, and
         { file: path.join('dj', 'index.html'), url: 'https://rohanvarshney.github.io/dj/', ogImage: 'og-dj.jpg', hasPortfolioJs: true },
         { file: path.join('production', 'index.html'), url: 'https://rohanvarshney.github.io/production/', ogImage: 'og-production.jpg', hasPortfolioJs: true },
         { file: path.join('raas', 'index.html'), url: 'https://rohanvarshney.github.io/raas/', ogImage: 'og-raas.jpg', hasPortfolioJs: true },
-        { file: path.join('culture', 'index.html'), url: 'https://rohanvarshney.github.io/culture/', ogImage: 'og-culture.jpg', hasPortfolioJs: true },
     ];
 
     for (const page of pages) {
@@ -1534,13 +1482,6 @@ test('SEO metadata, JSON-LD schema, favicons, optimized images, sitemap.xml, and
     assert.ok(raasJsonLd['@graph'].some((n) => n['@type'] === 'CollectionPage'), 'raas/index.html JSON-LD includes CollectionPage');
     assert.ok(raasJsonLd['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'raas/index.html JSON-LD includes BreadcrumbList');
 
-    const cultureJsonLd = JSON.parse(
-        fs.readFileSync(path.join(__dirname, '..', 'culture', 'index.html'), 'utf8')
-            .match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]
-    );
-    assert.ok(cultureJsonLd['@graph'].some((n) => n['@type'] === 'ProfilePage'), 'culture/index.html JSON-LD includes ProfilePage');
-    assert.ok(cultureJsonLd['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'culture/index.html JSON-LD includes BreadcrumbList');
-
     const djingContent = fs.readFileSync(path.join(__dirname, '..', 'djing', 'index.html'), 'utf8');
     assert.ok(djingContent.includes('<meta name="robots" content="noindex, follow">'), 'djing/index.html redirect stub sets noindex, follow');
 
@@ -1548,9 +1489,10 @@ test('SEO metadata, JSON-LD schema, favicons, optimized images, sitemap.xml, and
     for (const page of pages) {
         assert.ok(sitemap.includes(`<loc>${page.url}</loc>`), `sitemap.xml includes ${page.url}`);
     }
+    assert.ok(!sitemap.includes('/culture/'), 'sitemap.xml excludes removed /culture/ page');
     assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/SpotKit/</loc>'), 'sitemap.xml includes SpotKit');
     assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/beli-ranking-normalization/</loc>'), 'sitemap.xml includes beli-ranking-normalization');
-    assert.strictEqual((sitemap.match(/<lastmod>2026-12-17<\/lastmod>/g) || []).length, 7, 'sitemap.xml sets 2026-12-17 lastmod on all 7 URLs');
+    assert.strictEqual((sitemap.match(/<lastmod>2026-12-17<\/lastmod>/g) || []).length, 6, 'sitemap.xml sets 2026-12-17 lastmod on all 6 URLs');
 
     const robots = fs.readFileSync(path.join(__dirname, '..', 'robots.txt'), 'utf8');
     assert.ok(robots.includes('User-agent: *'), 'robots.txt allows all user agents');
@@ -4049,9 +3991,4 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     const djContent = fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8');
     assert.ok(djContent.includes('#00869c') && djContent.includes('#4bc3d6'), 'DJ Deck B waveform uses unified #006778 teal family');
     assert.ok(!djContent.includes('#00c2a8'), 'DJ Deck B waveform removes off-hue #00c2a8 cyan');
-
-    const jsContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
-    assert.ok(jsContent.includes("leftGrad.addColorStop(0, '#dc143c');"), 'Culture Card canvas export preserves crimson primary');
-    assert.ok(jsContent.includes("rightGrad.addColorStop(0, '#006778');"), 'Culture Card canvas export includes #006778 teal top accent');
-    assert.ok(jsContent.includes("ctx.fillStyle = '#006778';"), 'Culture Card canvas export uses #006778 for secondary metadata and stamp');
 });
