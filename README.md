@@ -8,7 +8,6 @@ Personal website and ROVA music portfolio hosted on GitHub Pages at [rohanvarshn
 - `/dj/` (`dj/index.html`) — DJ ROVA bookings & press kit
 - `/production/` (`production/index.html`) — ROVA production portfolio & audio player
 - `/raas/` (`raas/index.html`) — Raas All Stars XII–XV archive & resources
-- `/culture/` (`culture/index.html`) — Culture Credential card
 
 ## Adding Audio Tracks
 
@@ -24,8 +23,8 @@ node scripts/sync-audio-releases.js
 The `1200×630` Open Graph / Twitter preview cards (`assets/img/og-*.jpg`) are rendered from HTML/CSS templates using headless Google Chrome and compressed to 85%-quality JPEGs with macOS `sips`:
 
 ```bash
-node scripts/generate-og-cards.js              # regenerate all 5 cards
-node scripts/generate-og-cards.js home culture # regenerate specific card(s)
+node scripts/generate-og-cards.js          # regenerate all 4 cards
+node scripts/generate-og-cards.js home dj  # regenerate specific card(s)
 ```
 
 ## Tests

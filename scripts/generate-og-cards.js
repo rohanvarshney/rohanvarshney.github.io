@@ -10,8 +10,8 @@
  *   3. Compresses each PNG to an 85%-quality JPEG via macOS `sips`.
  *
  * Usage:
- *   node scripts/generate-og-cards.js              # regenerate all 5 cards
- *   node scripts/generate-og-cards.js home culture # regenerate specific card(s)
+ *   node scripts/generate-og-cards.js          # regenerate all 4 cards
+ *   node scripts/generate-og-cards.js home dj  # regenerate specific card(s)
  *
  * Optional env override:
  *   CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -470,116 +470,6 @@ body {
     <div class="stat feat"><div class="val">2&times;</div><div class="lbl">Nat&rsquo;l Champs</div></div>
   </div>
   <div class="url">rohanvarshney.github.io/raas/</div>
-</body></html>`,
-
-    'og-culture': `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${BASE_CSS}
-body {
-  background: #f0f2f4;
-  color: #111;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 46px 64px;
-}
-.card {
-  width: 100%;
-  height: 100%;
-  background: #fafafa;
-  border: 2px solid #d0d4d9;
-  border-radius: 26px;
-  padding: 42px 52px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  box-shadow: 0 22px 48px rgba(0,0,0,0.09);
-  position: relative;
-  overflow: hidden;
-}
-.stripe {
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 10px;
-  background: linear-gradient(90deg, #dc143c 0%, #dc143c 65%, #006778 65%, #006778 100%);
-}
-.top {
-  display: flex;
-  justify-content: space-between;
-  font-family: 'Courier New', Monaco, monospace;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: #006778;
-}
-.mid h1 {
-  font-size: 62px;
-  font-weight: 800;
-  color: #111;
-  letter-spacing: -0.025em;
-  margin-bottom: 8px;
-}
-.mid p {
-  font-family: 'Courier New', Monaco, monospace;
-  font-size: 22px;
-  color: #444;
-  margin-bottom: 24px;
-}
-.cats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-.cat {
-  background: #fff;
-  border: 1px solid #d8dde2;
-  border-radius: 12px;
-  padding: 14px 18px;
-}
-.cat-k {
-  font-family: 'Courier New', Monaco, monospace;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #dc143c;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-.cat-v {
-  font-size: 19px;
-  font-weight: 700;
-  color: #111;
-}
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.sig { height: 42px; mix-blend-mode: multiply; }
-.url {
-  font-family: 'Courier New', Monaco, monospace;
-  font-size: 18px;
-  color: #555;
-}
-</style></head><body>
-  <div class="card">
-    <div class="stripe"></div>
-    <div class="top"><span>ROVA // CULTURE ID</span><span>BROOKLYN, NY</span></div>
-    <div class="mid">
-      <h1>Rohan Varshney</h1>
-      <p>Culture Credential &middot; Top 3 favorites across 6 categories</p>
-      <div class="cats">
-        <div class="cat"><div class="cat-k">Albums</div><div class="cat-v">Actual Life 3 &middot; Blonde</div></div>
-        <div class="cat"><div class="cat-k">Cuisines</div><div class="cat-v">Indian &middot; Japanese &middot; Med</div></div>
-        <div class="cat"><div class="cat-k">Concerts</div><div class="cat-v">Elevate &middot; KSHMR &middot; Zedd</div></div>
-        <div class="cat"><div class="cat-k">Movies</div><div class="cat-v">Doomsday &middot; Sunrise</div></div>
-        <div class="cat"><div class="cat-k">TV Shows</div><div class="cat-v">Severance &middot; The Bear</div></div>
-        <div class="cat"><div class="cat-k">Cities</div><div class="cat-v">NYC &middot; Tokyo &middot; Seoul</div></div>
-      </div>
-    </div>
-    <div class="foot">
-      <img class="sig" src="${assetUrl('assets/freehand-signature-3.png')}">
-      <span class="url">rohanvarshney.github.io/culture/</span>
-    </div>
-  </div>
 </body></html>`,
   };
 }
