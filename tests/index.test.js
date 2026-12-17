@@ -731,8 +731,8 @@ test('production/index.html structure and content', () => {
         'Removes mashup sub-filter subsection in favor of a single scrollable list'
     );
     assert.ok(
-        prodContent.includes('id="release-list" data-scroll-categories="mashup"'),
-        'Marks release list as scrollable when viewing Mashups'
+        prodContent.includes('class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup"'),
+        'Marks release list as scrollable when viewing Originals or Mashups'
     );
     assert.ok(
         prodContent.includes('<span class="release-genre">Indo-Western Fusion</span>') &&
@@ -835,7 +835,7 @@ test('production/index.html structure and content', () => {
         remixes: 'remix',
         performances: 'performance',
     };
-    const prodListMatch = prodContent.match(/<ul class="release-list" id="release-list"[^>]*>([\s\S]*?)<\/ul>/);
+    const prodListMatch = prodContent.match(/<ul class="release-list(?:\s+[^"]*)?" id="release-list"[^>]*>([\s\S]*?)<\/ul>/);
     assert.ok(prodListMatch, 'Production page has #release-list container');
     assert.match(prodListMatch[1], /<!-- AUDIO-RELEASES:END -->\s*$/, 'Nothing except whitespace appears between AUDIO-RELEASES:END and </ul>');
 
@@ -891,6 +891,7 @@ test('production/index.html structure and content', () => {
     assert.ok(cssContent.includes('.player-links a[hidden]'), 'CSS hides hidden player Spotify link');
     assert.ok(cssContent.includes('.player-mode-btn[aria-pressed="true"]'), 'CSS styles active playback mode toggle');
     assert.ok(cssContent.includes('.release.release-embed[hidden]'), 'CSS hides filtered-out Spotify embed rows');
+    assert.match(cssContent, /\.release\s*\{[^}]*flex-shrink:\s*0;/, 'CSS prevents flex shrinking of .release items inside scrollable list');
     assert.ok(cssContent.includes('.chips[hidden]'), 'CSS hides hidden sub-filter chip groups');
 
     // Real 80-bar waveform peaks and empty-state banner instead of placeholder cards
@@ -2026,6 +2027,24 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
         makeItem('performance', null),
     ];
     const emptyEl = { hidden: false, querySelector() { return null; } };
+    const releaseListClasses = new Set(['release-list', 'is-scrollable']);
+    const releaseList = {
+        scrollTop: 120,
+        getAttribute(name) {
+            return name === 'data-scroll-categories' ? 'original mashup' : null;
+        },
+        classList: {
+            toggle(cls, force) {
+                const shouldAdd = force !== undefined ? Boolean(force) : !releaseListClasses.has(cls);
+                if (shouldAdd) releaseListClasses.add(cls);
+                else releaseListClasses.delete(cls);
+                return shouldAdd;
+            },
+            contains(cls) {
+                return releaseListClasses.has(cls);
+            },
+        },
+    };
     const filterGroup = {
         getAttribute(name) {
             if (name === 'data-filter-group') return '#release-list';
@@ -2051,7 +2070,11 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
             title: 'ROVA Production',
             body: { getAttribute() { return ''; } },
             addEventListener(type, fn) { if (type === 'DOMContentLoaded') domReadyHandler = fn; },
-            querySelector(sel) { return sel === '#release-empty' ? emptyEl : null; },
+            querySelector(sel) {
+                if (sel === '#release-empty') return emptyEl;
+                if (sel === '#release-list') return releaseList;
+                return null;
+            },
             querySelectorAll(sel) {
                 if (sel === '[data-filter-group]') return [filterGroup];
                 if (sel === '[data-subfilter-group]') return [subFilterGroup];
@@ -2075,11 +2098,22 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
     assert.strictEqual(items[3].hidden, true, 'Performance item is hidden on initial load');
     assert.strictEqual(subFilterGroup.hidden, true, 'Mashup sub-filter stays hidden on initial load');
     assert.strictEqual(emptyEl.hidden, true, 'Empty banner stays hidden when Originals has items');
+    assert.strictEqual(releaseList.classList.contains('is-scrollable'), true, 'Marks #release-list scrollable when Originals is active on initial load');
+    assert.strictEqual(releaseList.scrollTop, 0, 'Resets #release-list scrollTop on initial filter');
 
+    chips[1].click(); // Remixes & Edits
+    assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Remixes is selected');
+
+    releaseList.scrollTop = 180;
     chips[2].click(); // Mashups
     assert.strictEqual(items[0].hidden, true, 'Hides original when Mashups is selected');
     assert.strictEqual(items[2].hidden, false, 'Shows mashup when Mashups is selected');
     assert.strictEqual(subFilterGroup.hidden, false, 'Shows mashup sub-filter when Mashups is selected');
+    assert.strictEqual(releaseList.classList.contains('is-scrollable'), true, 'Adds .is-scrollable when Mashups is selected');
+    assert.strictEqual(releaseList.scrollTop, 0, 'Resets #release-list scrollTop when switching categories');
+
+    chips[3].click(); // Performance Mixes
+    assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Performance Mixes is selected');
 });
 
 test('assets/css/portfolio.css hero graphics animate on mobile and reduced motion', () => {

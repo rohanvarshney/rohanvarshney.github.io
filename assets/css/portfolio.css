@@ -1972,6 +1972,7 @@ details.faq .faq-body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
+  flex-shrink: 0;
   transition: border-color 0.2s, background-color 0.2s;
 }
 

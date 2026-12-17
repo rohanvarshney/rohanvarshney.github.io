@@ -1471,6 +1471,7 @@
         if (targetEl && targetEl.getAttribute && targetEl.classList) {
           var scrollCats = (targetEl.getAttribute('data-scroll-categories') || '').split(/[\s,]+/).filter(Boolean);
           targetEl.classList.toggle('is-scrollable', scrollCats.indexOf(activeFilter) !== -1);
+          targetEl.scrollTop = 0;
         }
         updateVisibility();
       }
