@@ -170,16 +170,17 @@
         </div>
       </article>
 
-      <div class="chips" data-filter-group="#release-list" data-filter-empty="#release-empty" role="group" aria-label="Filter releases" style="margin:22px 0 14px">
+      <div class="chips release-filters" data-filter-group="#release-list" data-filter-empty="#release-empty" role="group" aria-label="Filter releases">
         <button type="button" class="chip" data-filter="original" aria-pressed="true">Originals</button>
         <button type="button" class="chip" data-filter="remix" aria-pressed="false">Remixes &amp; Edits</button>
         <button type="button" class="chip" data-filter="mashup" aria-pressed="false">Mashups</button>
         <button type="button" class="chip" data-filter="performance" aria-pressed="false">Performance Mixes</button>
       </div>
 
-      <!-- data-category accepts: original remix mashup performance.
-           Add data-audio-file="<path>.mp3" (e.g. mashups/<name>.mp3, and optional data-peaks="...") to make any track playable. -->
-      <ul class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup">
+      <div class="release-scroll-wrap is-scrollable" data-release-scroll-wrap>
+        <!-- data-category accepts: original remix mashup performance.
+             Add data-audio-file="<path>.mp3" (e.g. mashups/<name>.mp3, and optional data-peaks="...") to make any track playable. -->
+        <ul class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup">
         <li class="release release-embed" data-category="original">
           <iframe class="spotify-embed" src="https://open.spotify.com/embed/track/6IoqO8jmnH9Ml3BTGxDk1B?utm_source=generator" width="100%" height="152" title="Spotify Embed: house pool party" allowfullscreen allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
         </li>
@@ -530,7 +531,14 @@
           </div>
         </li>
         <!-- AUDIO-RELEASES:END -->
-      </ul>
+        </ul>
+        <div class="release-scroll-cue" data-release-scroll-cue>
+          <button type="button" class="release-scroll-btn" data-release-scroll-more aria-label="Scroll down for more tracks">
+            <span>Scroll for more</span>
+            <i class="fa fa-chevron-down" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
       <div class="release-empty" id="release-empty" role="status" aria-live="polite" hidden>
         <div class="release-empty-badge"><span class="status-dot" aria-hidden="true"></span> Coming soon</div>
         <div class="release-empty-title" data-empty-title>More releases on the way</div>
@@ -666,7 +674,6 @@
       <div class="footer-links">
         <a href="../" data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Home">&larr; rohanvarshney.github.io</a>
         <a href="../dj/" data-analytics-event="portfolio_link_click" data-analytics-category="portfolio" data-analytics-label="Footer DJing">DJing</a>
-        <a href="../raas/" data-analytics-event="portfolio_link_click" data-analytics-category="portfolio" data-analytics-label="Footer Raas / Garba">Raas / Garba</a>
       </div>
       <div class="footer-social">
         <a href="https://www.instagram.com/rohanvar" target="_blank" rel="noopener noreferrer" title="Instagram"

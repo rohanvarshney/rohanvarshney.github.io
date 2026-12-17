@@ -1404,10 +1404,68 @@
     });
   }
 
+  function bindReleaseScrollWrap(scrollWrap, explicitListEl) {
+    if (!scrollWrap) {
+      return function () {};
+    }
+    var listEl = explicitListEl || (scrollWrap.querySelector ? scrollWrap.querySelector('.release-list') : null);
+    var cueEl = scrollWrap.querySelector ? scrollWrap.querySelector('[data-release-scroll-cue]') : null;
+    var moreBtn = scrollWrap.querySelector ? scrollWrap.querySelector('[data-release-scroll-more]') : null;
+
+    function sync() {
+      var isScrollable = Boolean(listEl && listEl.classList && listEl.classList.contains('is-scrollable'));
+      var isAtEnd = false;
+      if (isScrollable && listEl.clientHeight > 0) {
+        isAtEnd = listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 8;
+      }
+      if (scrollWrap.classList) {
+        scrollWrap.classList.toggle('is-scrollable', isScrollable);
+        scrollWrap.classList.toggle('is-at-end', !isScrollable || isAtEnd);
+      }
+      if (cueEl) {
+        cueEl.hidden = !isScrollable || isAtEnd;
+      }
+    }
+
+    if (!scrollWrap._scrollWrapBound) {
+      scrollWrap._scrollWrapBound = true;
+      scrollWrap._syncScrollCue = sync;
+      if (listEl && typeof listEl.addEventListener === 'function') {
+        listEl.addEventListener('scroll', sync, { passive: true });
+      }
+      if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', sync, { passive: true });
+      }
+      if (moreBtn && typeof moreBtn.addEventListener === 'function') {
+        moreBtn.addEventListener('click', function () {
+          if (!listEl) return;
+          var step = Math.max(180, Math.round((listEl.clientHeight || 360) * 0.78));
+          if (typeof listEl.scrollBy === 'function') {
+            listEl.scrollBy({ top: step, behavior: 'smooth' });
+          } else {
+            listEl.scrollTop = (listEl.scrollTop || 0) + step;
+            sync();
+          }
+        });
+      }
+    }
+
+    return scrollWrap._syncScrollCue || sync;
+  }
+
   function initFilters() {
     document.querySelectorAll('[data-filter-group]').forEach(function (group) {
       var targetSelector = group.getAttribute('data-filter-group');
       var targetEl = targetSelector ? document.querySelector(targetSelector) : null;
+      var scrollWrap = null;
+      if (targetEl) {
+        if (typeof targetEl.closest === 'function') {
+          scrollWrap = targetEl.closest('[data-release-scroll-wrap]');
+        } else if (targetEl.parentElement && targetEl.parentElement.hasAttribute && targetEl.parentElement.hasAttribute('data-release-scroll-wrap')) {
+          scrollWrap = targetEl.parentElement;
+        }
+      }
+      var syncScrollCue = scrollWrap ? bindReleaseScrollWrap(scrollWrap, targetEl) : function () {};
       var emptySelector = group.getAttribute('data-filter-empty');
       var emptyEl = emptySelector ? document.querySelector(emptySelector) : null;
       var emptyTitleEl = emptyEl ? emptyEl.querySelector('[data-empty-title]') : null;
@@ -1474,6 +1532,7 @@
           targetEl.scrollTop = 0;
         }
         updateVisibility();
+        syncScrollCue();
       }
 
       buttons.forEach(function (button) {
@@ -1499,6 +1558,7 @@
               b.setAttribute('aria-pressed', String(b === subBtn));
             });
             updateVisibility();
+            syncScrollCue();
             track('release_filter_click', {
               event_category: group.getAttribute('data-analytics-category') || 'production',
               event_label: subBtn.textContent.trim(),
@@ -1515,7 +1575,15 @@
         applyFilter(initialButton);
       } else {
         updateVisibility();
+        syncScrollCue();
       }
+    });
+  }
+
+  function initReleaseScrollWraps() {
+    document.querySelectorAll('[data-release-scroll-wrap]').forEach(function (scrollWrap) {
+      var sync = bindReleaseScrollWrap(scrollWrap, null);
+      sync();
     });
   }
 
@@ -2169,6 +2237,7 @@
     initWaveforms();
     initAudioPlayers();
     initFilters();
+    initReleaseScrollWraps();
     initNav();
     initReveal();
     initArrangementWaveform();

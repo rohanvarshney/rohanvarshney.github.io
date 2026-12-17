@@ -1016,12 +1016,131 @@
       flex-shrink: 0;
     }
 
+    .release-scroll-wrap {
+      position: relative;
+      margin-top: 16px;
+    }
+
     .release-list {
       list-style: none;
       display: flex;
       flex-direction: column;
       gap: 10px;
       margin-top: 16px;
+    }
+
+    .release-scroll-wrap .release-list {
+      margin-top: 0;
+    }
+
+    .release-list.is-scrollable {
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 10px;
+      padding-bottom: 8px;
+    }
+
+    .release-list.is-scrollable::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    .release-list.is-scrollable::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.06);
+      border-radius: 999px;
+    }
+
+    .release-list.is-scrollable::-webkit-scrollbar-thumb {
+      background: rgba(220, 20, 60, 0.45);
+      border-radius: 999px;
+    }
+
+    .release-list.is-scrollable::-webkit-scrollbar-thumb:hover {
+      background: #dc143c;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      .release-list.is-scrollable {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(220, 20, 60, 0.5) rgba(0, 0, 0, 0.06);
+      }
+    }
+
+    .release-scroll-cue {
+      position: absolute;
+      left: 0;
+      right: 14px;
+      bottom: 0;
+      height: 76px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 10px;
+      background: linear-gradient(
+        to bottom,
+        rgba(245, 245, 245, 0) 0%,
+        rgba(245, 245, 245, 0.78) 58%,
+        rgba(245, 245, 245, 0.98) 100%
+      );
+      pointer-events: none;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+      z-index: 3;
+    }
+
+    .release-scroll-cue[hidden],
+    .release-scroll-wrap:not(.is-scrollable) .release-scroll-cue,
+    .release-scroll-wrap.is-at-end .release-scroll-cue {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .release-scroll-wrap:not(.is-scrollable) .release-scroll-cue {
+      display: none;
+    }
+
+    .release-scroll-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(220, 20, 60, 0.38);
+      background: rgba(255, 255, 255, 0.96);
+      color: #111;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.22);
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s, transform 0.2s;
+    }
+
+    .release-scroll-btn:hover {
+      border-color: #dc143c;
+      color: #dc143c;
+      background: #fff;
+      transform: translateY(-1px);
+    }
+
+    .release-scroll-btn i {
+      color: #dc143c;
+      font-size: 0.72rem;
+      animation: release-chevron-bob 1.8s ease-in-out infinite;
+    }
+
+    @keyframes release-chevron-bob {
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+
+      50% {
+        transform: translateY(2px);
+      }
     }
 
     .release {
@@ -1033,6 +1152,7 @@
       border: 1px solid #d0d0d0;
       border-radius: 12px;
       background: #fafafa;
+      flex-shrink: 0;
       transition: border-color 0.2s, background-color 0.2s;
     }
 
@@ -1408,6 +1528,36 @@
 
       .player .cover {
         max-width: 120px;
+      }
+
+      .release-scroll-wrap {
+        margin-top: 14px;
+      }
+
+      .release-list {
+        gap: 8px;
+      }
+
+      .release-list.is-scrollable {
+        max-height: 392px;
+        padding-right: 4px;
+        padding-bottom: 6px;
+      }
+
+      .release-list.is-scrollable::-webkit-scrollbar {
+        width: 4px;
+      }
+
+      .release-scroll-cue {
+        right: 6px;
+        height: 64px;
+        padding-bottom: 8px;
+      }
+
+      .release-scroll-btn {
+        padding: 6px 13px;
+        font-size: 0.7rem;
+        gap: 6px;
       }
 
       .release {
@@ -1892,7 +2042,8 @@
         </div>
       </article>
 
-      <ul class="release-list" id="raas-release-list">
+      <div class="release-scroll-wrap is-scrollable" data-release-scroll-wrap>
+        <ul class="release-list is-scrollable" id="raas-release-list">
         <!-- RAAS-AUDIO:START -->
         <li class="release is-active" data-category="mashup" data-subcategory="raas" data-audio-file="mashups/raas/chunalida.mp3" data-track-duration="2:38" data-seed="129"
           data-peaks="12,38,53,45,55,50,50,67,57,65,48,76,70,77,95,83,84,83,95,85,88,54,61,63,43,65,90,82,94,84,90,86,87,87,82,89,86,79,78,73,77,77,82,80,79,80,76,76,80,80,77,85,84,88,83,88,86,87,92,100,94,100,85,77,80,82,96,88,93,93,95,93,92,96,91,89,87,63,13,12">
@@ -2051,7 +2202,14 @@
           </div>
         </li>
         <!-- RAAS-AUDIO:END -->
-      </ul>
+        </ul>
+        <div class="release-scroll-cue" data-release-scroll-cue>
+          <button type="button" class="release-scroll-btn" data-release-scroll-more aria-label="Scroll down for more tracks">
+            <span>Scroll for more</span>
+            <i class="fa fa-chevron-down" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
     </section>
 
     <section class="section" id="resources">

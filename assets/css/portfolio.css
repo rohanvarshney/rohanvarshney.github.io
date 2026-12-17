@@ -603,7 +603,7 @@ img {
 .dj-deck-art {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 14 / 15;
   border-radius: 7px;
   overflow: hidden;
   background: #0e0e0e;
@@ -613,8 +613,16 @@ img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center;
   display: block;
+}
+
+.dj-deck.is-a .dj-deck-art img {
+  object-position: center 90%;
+}
+
+.dj-deck.is-b .dj-deck-art img {
+  object-position: 46% center;
 }
 
 .dj-art-tag {
@@ -1950,6 +1958,14 @@ details.faq .faq-body {
 
 /* ---------- Discography ---------- */
 
+.chips.release-filters {
+  margin: 22px 0 14px;
+}
+
+.release-scroll-wrap {
+  position: relative;
+}
+
 .release-list {
   list-style: none;
   display: flex;
@@ -1958,10 +1974,113 @@ details.faq .faq-body {
 }
 
 .release-list.is-scrollable {
-  max-height: 460px;
+  max-height: 410px;
   overflow-y: auto;
-  padding-right: 6px;
-  scrollbar-gutter: stable;
+  padding-right: 10px;
+  padding-bottom: 8px;
+}
+
+.release-list.is-scrollable::-webkit-scrollbar {
+  width: 7px;
+}
+
+.release-list.is-scrollable::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 999px;
+}
+
+.release-list.is-scrollable::-webkit-scrollbar-thumb {
+  background: rgba(220, 20, 60, 0.45);
+  border-radius: 999px;
+}
+
+.release-list.is-scrollable::-webkit-scrollbar-thumb:hover {
+  background: var(--red);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .release-list.is-scrollable {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(220, 20, 60, 0.5) rgba(0, 0, 0, 0.06);
+  }
+}
+
+.release-scroll-cue {
+  position: absolute;
+  left: 0;
+  right: 14px;
+  bottom: 0;
+  height: 76px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 10px;
+  background: linear-gradient(
+    to bottom,
+    rgba(245, 245, 245, 0) 0%,
+    rgba(245, 245, 245, 0.78) 58%,
+    rgba(245, 245, 245, 0.98) 100%
+  );
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  z-index: 3;
+}
+
+.release-scroll-cue[hidden],
+.release-scroll-wrap:not(.is-scrollable) .release-scroll-cue,
+.release-scroll-wrap.is-at-end .release-scroll-cue {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.release-scroll-wrap:not(.is-scrollable) .release-scroll-cue {
+  display: none;
+}
+
+.release-scroll-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(220, 20, 60, 0.38);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s, transform 0.2s;
+}
+
+.release-scroll-btn:hover {
+  border-color: var(--red);
+  color: var(--red);
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.release-scroll-btn i {
+  color: var(--red);
+  font-size: 0.72rem;
+  animation: release-chevron-bob 1.8s ease-in-out infinite;
+}
+
+@keyframes release-chevron-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(2px);
+  }
 }
 
 .release-head {
@@ -3217,6 +3336,36 @@ details.faq .faq-body {
 
   .gig-date {
     grid-column: 1 / -1;
+  }
+
+  .chips.release-filters {
+    margin: 16px 0 12px;
+  }
+
+  .release-list {
+    gap: 8px;
+  }
+
+  .release-list.is-scrollable {
+    max-height: 392px;
+    padding-right: 4px;
+    padding-bottom: 6px;
+  }
+
+  .release-list.is-scrollable::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .release-scroll-cue {
+    right: 6px;
+    height: 64px;
+    padding-bottom: 8px;
+  }
+
+  .release-scroll-btn {
+    padding: 6px 13px;
+    font-size: 0.7rem;
+    gap: 6px;
   }
 
   .release {

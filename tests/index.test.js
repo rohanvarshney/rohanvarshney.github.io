@@ -355,8 +355,28 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="true"'), 'Raas player includes Continue toggle defaulting to on');
     assert.ok(raasContent.includes('.player-mode-btn[aria-pressed="true"]'), 'Raas CSS styles active playback mode toggle');
 
-    const raasListMatch = raasContent.match(/<ul class="release-list" id="raas-release-list">([\s\S]*?)<\/ul>/);
+    const raasListMatch = raasContent.match(/<ul class="release-list(?:\s+[^"]*)?" id="raas-release-list"[^>]*>([\s\S]*?)<\/ul>/);
     assert.ok(raasListMatch, 'Raas page has #raas-release-list container');
+    assert.ok(
+        raasContent.includes('class="release-list is-scrollable" id="raas-release-list"'),
+        'Marks Raas Mashups release list as scrollable'
+    );
+    assert.ok(
+        raasContent.includes('data-release-scroll-wrap') &&
+        raasContent.includes('data-release-scroll-cue') &&
+        raasContent.includes('data-release-scroll-more') &&
+        raasContent.includes('Scroll for more'),
+        'Wraps Raas #raas-release-list with scroll-cue fade and clickable Scroll for more button'
+    );
+    assert.ok(
+        raasContent.includes('.release-list.is-scrollable::-webkit-scrollbar') &&
+        raasContent.includes('max-height: 410px;'),
+        'Raas inline CSS styles always-visible scrollbar and mid-card peek height'
+    );
+    assert.ok(
+        !raasContent.includes('var(--'),
+        'Raas inline CSS does not reference undefined CSS custom properties'
+    );
 
     const raasAudioDir = path.join(__dirname, '..', 'assets', 'audio', 'mashups', 'raas');
     const raasDiskMp3s = fs.readdirSync(raasAudioDir)
@@ -523,11 +543,21 @@ test('dj/index.html structure and content', () => {
         /\.dj-deck\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:/,
         'CSS styles .dj-deck as a horizontal 2-column grid'
     );
+    assert.match(
+        cssContent,
+        /\.dj-deck-art\s*\{[^}]*aspect-ratio:\s*14\s*\/\s*15;/,
+        'CSS zooms out .dj-deck-art to 14/15 aspect ratio'
+    );
+    assert.match(
+        cssContent,
+        /\.dj-deck\.is-a\s+\.dj-deck-art\s+img\s*\{[^}]*object-position:\s*center\s+90%;/,
+        'CSS frames Deck A artwork lower to show both Rohan and the DJ controller'
+    );
     assert.ok(!djContent.includes('Press photo placeholder'), 'Replaces static press photo placeholder');
     assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(djContent.includes('href="../production/"'), 'Cross-links to Production');
-    assert.ok(djContent.includes('href="../raas/"'), 'Cross-links to Raas / Garba');
+    assert.ok(!djContent.includes('href="../raas/"') && !djContent.includes('/raas/'), 'Does not link to Raas / Garba from DJing page');
     assert.ok(djContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(djContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
 
@@ -678,7 +708,7 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(prodContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
-    assert.ok(prodContent.includes('href="../raas/"'), 'Cross-links to Raas / Garba');
+    assert.ok(!prodContent.includes('href="../raas/"') && !prodContent.includes('/raas/'), 'Does not link to Raas / Garba from Production page');
     assert.ok(
         prodContent.includes('class="footer-disclaimer"') &&
         prodContent.includes('non-monetized') &&
@@ -767,6 +797,17 @@ test('production/index.html structure and content', () => {
     assert.ok(
         prodContent.includes('class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup"'),
         'Marks release list as scrollable when viewing Originals or Mashups'
+    );
+    assert.ok(
+        prodContent.includes('class="chips release-filters"') && !prodContent.includes('style="margin:22px 0 14px"'),
+        'Uses .chips.release-filters CSS class instead of inline margin for mobile-friendly spacing'
+    );
+    assert.ok(
+        prodContent.includes('data-release-scroll-wrap') &&
+        prodContent.includes('data-release-scroll-cue') &&
+        prodContent.includes('data-release-scroll-more') &&
+        prodContent.includes('Scroll for more'),
+        'Wraps #release-list with scroll-cue fade and clickable Scroll for more button'
     );
     assert.ok(
         prodContent.includes('<span class="release-genre">Indo-Western Fusion</span>') &&
@@ -926,6 +967,10 @@ test('production/index.html structure and content', () => {
     assert.ok(cssContent.includes('.player-mode-btn[aria-pressed="true"]'), 'CSS styles active playback mode toggle');
     assert.ok(cssContent.includes('.release.release-embed[hidden]'), 'CSS hides filtered-out Spotify embed rows');
     assert.match(cssContent, /\.release\s*\{[^}]*flex-shrink:\s*0;/, 'CSS prevents flex shrinking of .release items inside scrollable list');
+    assert.ok(cssContent.includes('.release-list.is-scrollable::-webkit-scrollbar'), 'CSS styles always-visible custom scrollbar for scrollable release list');
+    assert.match(cssContent, /\.release-list\.is-scrollable\s*\{[^}]*max-height:\s*410px;/, 'CSS sets mid-card peek height on scrollable release list');
+    assert.ok(cssContent.includes('.release-scroll-cue') && cssContent.includes('.release-scroll-btn'), 'CSS styles bottom fade cue and clickable scroll pill button');
+    assert.match(cssContent, /@media\s*\(max-width:\s*560px\)[\s\S]*\.chips\.release-filters[\s\S]*\.release-list\.is-scrollable/, 'CSS includes mobile-friendly margins and scroll container sizing');
     assert.ok(cssContent.includes('.chips[hidden]'), 'CSS hides hidden sub-filter chip groups');
 
     // Real 80-bar waveform peaks and empty-state banner instead of placeholder cards
@@ -2061,9 +2106,38 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
         makeItem('performance', null),
     ];
     const emptyEl = { hidden: false, querySelector() { return null; } };
+    const scrollWrapClasses = new Set(['release-scroll-wrap', 'is-scrollable']);
+    const scrollCueEl = { hidden: false };
+    let scrollMoreClickHandler = null;
+    const scrollMoreBtn = {
+        addEventListener(type, fn) { if (type === 'click') scrollMoreClickHandler = fn; },
+        click() { if (scrollMoreClickHandler) scrollMoreClickHandler(); },
+    };
+    const scrollWrap = {
+        classList: {
+            toggle(cls, force) {
+                const shouldAdd = force !== undefined ? Boolean(force) : !scrollWrapClasses.has(cls);
+                if (shouldAdd) scrollWrapClasses.add(cls);
+                else scrollWrapClasses.delete(cls);
+                return shouldAdd;
+            },
+            contains(cls) { return scrollWrapClasses.has(cls); },
+        },
+        querySelector(sel) {
+            if (sel === '[data-release-scroll-cue]') return scrollCueEl;
+            if (sel === '[data-release-scroll-more]') return scrollMoreBtn;
+            return null;
+        },
+    };
     const releaseListClasses = new Set(['release-list', 'is-scrollable']);
+    let releaseListScrollHandler = null;
     const releaseList = {
         scrollTop: 120,
+        clientHeight: 410,
+        scrollHeight: 1162,
+        parentElement: scrollWrap,
+        closest(sel) { return sel === '[data-release-scroll-wrap]' ? scrollWrap : null; },
+        addEventListener(type, fn) { if (type === 'scroll') releaseListScrollHandler = fn; },
         getAttribute(name) {
             return name === 'data-scroll-categories' ? 'original mashup' : null;
         },
@@ -2134,9 +2208,22 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
     assert.strictEqual(emptyEl.hidden, true, 'Empty banner stays hidden when Originals has items');
     assert.strictEqual(releaseList.classList.contains('is-scrollable'), true, 'Marks #release-list scrollable when Originals is active on initial load');
     assert.strictEqual(releaseList.scrollTop, 0, 'Resets #release-list scrollTop on initial filter');
+    assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), true, 'Marks scroll wrapper as scrollable for Originals');
+    assert.strictEqual(scrollWrap.classList.contains('is-at-end'), false, 'Clears is-at-end when Originals can scroll');
+    assert.strictEqual(scrollCueEl.hidden, false, 'Shows Scroll for more cue when Originals has overflow');
+
+    scrollMoreBtn.click();
+    assert.ok(releaseList.scrollTop > 0, 'Clicking Scroll for more advances scrollTop');
+
+    releaseList.scrollTop = 760;
+    if (releaseListScrollHandler) releaseListScrollHandler();
+    assert.strictEqual(scrollWrap.classList.contains('is-at-end'), true, 'Marks scroll wrapper is-at-end at bottom of list');
+    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue at bottom of list');
 
     chips[1].click(); // Remixes & Edits
     assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Remixes is selected');
+    assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), false, 'Removes .is-scrollable from scroll wrapper when Remixes is selected');
+    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue on non-scrollable Remixes tab');
 
     releaseList.scrollTop = 180;
     chips[2].click(); // Mashups
@@ -2145,9 +2232,90 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
     assert.strictEqual(subFilterGroup.hidden, false, 'Shows mashup sub-filter when Mashups is selected');
     assert.strictEqual(releaseList.classList.contains('is-scrollable'), true, 'Adds .is-scrollable when Mashups is selected');
     assert.strictEqual(releaseList.scrollTop, 0, 'Resets #release-list scrollTop when switching categories');
+    assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), true, 'Restores .is-scrollable on scroll wrapper for Mashups');
+    assert.strictEqual(scrollWrap.classList.contains('is-at-end'), false, 'Clears is-at-end when switching to Mashups');
+    assert.strictEqual(scrollCueEl.hidden, false, 'Shows Scroll for more cue for Mashups');
 
     chips[3].click(); // Performance Mixes
     assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Performance Mixes is selected');
+    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue on non-scrollable Performance Mixes tab');
+});
+
+test('assets/js/portfolio.js initializes standalone release scroll wrappers without filter groups (Raas page)', () => {
+    const portfolioPath = path.join(__dirname, '..', 'assets', 'js', 'portfolio.js');
+    const portfolioJs = fs.readFileSync(portfolioPath, 'utf8');
+
+    let domReadyHandler = null;
+    const scrollWrapClasses = new Set(['release-scroll-wrap', 'is-scrollable']);
+    const scrollCueEl = { hidden: false };
+    let scrollMoreClickHandler = null;
+    const scrollMoreBtn = {
+        addEventListener(type, fn) { if (type === 'click') scrollMoreClickHandler = fn; },
+        click() { if (scrollMoreClickHandler) scrollMoreClickHandler(); },
+    };
+    let listScrollHandler = null;
+    const listClasses = new Set(['release-list', 'is-scrollable']);
+    const releaseList = {
+        scrollTop: 0,
+        clientHeight: 410,
+        scrollHeight: 980,
+        addEventListener(type, fn) { if (type === 'scroll') listScrollHandler = fn; },
+        classList: {
+            contains(cls) { return listClasses.has(cls); },
+        },
+    };
+    const scrollWrap = {
+        classList: {
+            toggle(cls, force) {
+                const shouldAdd = force !== undefined ? Boolean(force) : !scrollWrapClasses.has(cls);
+                if (shouldAdd) scrollWrapClasses.add(cls);
+                else scrollWrapClasses.delete(cls);
+                return shouldAdd;
+            },
+            contains(cls) { return scrollWrapClasses.has(cls); },
+        },
+        querySelector(sel) {
+            if (sel === '.release-list') return releaseList;
+            if (sel === '[data-release-scroll-cue]') return scrollCueEl;
+            if (sel === '[data-release-scroll-more]') return scrollMoreBtn;
+            return null;
+        },
+    };
+
+    const sandbox = {
+        location: { href: 'https://rohanvarshney.github.io/raas/' },
+        isSecureContext: true,
+        document: {
+            title: 'Raas All Stars XII - XV | Rohan Varshney',
+            body: { getAttribute() { return ''; } },
+            addEventListener(type, fn) { if (type === 'DOMContentLoaded') domReadyHandler = fn; },
+            querySelector() { return null; },
+            querySelectorAll(sel) {
+                if (sel === '[data-release-scroll-wrap]') return [scrollWrap];
+                return [];
+            },
+            getElementById() { return null; },
+        },
+        setTimeout() { return 1; },
+        clearTimeout() {},
+    };
+    sandbox.window = sandbox;
+
+    vm.createContext(sandbox);
+    vm.runInContext(portfolioJs, sandbox);
+    domReadyHandler();
+
+    assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), true, 'Keeps standalone scroll wrapper scrollable on initial load');
+    assert.strictEqual(scrollWrap.classList.contains('is-at-end'), false, 'Clears is-at-end when standalone list has overflow');
+    assert.strictEqual(scrollCueEl.hidden, false, 'Shows Scroll for more cue on standalone list');
+
+    scrollMoreBtn.click();
+    assert.ok(releaseList.scrollTop > 0, 'Clicking Scroll for more advances scrollTop on standalone list');
+
+    releaseList.scrollTop = 570;
+    if (listScrollHandler) listScrollHandler();
+    assert.strictEqual(scrollWrap.classList.contains('is-at-end'), true, 'Marks standalone scroll wrapper is-at-end at bottom');
+    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue at bottom of standalone list');
 });
 
 test('assets/css/portfolio.css hero graphics animate on mobile and reduced motion', () => {
