@@ -4394,6 +4394,9 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
     assert.ok(htmlContent.includes('src="./assets/js/portrait-ambiance.js"'), 'index.html loads portrait-ambiance.js');
     assert.ok(htmlContent.includes('class="ambiance-canvas"'), 'index.html includes .ambiance-canvas');
     assert.ok(htmlContent.includes('class="ambiance-selector"'), 'index.html includes .ambiance-selector');
+    assert.ok(htmlContent.includes('data-ambiance-timer-cursor'), 'index.html includes data-ambiance-timer-cursor');
+    assert.match(htmlContent, /\.ambiance-timer-cursor\s*\{[^}]*pointer-events:\s*none;[^}]*z-index:\s*1;/, 'Secondary timer cursor has pointer-events: none and z-index: 1');
+    assert.match(htmlContent, /\.ambiance-cursor\s*\{[^}]*z-index:\s*2;/, 'Primary cursor sits above secondary timer cursor with z-index: 2');
     assert.ok(htmlContent.includes('role="slider"'), 'index.html spectrum track has role="slider"');
     assert.ok(htmlContent.includes('aria-valuemin="1"'), 'index.html spectrum track has aria-valuemin="1"');
     assert.ok(htmlContent.includes('aria-valuemax="8"'), 'index.html spectrum track has aria-valuemax="8"');
@@ -4459,7 +4462,8 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
         };
     }
 
-    function bootWithRandom(randomValue) {
+    function bootWithRandom(randomValueOrFn) {
+        const getRand = typeof randomValueOrFn === 'function' ? randomValueOrFn : () => randomValueOrFn;
         const host = createMockEl();
         const wrapper = createMockEl({ left: 0, top: 0, width: 400, height: 267 });
         const canvas = createMockEl({ left: -64, top: -64, width: 528, height: 395 });
@@ -4468,6 +4472,7 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
         const image = createMockEl();
         const track = createMockEl({ left: 100, top: 400, width: 200, height: 22 });
         const cursor = createMockEl();
+        const timerCursor = createMockEl();
 
         host.querySelector = (sel) => {
             if (sel === '.image-wrapper') return wrapper;
@@ -4475,6 +4480,7 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
             if (sel === '.profile-image') return image;
             if (sel === '[data-ambiance-track]') return track;
             if (sel === '[data-ambiance-cursor]') return cursor;
+            if (sel === '[data-ambiance-timer-cursor]') return timerCursor;
             return null;
         };
 
@@ -4504,7 +4510,7 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
                 removeEventListener() {}
             },
             Math: Object.create(Math, {
-                random: { value: () => randomValue }
+                random: { value: () => getRand() }
             })
         };
 
@@ -4515,6 +4521,7 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
             wrapper,
             track,
             cursor,
+            timerCursor,
             analyticsCalls
         };
     }
@@ -4570,6 +4577,46 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
         ctrl.renderFrame(0.016);
     }
     ctrl.destroy();
+
+    // 5. Verify independent 10-second random auto-cycle timer and secondary cursor
+    let nextRand = 0.0;
+    const timerBoot = bootWithRandom(() => nextRand);
+    const timerCtrl = timerBoot.api.init();
+    assert.strictEqual(timerBoot.api.AUTO_CYCLE_SECONDS, 10, 'Exposes 10-second auto-cycle interval');
+    assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Starts on index 0');
+
+    // Advance 5 seconds -> secondary cursor at ~50%, active style unchanged
+    timerCtrl.renderFrame(5);
+    const pctAt5 = parseFloat(timerBoot.timerCursor.style.left);
+    assert.ok(pctAt5 >= 50 && pctAt5 < 51, `Secondary timer cursor reaches ~50% after 5s (got ${pctAt5}%)`);
+    assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Style does not change before 10s');
+
+    // User interaction on primary track does NOT reset or alter the timer
+    const elapsedBeforeUser = timerCtrl.getTimerElapsed();
+    timerBoot.track.dispatch('pointerdown', { button: 0, clientX: 200, pointerId: 2 });
+    timerBoot.track.dispatch('pointerup', { pointerId: 2 });
+    timerBoot.track.dispatch('keydown', { key: 'ArrowRight' });
+    assert.strictEqual(timerCtrl.getTimerElapsed(), elapsedBeforeUser, 'User interactions do not reset timerElapsed');
+    assert.strictEqual(parseFloat(timerBoot.timerCursor.style.left), pctAt5, 'User interactions do not jump timerCursor');
+
+    // Advance past 10s -> wraps timer, switches to pure random style (index 6) without firing analytics
+    const analyticsBeforeAuto = timerBoot.analyticsCalls.length;
+    nextRand = 0.78; // floor(0.78 * 8) = 6
+    timerCtrl.renderFrame(5.1);
+    assert.ok(timerCtrl.getTimerElapsed() < 0.25, `Timer wraps near 0 after 10s (got ${timerCtrl.getTimerElapsed()})`);
+    assert.ok(parseFloat(timerBoot.timerCursor.style.left) < 2.5, 'Secondary timer cursor wraps back near 0%');
+    assert.strictEqual(timerCtrl.getActiveIndex(), 6, 'Auto-cycle switches to pure random style on 10s tick');
+    assert.strictEqual(timerBoot.analyticsCalls.length, analyticsBeforeAuto, 'Auto-cycle does not fire manual analytics event');
+
+    // If user is actively dragging when 10s elapses, timer wraps cleanly without yanking activeIndex mid-drag
+    timerBoot.track.dispatch('pointerdown', { button: 0, clientX: 100, pointerId: 3 }); // drags to index 0
+    assert.strictEqual(timerCtrl.getActiveIndex(), 0);
+    nextRand = 0.99; // would be index 7
+    timerCtrl.renderFrame(10);
+    assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Does not yank activeIndex while user is dragging');
+    timerBoot.track.dispatch('pointerup', { pointerId: 3 });
+
+    timerCtrl.destroy();
 });
 
 test('index.html responsive layout, sticky portrait, and mobile spacing rules', () => {

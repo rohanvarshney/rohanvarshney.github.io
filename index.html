@@ -655,6 +655,20 @@
       transform: translate(-50%, -50%);
     }
 
+    .ambiance-timer-cursor {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 2px;
+      height: 10px;
+      border-radius: 999px;
+      background: #9a9a9a;
+      opacity: 0.68;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
     .ambiance-cursor {
       position: absolute;
       top: 50%;
@@ -667,6 +681,7 @@
       box-shadow: 0 0 0 2px rgba(245, 245, 245, 0.85);
       transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), height 0.15s ease, background-color 0.15s ease;
       pointer-events: none;
+      z-index: 2;
     }
 
     .ambiance-spectrum:hover .ambiance-cursor,
@@ -1322,6 +1337,7 @@
                 <span class="ambiance-tick" style="left: 85.7143%"></span>
                 <span class="ambiance-tick" style="left: 100%"></span>
               </div>
+              <span class="ambiance-timer-cursor" data-ambiance-timer-cursor aria-hidden="true"></span>
               <span class="ambiance-cursor" data-ambiance-cursor aria-hidden="true"></span>
             </div>
           </div>

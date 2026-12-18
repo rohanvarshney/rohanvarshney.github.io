@@ -1,6 +1,8 @@
 (function () {
   'use strict';
 
+  var AUTO_CYCLE_SECONDS = 10;
+
   var STYLES = [
     { id: 'drifting-motes', label: 'Drifting ambient motes' },
     { id: 'edge-wave-dust', label: 'Soft organic edge wave and rising dust' },
@@ -168,6 +170,7 @@
     var image = options.image;
     var track = options.track;
     var cursor = options.cursor;
+    var timerCursor = options.timerCursor || null;
     var onAnalytics = typeof options.onAnalytics === 'function' ? options.onAnalytics : null;
 
     if (!host || !wrapper || !canvas || !track || !cursor) {
@@ -184,6 +187,7 @@
       prevIndex: -1,
       fadeProgress: 1,
       time: 0,
+      timerElapsed: 0,
       width: 400,
       height: 267,
       pad: 64,
@@ -313,6 +317,12 @@
       track.setAttribute('aria-valuenow', String(state.activeIndex + 1));
       track.setAttribute('aria-valuetext', style.label);
       host.setAttribute('data-ambiance-style', style.id);
+    }
+
+    function updateTimerUI() {
+      if (!timerCursor) return;
+      var pct = clamp(state.timerElapsed / AUTO_CYCLE_SECONDS, 0, 1) * 100;
+      timerCursor.style.left = pct.toFixed(3) + '%';
     }
 
     function setStyleIndex(nextIndex, optionsArg) {
@@ -721,6 +731,16 @@
       state.time += scaledDt;
       stepParticles(scaledDt);
 
+      state.timerElapsed += dt;
+      if (state.timerElapsed >= AUTO_CYCLE_SECONDS) {
+        state.timerElapsed = state.timerElapsed % AUTO_CYCLE_SECONDS;
+        var nextRandom = Math.floor(Math.random() * STYLES.length);
+        if (!state.isDragging) {
+          setStyleIndex(nextRandom);
+        }
+      }
+      updateTimerUI();
+
       if (state.fadeProgress < 1) {
         state.fadeProgress = Math.min(1, state.fadeProgress + dt / 0.24);
         if (state.fadeProgress >= 1) {
@@ -863,6 +883,7 @@
     wrapper.classList.add('has-ambiance');
     syncSize();
     updateUI();
+    updateTimerUI();
     renderFrame(0.016);
     if (typeof window.requestAnimationFrame === 'function') {
       state.rafId = window.requestAnimationFrame(tick);
@@ -870,6 +891,7 @@
 
     return {
       getActiveIndex: function () { return state.activeIndex; },
+      getTimerElapsed: function () { return state.timerElapsed; },
       setStyleIndex: setStyleIndex,
       renderFrame: renderFrame,
       syncSize: syncSize,
@@ -904,6 +926,7 @@
     var image = host.querySelector('.profile-image');
     var track = host.querySelector('[data-ambiance-track]');
     var cursor = host.querySelector('[data-ambiance-cursor]');
+    var timerCursor = host.querySelector('[data-ambiance-timer-cursor]');
 
     return createController({
       host: host,
@@ -912,6 +935,7 @@
       image: image,
       track: track,
       cursor: cursor,
+      timerCursor: timerCursor,
       onAnalytics: function (styleId) {
         if (typeof window.trackAnalyticsEvent === 'function') {
           window.trackAnalyticsEvent('portrait_ambiance_change', {
@@ -924,6 +948,7 @@
   }
 
   window.PortraitAmbiance = {
+    AUTO_CYCLE_SECONDS: AUTO_CYCLE_SECONDS,
     STYLES: STYLES,
     createController: createController,
     init: init
