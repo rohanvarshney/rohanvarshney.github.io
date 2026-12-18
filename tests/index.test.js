@@ -55,6 +55,7 @@ test('index.html structure and content', () => {
     const personalIndex = htmlContent.indexOf('<div class="social-section-title">Personal</div>');
     const portfolioIndex = htmlContent.indexOf('<div class="social-section-title">Portfolio</div>');
     const projectsIndex = htmlContent.indexOf('<div class="social-section-title">Projects</div>');
+    const fuzzArchivesIndex = htmlContent.indexOf('data-analytics-label="FuzzArchives"');
     const spotkitIndex = htmlContent.indexOf('data-analytics-label="SpotKit"');
     const beliNormIndex = htmlContent.indexOf('data-analytics-label="Beli Ranking Normalization"');
     assert.ok(
@@ -68,9 +69,10 @@ test('index.html structure and content', () => {
         'Sections appear in order: Professional -> Personal -> Portfolio -> Projects'
     );
     assert.ok(
-        spotkitIndex > projectsIndex &&
+        fuzzArchivesIndex > projectsIndex &&
+        spotkitIndex > fuzzArchivesIndex &&
         beliNormIndex > spotkitIndex,
-        'Projects items appear in order under Projects section: SpotKit -> Beli Ranking Normalization'
+        'Projects items appear in order under Projects section: FuzzArchives -> SpotKit -> Beli Ranking Normalization'
     );
 
     const djingIndex = htmlContent.indexOf('data-analytics-label="DJing"');
@@ -87,6 +89,11 @@ test('index.html structure and content', () => {
     // Portfolio & Projects Links and Coming Soon Banner
     assert.ok(htmlContent.includes('data-analytics-label="Raas / Garba"'), 'Has Raas / Garba portfolio item');
     assert.match(htmlContent, /data-analytics-label="Raas \/ Garba"[\s\S]*?<svg\b[\s\S]*?dandiya-front[\s\S]*?dandiya-back[\s\S]*?<\/svg>[\s\S]*?<\/a>/, 'Raas / Garba uses adorned dandiya inline SVG with spiral stripes, crossover mask, and tassels');
+    assert.ok(htmlContent.includes('data-analytics-label="FuzzArchives"'), 'Has FuzzArchives project item');
+    assert.ok(htmlContent.includes('href="https://fuzzarchives.net"'), 'Home page links directly to FuzzArchives');
+    assert.ok(htmlContent.includes('data-analytics-label="FuzzArchives" data-analytics-status="live"'), 'Tracks FuzzArchives as live');
+    assert.ok(htmlContent.includes("url('./assets/img/kittylogo.png')"), 'FuzzArchives icon masks kittylogo.png');
+    assert.match(htmlContent, /data-analytics-label="FuzzArchives"[\s\S]*?<span class="icon-mask icon-fuzzarchives" aria-hidden="true"><\/span>[\s\S]*?<\/a>/, 'FuzzArchives uses masked kittylogo.png span');
     assert.ok(htmlContent.includes('data-analytics-label="SpotKit"'), 'Has SpotKit project item');
     assert.ok(htmlContent.includes('data-analytics-event="project_link_click"'), 'Tracks SpotKit as project_link_click');
     assert.ok(htmlContent.includes('data-analytics-category="projects"'), 'Categorizes SpotKit under projects');
@@ -148,6 +155,7 @@ test('index.html structure and content', () => {
         'Raas / Garba',
         'DJing',
         'Production',
+        'FuzzArchives',
         'SpotKit',
         'Beli Ranking Normalization',
     ];
@@ -160,7 +168,7 @@ test('index.html structure and content', () => {
     }
 
     const indexAnchors = htmlContent.match(/<a\b[^>]*>/gi) || [];
-    assert.strictEqual(indexAnchors.length, 11, 'Homepage has all 11 icon links');
+    assert.strictEqual(indexAnchors.length, 12, 'Homepage has all 12 icon links');
     for (const tag of indexAnchors) {
         assert.ok(
             !/\btitle=/.test(tag),

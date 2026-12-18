@@ -304,7 +304,8 @@
     }
 
     .social-icons a i,
-    .social-icons a svg {
+    .social-icons a svg,
+    .social-icons a .icon-mask {
       transition: opacity 0.2s;
     }
 
@@ -315,9 +316,28 @@
       display: block;
     }
 
+    .social-icons a .icon-mask {
+      display: block;
+      background-color: currentColor;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+
+    .social-icons a .icon-fuzzarchives {
+      width: 1.15em;
+      height: 1.25em;
+      -webkit-mask-image: url('./assets/img/kittylogo.png');
+      mask-image: url('./assets/img/kittylogo.png');
+      -webkit-mask-size: 168% auto;
+      mask-size: 168% auto;
+      -webkit-mask-position: 50% 22%;
+      mask-position: 50% 22%;
+    }
+
     @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
       .social-icons a:hover i,
-      .social-icons a:hover svg {
+      .social-icons a:hover svg,
+      .social-icons a:hover .icon-mask {
         opacity: 0.7;
       }
 
@@ -548,6 +568,12 @@
         <div class="social-section-title">Projects</div>
         <div class="social-section-tagline">Taking ideas from concept to code.</div>
         <div class="social-icons social-icons-teal">
+          <a href="https://fuzzarchives.net" target="_blank" rel="noopener noreferrer"
+            aria-label="FuzzArchives" data-tooltip="FuzzArchives"
+            data-analytics-event="project_link_click" data-analytics-category="projects"
+            data-analytics-label="FuzzArchives" data-analytics-status="live">
+            <span class="icon-mask icon-fuzzarchives" aria-hidden="true"></span>
+          </a>
           <a href="/SpotKit/" aria-label="SpotKit" data-tooltip="SpotKit"
             data-analytics-event="project_link_click" data-analytics-category="projects"
             data-analytics-label="SpotKit" data-analytics-status="live">
