@@ -4571,3 +4571,42 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
     }
     ctrl.destroy();
 });
+
+test('index.html responsive layout, sticky portrait, and mobile spacing rules', () => {
+    const htmlPath = path.join(__dirname, '..', 'index.html');
+    const htmlContent = fs.readFileSync(htmlPath, 'utf8');
+
+    const styleMatch = htmlContent.match(/<style>([\s\S]*?)<\/style>/);
+    assert.ok(styleMatch, 'index.html has inline <style> block');
+    const css = styleMatch[1];
+
+    // Sticky portrait stage on desktop and static reset on stacked mobile/tablet
+    assert.match(css, /\.portrait-stage\s*\{[^}]*position:\s*sticky;/, '.portrait-stage uses position: sticky on desktop');
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.portrait-stage\s*\{[^}]*position:\s*static;/, '.portrait-stage resets to position: static at <= 820px');
+
+    // Container omits min-height: 80vh and aligns max-width to 1120px
+    const containerMatch = css.match(/\.container\s*\{([^}]*)\}/);
+    assert.ok(containerMatch, 'Found .container rule');
+    assert.ok(containerMatch[1].includes('max-width: 1120px;'), '.container aligns max-width to 1120px');
+    assert.ok(!containerMatch[1].includes('min-height: 80vh'), '.container omits min-height: 80vh');
+
+    // Columns use min-width: 0 on desktop and clean stacked reset at <= 820px
+    assert.match(css, /\.left-column\s*\{[^}]*min-width:\s*0;/, '.left-column sets min-width: 0');
+    assert.match(css, /\.right-column\s*\{[^}]*min-width:\s*0;/, '.right-column sets min-width: 0');
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.left-column\s*\{[^}]*flex:\s*none;/, '.left-column resets flex: none at <= 820px');
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.right-column\s*\{[^}]*flex:\s*none;[^}]*padding:\s*0;/, '.right-column resets flex: none and padding: 0 at <= 820px');
+
+    // Mobile drawer overlays cleanly without pushing page content
+    assert.match(css, /\.topnav-mobile-drawer\s*\{[^}]*position:\s*absolute;[^}]*overflow-y:\s*auto;/, '.topnav-mobile-drawer uses position: absolute and overflow-y: auto');
+
+    // Media queries appear in descending order: 1024px -> 820px -> 560px
+    const idx1024 = css.indexOf('@media (max-width: 1024px)');
+    const idx820 = css.indexOf('@media (max-width: 820px)');
+    const idx560 = css.indexOf('@media (max-width: 560px)');
+    assert.ok(idx1024 !== -1 && idx820 !== -1 && idx560 !== -1, 'All three responsive breakpoints exist');
+    assert.ok(idx1024 < idx820 && idx820 < idx560, 'Media queries appear in descending order: 1024px -> 820px -> 560px');
+
+    // Consistent 4px section heading-to-tagline gap
+    assert.match(css, /\.social-section-title\s*\{[^}]*margin-bottom:\s*4px;/, '.social-section-title has 4px bottom margin');
+    assert.match(css, /\.social-section-head \.social-section-title\s*\{\s*margin-bottom:\s*0;\s*\}/, '.social-section-head .social-section-title resets bottom margin to 0');
+});
