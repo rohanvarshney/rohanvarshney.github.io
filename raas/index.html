@@ -570,6 +570,7 @@
       border-radius: 12px;
       background-color: #fafafa;
       margin-bottom: 16px;
+      overflow-x: clip;
     }
 
     .map-header {
@@ -599,11 +600,60 @@
     .map-legend {
       display: flex;
       align-items: center;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 6px 12px;
       font-size: 0.72rem;
       color: #555;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+    }
+
+    .map-legend-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .map-legend-divider {
+      color: #ccc;
+    }
+
+    .legend-pin-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .legend-pin-trophy {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background-color: #006778;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0, 103, 120, 0.35);
+      flex-shrink: 0;
+    }
+
+    .legend-pin-trophy svg {
+      width: 10px;
+      height: 10px;
+      display: block;
+    }
+
+    .legend-pin-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background-color: #8f0a24;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(143, 10, 36, 0.35);
+      display: inline-block;
+      flex-shrink: 0;
     }
 
     .legend-swatch {
@@ -623,17 +673,26 @@
       width: 100%;
       height: auto;
       display: block;
-      overflow: visible;
+      overflow: hidden;
     }
 
     .state-path {
       stroke: #ffffff;
       stroke-width: 1;
-      transition: opacity 0.2s;
+      transition: opacity 0.2s, filter 0.2s, stroke 0.2s, stroke-width 0.2s;
     }
 
-    .state-path:hover {
-      opacity: 0.88;
+    .state-path-active {
+      cursor: pointer;
+      outline: none;
+    }
+
+    .state-path-active:hover,
+    .state-path-active:focus-visible,
+    .state-path-active.is-selected {
+      stroke: #111;
+      stroke-width: 2;
+      filter: brightness(0.93);
     }
 
     .map-pin {
@@ -648,98 +707,232 @@
     }
 
     .map-pin-core {
-      fill: #dc143c;
+      fill: #8f0a24;
       stroke: #ffffff;
-      stroke-width: 2;
+      stroke-width: 2.3;
       transition: fill 0.2s, stroke-width 0.2s;
     }
 
     .map-pin:hover .map-pin-halo,
-    .map-pin:focus .map-pin-halo {
+    .map-pin:focus .map-pin-halo,
+    .map-pin.is-state-active .map-pin-halo {
       fill: rgba(220, 20, 60, 0.38);
     }
 
     .map-pin:hover .map-pin-core,
-    .map-pin:focus .map-pin-core {
-      fill: #a50e2d;
-      stroke-width: 2.5;
+    .map-pin:focus .map-pin-core,
+    .map-pin.is-state-active .map-pin-core {
+      fill: #111;
+      stroke-width: 2.8;
     }
 
-    .map-pin-featured .map-pin-halo {
-      fill: rgba(0, 103, 120, 0.28);
+    .map-pin-champion .map-pin-halo {
+      fill: rgba(0, 103, 120, 0.26);
       stroke: rgba(0, 103, 120, 0.58);
       stroke-width: 1.5;
       stroke-dasharray: 3 2;
     }
 
-    .map-pin-star {
+    .map-pin-trophy-bg {
       fill: #006778;
       stroke: #ffffff;
-      stroke-width: 1.8;
-      stroke-linejoin: round;
+      stroke-width: 2.2;
       transition: fill 0.2s, stroke-width 0.2s;
     }
 
-    .map-pin:hover .map-pin-star,
-    .map-pin:focus .map-pin-star {
+    .map-pin-trophy {
+      fill: #ffffff;
+      pointer-events: none;
+    }
+
+    .map-pin-champion:hover .map-pin-trophy-bg,
+    .map-pin-champion:focus .map-pin-trophy-bg,
+    .map-pin-champion.is-state-active .map-pin-trophy-bg {
       fill: #004e5b;
-      stroke-width: 2.2;
+      stroke-width: 2.6;
     }
 
     .map-tooltip {
       position: absolute;
+      left: 0;
+      top: 0;
       pointer-events: none;
+      visibility: hidden;
+      opacity: 0;
+      width: max-content;
+      min-width: 230px;
+      max-width: min(320px, calc(100% - 16px));
+      white-space: normal;
       background-color: #111;
       color: #fff;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 0.8rem;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.78rem;
       line-height: 1.4;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-      opacity: 0;
-      transform: translate(-50%, -115%);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
       transition: opacity 0.15s ease;
       z-index: 10;
-      white-space: nowrap;
       border: 1px solid #006778;
+      box-sizing: border-box;
     }
 
     .map-tooltip.visible {
       opacity: 1;
+      visibility: visible;
+    }
+
+    .map-tooltip.is-pinned {
+      pointer-events: auto;
+    }
+
+    .map-tooltip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .map-tooltip-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .map-tooltip-state {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: #fff;
+      line-height: 1.2;
+    }
+
+    .map-tooltip-summary {
+      font-size: 0.68rem;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .map-tooltip-close {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      width: 24px;
+      height: 24px;
+      font-size: 1rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s;
+    }
+
+    .map-tooltip-close:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .map-tooltip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .map-tooltip-item {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+    }
+
+    .map-tooltip-item.is-highlighted {
+      background: rgba(220, 20, 60, 0.14);
+      border-color: rgba(255, 77, 109, 0.45);
+    }
+
+    .map-tooltip-item.is-champion.is-highlighted {
+      background: rgba(0, 103, 120, 0.24);
+      border-color: rgba(75, 195, 214, 0.55);
+    }
+
+    .map-tooltip-team-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 2px;
     }
 
     .map-tooltip-team {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.84rem;
       color: #ff4d6d;
-      margin-bottom: 2px;
+    }
+
+    .map-tooltip-item.is-champion .map-tooltip-team {
+      color: #4bc3d6;
+    }
+
+    .map-tooltip-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 77, 109, 0.18);
+      color: #ff99ab;
+      border: 1px solid rgba(255, 77, 109, 0.35);
+    }
+
+    .map-tooltip-item.is-champion .map-tooltip-badge {
+      background: rgba(0, 103, 120, 0.35);
+      color: #8ee5f2;
+      border-color: rgba(75, 195, 214, 0.5);
+    }
+
+    .map-tooltip-badge svg {
+      width: 10px;
+      height: 10px;
+      fill: currentColor;
+      flex-shrink: 0;
     }
 
     .map-tooltip-school {
       color: #ccc;
-      font-size: 0.75rem;
-      margin-bottom: 4px;
+      font-size: 0.73rem;
+      margin-bottom: 3px;
     }
 
     .map-tooltip-years {
       color: #fff;
       font-weight: 600;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
     }
 
     .fun-facts {
       padding: 20px 24px;
-      border: 1px solid #d0d0d0;
+      border: 1px solid rgba(220, 20, 60, 0.35);
+      border-left: 3px solid #dc143c;
       border-radius: 12px;
-      background-color: #fafafa;
+      background-color: #fff8f9;
     }
 
     .fun-facts-title {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
       font-size: 0.95rem;
-      font-weight: 600;
-      color: #000;
+      font-weight: 700;
+      color: #dc143c;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       margin-bottom: 12px;
@@ -760,18 +953,25 @@
       line-height: 1.5;
     }
 
+    .fun-facts-list strong {
+      color: #a50e2d;
+    }
+
     .fun-facts-list code,
     .fun-facts-list em {
-      font-style: italic;
+      font-style: normal;
       font-size: 0.78rem;
-      color: #555;
+      color: #8f0a24;
+      background-color: rgba(220, 20, 60, 0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
     }
 
     .fun-facts-list li::before {
       content: '›';
       position: absolute;
       left: 0;
-      color: #006778;
+      color: #dc143c;
       font-weight: bold;
     }
 
@@ -825,10 +1025,11 @@
 
     .hof-group-summary {
       list-style: none;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      flex-wrap: nowrap;
+      gap: 8px;
+      max-width: 100%;
       cursor: pointer;
       user-select: none;
     }
@@ -840,13 +1041,13 @@
     .hof-toggle-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
+      gap: 5px;
+      padding: 2px 8px;
       border-radius: 999px;
       border: 1px solid rgba(0, 103, 120, 0.35);
       background-color: #eef7f8;
       color: #006778;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
@@ -908,14 +1109,13 @@
 
     .hof-list li {
       position: relative;
-      padding-left: 18px;
-      font-size: 0.9rem;
+      padding-left: 16px;
+      font-size: 0.88rem;
       color: #444;
-      line-height: 1.55;
+      line-height: 1.6;
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
+      align-items: center;
+      gap: 4px 8px;
       flex-wrap: wrap;
     }
 
@@ -930,7 +1130,7 @@
     .hof-item-main {
       display: inline-flex;
       align-items: baseline;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
@@ -943,16 +1143,16 @@
     }
 
     .hof-theme {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px 8px;
-      border-radius: 999px;
-      background-color: #efefef;
-      border: 1px solid #d8d8d8;
-      color: #555;
-      font-size: 0.72rem;
-      line-height: 1.4;
+      color: #666;
+      font-size: 0.82rem;
+      font-style: italic;
       white-space: nowrap;
+    }
+
+    .hof-theme::before {
+      content: '· ';
+      font-style: normal;
+      color: #bbb;
     }
 
     .hof-badge {
@@ -969,10 +1169,27 @@
       text-decoration: none;
     }
 
+    .hof-badge-arrow {
+      font-size: 0.68rem;
+      line-height: 1;
+    }
+
     .hof-badge-mp3 {
       background-color: #eef7f8;
       color: #006778;
       border: 1px solid rgba(0, 103, 120, 0.35);
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+
+    .hof-badge-mp3:hover {
+      background-color: #006778;
+      border-color: #006778;
+      color: #fff;
+    }
+
+    #all-project-files:target {
+      border-color: #dc143c;
+      box-shadow: 0 0 0 3px rgba(220, 20, 60, 0.16);
     }
 
     .hof-badge-external {
@@ -1685,11 +1902,6 @@
         padding: 16px;
       }
 
-      .map-tooltip {
-        font-size: 0.72rem;
-        padding: 8px 10px;
-      }
-
       .hof-list-card {
         padding: 16px 18px;
       }
@@ -1707,6 +1919,34 @@
         flex-direction: column;
         align-items: flex-start;
         gap: 2px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .map-tooltip {
+        position: static;
+        left: auto !important;
+        top: auto !important;
+        transform: none !important;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin-top: 12px;
+        display: none;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        padding: 12px 14px;
+        font-size: 0.78rem;
+      }
+
+      .map-tooltip.visible {
+        display: block;
+      }
+
+      .map-legend {
+        font-size: 0.68rem;
+        gap: 6px 10px;
       }
     }
 
@@ -1729,6 +1969,10 @@
     }
 
     @media (max-width: 600px) {
+      .hof-group-title {
+        font-size: 0.74rem;
+      }
+
       .topnav-inner {
         padding: 8px 12px;
         gap: 6px;
@@ -1985,16 +2229,33 @@
         <div class="map-header">
           <div>
             <div class="map-title">Collegiate Mixing Heatmap</div>
-            <div class="map-subtitle">Hover or tap a pin to see the team and years mixed.</div>
+            <div class="map-subtitle">Tap or hover any highlighted state to view its teams and years mixed.</div>
           </div>
-          <div class="map-legend" aria-label="Mixes per state scale">
-            <span>0</span>
-            <span class="legend-swatch" style="background-color: #ebebeb;" title="0 mixes"></span>
-            <span class="legend-swatch" style="background-color: #f7c6d0;" title="1 mix"></span>
-            <span class="legend-swatch" style="background-color: #ee859a;" title="2 mixes"></span>
-            <span class="legend-swatch" style="background-color: #e44967;" title="3 mixes"></span>
-            <span class="legend-swatch" style="background-color: #dc143c;" title="5 mixes"></span>
-            <span>5 Mixes</span>
+          <div class="map-legend" aria-label="Mixes per state scale and pin key">
+            <span class="map-legend-group">
+              <span>0</span>
+              <span class="legend-swatch" style="background-color: #ebebeb;" title="0 mixes"></span>
+              <span class="legend-swatch" style="background-color: #f7c6d0;" title="1 mix"></span>
+              <span class="legend-swatch" style="background-color: #ee859a;" title="2 mixes"></span>
+              <span class="legend-swatch" style="background-color: #e44967;" title="3 mixes"></span>
+              <span class="legend-swatch" style="background-color: #dc143c;" title="5 mixes"></span>
+              <span>5 Mixes</span>
+            </span>
+            <span class="map-legend-divider" aria-hidden="true">|</span>
+            <span class="map-legend-group">
+              <span class="legend-pin-item">
+                <span class="legend-pin-trophy" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 3h12v2h3v3c0 2.6-1.8 4.7-4.3 5.2A5.5 5.5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5.5 5.5 0 0 1 7.3 13.2C4.8 12.7 3 10.6 3 8V5h3V3zm0 4H5v1c0 1.4.8 2.6 2 3.1V7zm12 0v4.1c1.2-.5 2-1.7 2-3.1V7h-2z" />
+                  </svg>
+                </span>
+                <span>Nat'l Champ</span>
+              </span>
+              <span class="legend-pin-item">
+                <span class="legend-pin-dot" aria-hidden="true"></span>
+                <span>Team</span>
+              </span>
+            </span>
           </div>
         </div>
         <div class="map-wrapper" id="map-wrapper">
@@ -2016,113 +2277,119 @@
                 d="M 57.5,14.2 L 86.0,8.8 L 501.1,66.1 L 501.0,59.4 L 586.9,85.3 L 667.2,111.6 L 700.5,123.2 L 711.2,186.0 L 703.5,203.2 L 766.9,179.3 L 802.4,146.8 L 824.4,118.8 L 875.7,106.2 L 916.8,38.0 L 945.0,86.2 L 908.1,132.8 L 919.2,172.3 L 860.4,215.8 L 852.3,257.7 L 844.7,306.2 L 861.4,340.1 L 813.2,382.5 L 773.4,442.6 L 812.6,546.5 L 812.1,580.7 L 782.0,590.0 L 752.7,530.6 L 718.5,484.9 L 653.5,485.0 L 622.3,514.8 L 530.8,505.5 L 463.3,548.9 L 464.8,591.8 L 416.7,554.5 L 379.3,500.6 L 338.7,516.0 L 286.3,447.1 L 198.9,446.8 L 134.8,402.9 L 89.3,397.9 L 36.3,337.9 L 23.1,255.9 L 8.3,189.4 L 24.2,132.1 L 53.2,64.9 Z" />
             </g>
             <g id="us-pins-layer">
-              <g class="map-pin map-pin-featured" tabindex="0" role="button" aria-label="GT Ramblin' Raas — 2018, 2019, 2021, 2022"
-                data-team="GT Ramblin' Raas" data-school="Georgia Tech (+ Nazaaqat) • Atlanta, GA" data-years="2018, 2019, 2021, 2022" data-points="31">
-                <circle cx="704.2" cy="399.9" r="34" fill="url(#heat-glow-teal)" style="pointer-events: none;" />
-                <circle class="map-pin-halo" cx="704.2" cy="399.9" r="20" />
-                <circle class="map-pin-core" cx="704.2" cy="399.9" r="0" opacity="0" />
-                <polygon class="map-pin-star" points="704.2,390.4 706.7,396.5 713.2,397.0 708.2,401.2 709.8,407.6 704.2,404.1 698.6,407.6 700.2,401.2 695.2,397.0 701.7,396.5" />
-                <circle cx="704.2" cy="399.9" r="11" fill="transparent" />
+              <g class="map-pin" tabindex="0" role="button" aria-label="GT Ramblin' Raas — 2018, 2019, 2021, 2022"
+                data-state-fips="13" data-team="GT Ramblin' Raas" data-school="Georgia Tech (+ Nazaaqat) • Atlanta, GA" data-years="2018, 2019, 2021, 2022" data-points="31" data-badge="3rd Place • Raas All Stars XV">
+                <circle cx="704.2" cy="399.9" r="32" fill="url(#heat-glow)" style="pointer-events: none;" />
+                <circle class="map-pin-halo" cx="704.2" cy="399.9" r="18" />
+                <circle class="map-pin-core" cx="704.2" cy="399.9" r="6.5" />
+                <circle cx="704.2" cy="399.9" r="18" fill="transparent" />
               </g>
-              <g class="map-pin map-pin-featured" tabindex="0" role="button" aria-label="UCF Knightraas — 2019, 2021, 2022"
-                data-team="UCF Knightraas" data-school="University of Central Florida • Orlando, FL" data-years="2019, 2021, 2022" data-points="11">
-                <circle cx="781.7" cy="508.0" r="34" fill="url(#heat-glow-teal)" style="pointer-events: none;" />
-                <circle class="map-pin-halo" cx="781.7" cy="508.0" r="20" />
-                <circle class="map-pin-core" cx="781.7" cy="508.0" r="0" opacity="0" />
-                <polygon class="map-pin-star" points="781.7,498.5 784.2,504.6 790.7,505.1 785.7,509.3 787.3,515.7 781.7,512.2 776.1,515.7 777.7,509.3 772.7,505.1 779.2,504.6" />
-                <circle cx="781.7" cy="508.0" r="11" fill="transparent" />
+              <g class="map-pin" tabindex="0" role="button" aria-label="UCF Knightraas — 2019, 2021, 2022"
+                data-state-fips="12" data-team="UCF Knightraas" data-school="University of Central Florida • Orlando, FL" data-years="2019, 2021, 2022" data-points="11">
+                <circle cx="781.7" cy="508.0" r="28" fill="url(#heat-glow)" style="pointer-events: none;" />
+                <circle class="map-pin-halo" cx="781.7" cy="508.0" r="16" />
+                <circle class="map-pin-core" cx="781.7" cy="508.0" r="6" />
+                <circle cx="781.7" cy="508.0" r="18" fill="transparent" />
               </g>
-              <g class="map-pin map-pin-featured" tabindex="0" role="button" aria-label="Dirty South Dandiya — 2021, 2022"
-                data-team="Dirty South Dandiya" data-school="UT Austin • Austin, TX" data-years="2021, 2022" data-points="24">
-                <circle cx="453.6" cy="492.4" r="28" fill="url(#heat-glow-teal)" style="pointer-events: none;" />
-                <circle class="map-pin-halo" cx="453.6" cy="492.4" r="16" />
+              <g class="map-pin map-pin-champion" tabindex="0" role="button" aria-label="Dirty South Dandiya — 2021, 2022 (2× National Champion)"
+                data-state-fips="48" data-team="Dirty South Dandiya" data-school="UT Austin • Austin, TX" data-years="2021, 2022" data-points="24" data-champion="true" data-badge="2× National Champion">
+                <circle cx="453.6" cy="492.4" r="34" fill="url(#heat-glow-teal)" style="pointer-events: none;" />
+                <circle class="map-pin-halo" cx="453.6" cy="492.4" r="19" />
                 <circle class="map-pin-core" cx="453.6" cy="492.4" r="0" opacity="0" />
-                <polygon class="map-pin-star" points="453.6,482.9 456.1,489.0 462.6,489.5 457.6,493.7 459.2,500.1 453.6,496.6 448.0,500.1 449.6,493.7 444.6,489.5 451.1,489.0" />
-                <circle cx="453.6" cy="492.4" r="11" fill="transparent" />
+                <circle class="map-pin-trophy-bg" cx="453.6" cy="492.4" r="12" />
+                <g class="map-pin-trophy" transform="translate(453.6, 492.4) scale(0.65) translate(-12, -12)" aria-hidden="true">
+                  <path d="M6 3h12v2h3v3c0 2.6-1.8 4.7-4.3 5.2A5.5 5.5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5.5 5.5 0 0 1 7.3 13.2C4.8 12.7 3 10.6 3 8V5h3V3zm0 4H5v1c0 1.4.8 2.6 2 3.1V7zm12 0v4.1c1.2-.5 2-1.7 2-3.1V7h-2z" />
+                </g>
+                <circle cx="453.6" cy="492.4" r="20" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="Cornell Big Red Raas — 2021"
-                data-team="Cornell Big Red Raas" data-school="Cornell University • Ithaca, NY" data-years="2021" data-points="10">
+                data-state-fips="36" data-team="Cornell Big Red Raas" data-school="Cornell University • Ithaca, NY" data-years="2021" data-points="10" data-badge="Raas All Stars XIV">
                 <circle cx="810.0" cy="181.3" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="810.0" cy="181.3" r="12" />
-                <circle class="map-pin-core" cx="810.0" cy="181.3" r="4.5" />
-                <circle cx="810.0" cy="181.3" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="810.0" cy="181.3" r="5.5" />
+                <circle cx="810.0" cy="181.3" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="Columbia Raas — 2019, 2021"
-                data-team="Columbia Raas" data-school="Columbia University • New York, NY" data-years="2019, 2021" data-points="0">
+                data-state-fips="36" data-team="Columbia Raas" data-school="Columbia University • New York, NY" data-years="2019, 2021" data-points="0">
                 <circle cx="859.4" cy="208.8" r="28" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="859.4" cy="208.8" r="16" />
-                <circle class="map-pin-core" cx="859.4" cy="208.8" r="5.5" />
-                <circle cx="859.4" cy="208.8" r="10" fill="transparent" />
+                <circle class="map-pin-core" cx="859.4" cy="208.8" r="6" />
+                <circle cx="859.4" cy="208.8" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="UVA Hooraas — 2021"
-                data-team="UVA Hooraas" data-school="University of Virginia • Charlottesville, VA" data-years="2021" data-points="10">
+                data-state-fips="51" data-team="UVA Hooraas" data-school="University of Virginia • Charlottesville, VA" data-years="2021" data-points="10" data-badge="Raas All Stars XIV">
                 <circle cx="795.3" cy="287.3" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="795.3" cy="287.3" r="12" />
-                <circle class="map-pin-core" cx="795.3" cy="287.3" r="4.5" />
-                <circle cx="795.3" cy="287.3" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="795.3" cy="287.3" r="5.5" />
+                <circle cx="795.3" cy="287.3" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="VCU Ricochet Raas — 2021"
-                data-team="VCU Ricochet Raas" data-school="Virginia Commonwealth University • Richmond, VA" data-years="2021" data-points="1">
+                data-state-fips="51" data-team="VCU Ricochet Raas" data-school="Virginia Commonwealth University • Richmond, VA" data-years="2021" data-points="1">
                 <circle cx="815.8" cy="294.7" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="815.8" cy="294.7" r="12" />
-                <circle class="map-pin-core" cx="815.8" cy="294.7" r="4.5" />
-                <circle cx="815.8" cy="294.7" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="815.8" cy="294.7" r="5.5" />
+                <circle cx="815.8" cy="294.7" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="Pitt PantheRaas — 2019"
-                data-team="Pitt PantheRaas" data-school="University of Pittsburgh • Pittsburgh, PA" data-years="2019" data-points="0">
+                data-state-fips="42" data-team="Pitt PantheRaas" data-school="University of Pittsburgh • Pittsburgh, PA" data-years="2019" data-points="0">
                 <circle cx="754.0" cy="238.5" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="754.0" cy="238.5" r="12" />
-                <circle class="map-pin-core" cx="754.0" cy="238.5" r="4.5" />
-                <circle cx="754.0" cy="238.5" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="754.0" cy="238.5" r="5.5" />
+                <circle cx="754.0" cy="238.5" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="CMU Raasta — 2021"
-                data-team="CMU Raasta" data-school="Carnegie Mellon University • Pittsburgh, PA" data-years="2021" data-points="0">
+                data-state-fips="42" data-team="CMU Raasta" data-school="Carnegie Mellon University • Pittsburgh, PA" data-years="2021" data-points="0">
                 <circle cx="768.0" cy="236.0" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="768.0" cy="236.0" r="12" />
-                <circle class="map-pin-core" cx="768.0" cy="236.0" r="4.5" />
-                <circle cx="768.0" cy="236.0" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="768.0" cy="236.0" r="5.5" />
+                <circle cx="768.0" cy="236.0" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="UNC Tar Heel Raas — 2021"
-                data-team="UNC Tar Heel Raas" data-school="UNC Chapel Hill • Chapel Hill, NC" data-years="2021" data-points="0">
+                data-state-fips="37" data-team="UNC Tar Heel Raas" data-school="UNC Chapel Hill • Chapel Hill, NC" data-years="2021" data-points="0">
                 <circle cx="794.6" cy="337.0" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="794.6" cy="337.0" r="12" />
-                <circle class="map-pin-core" cx="794.6" cy="337.0" r="4.5" />
-                <circle cx="794.6" cy="337.0" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="794.6" cy="337.0" r="5.5" />
+                <circle cx="794.6" cy="337.0" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="UM SwaggeRaas — 2019"
-                data-team="UM SwaggeRaas" data-school="University of Miami • Coral Gables, FL" data-years="2019" data-points="0">
+                data-state-fips="12" data-team="UM SwaggeRaas" data-school="University of Miami • Coral Gables, FL" data-years="2019" data-points="0">
                 <circle cx="810.6" cy="569.2" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="810.6" cy="569.2" r="12" />
-                <circle class="map-pin-core" cx="810.6" cy="569.2" r="4.5" />
-                <circle cx="810.6" cy="569.2" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="810.6" cy="569.2" r="5.5" />
+                <circle cx="810.6" cy="569.2" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="UF Gatoraas — 2021"
-                data-team="UF Gatoraas" data-school="University of Florida • Gainesville, FL" data-years="2021" data-points="0">
+                data-state-fips="12" data-team="UF Gatoraas" data-school="University of Florida • Gainesville, FL" data-years="2021" data-points="0">
                 <circle cx="755.8" cy="488.0" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="755.8" cy="488.0" r="12" />
-                <circle class="map-pin-core" cx="755.8" cy="488.0" r="4.5" />
-                <circle cx="755.8" cy="488.0" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="755.8" cy="488.0" r="5.5" />
+                <circle cx="755.8" cy="488.0" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="SLU Raas — 2021"
-                data-team="SLU Raas" data-school="Saint Louis University • St. Louis, MO" data-years="2021" data-points="0">
+                data-state-fips="29" data-team="SLU Raas" data-school="Saint Louis University • St. Louis, MO" data-years="2021" data-points="0">
                 <circle cx="588.7" cy="298.8" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="588.7" cy="298.8" r="12" />
-                <circle class="map-pin-core" cx="588.7" cy="298.8" r="4.5" />
-                <circle cx="588.7" cy="298.8" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="588.7" cy="298.8" r="5.5" />
+                <circle cx="588.7" cy="298.8" r="18" fill="transparent" />
               </g>
               <g class="map-pin" tabindex="0" role="button" aria-label="UCRaas — 2021"
-                data-team="UCRaas" data-school="UC Riverside • Riverside, CA" data-years="2021" data-points="0">
+                data-state-fips="06" data-team="UCRaas" data-school="UC Riverside • Riverside, CA" data-years="2021" data-points="0">
                 <circle cx="92.5" cy="364.1" r="22" fill="url(#heat-glow)" style="pointer-events: none;" />
                 <circle class="map-pin-halo" cx="92.5" cy="364.1" r="12" />
-                <circle class="map-pin-core" cx="92.5" cy="364.1" r="4.5" />
-                <circle cx="92.5" cy="364.1" r="9" fill="transparent" />
+                <circle class="map-pin-core" cx="92.5" cy="364.1" r="5.5" />
+                <circle cx="92.5" cy="364.1" r="18" fill="transparent" />
               </g>
             </g>
           </svg>
-          <div id="map-tooltip" class="map-tooltip" role="tooltip" aria-hidden="true">
-            <div class="map-tooltip-team" id="tooltip-team"></div>
-            <div class="map-tooltip-school" id="tooltip-school"></div>
-            <div class="map-tooltip-years" id="tooltip-years"></div>
+          <div id="map-tooltip" class="map-tooltip" role="region" aria-label="State team details" aria-live="polite" aria-hidden="true">
+            <div class="map-tooltip-header">
+              <div class="map-tooltip-heading">
+                <span class="map-tooltip-state" id="tooltip-state"></span>
+                <span class="map-tooltip-summary" id="tooltip-summary"></span>
+              </div>
+              <button type="button" class="map-tooltip-close" id="tooltip-close" aria-label="Close state details">&times;</button>
+            </div>
+            <div class="map-tooltip-list" id="tooltip-list"></div>
           </div>
         </div>
       </div>
@@ -2163,27 +2430,39 @@
           <ul class="hof-list">
             <li>
               <span class="hof-item-main"><strong>GT Ramblin' Raas (2019&ndash;20 &middot; Raas All Stars XII)</strong> <span class="hof-theme">School</span></span>
-              <span class="hof-badge hof-badge-mp3">MP3</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="GT 2019-20 MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Dirty South Dandiya (2021&ndash;22 &middot; Raas All Stars XIV)</strong> <span class="hof-champ">1st Place</span> <span class="hof-theme">Jungle Book</span></span>
-              <span class="hof-badge hof-badge-mp3">MP3</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="DSD 2021-22 MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Cornell Big Red Raas (2021&ndash;22 &middot; Raas All Stars XIV)</strong> <span class="hof-theme">Birthday</span></span>
-              <span class="hof-badge hof-badge-mp3">MP3</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="Cornell 2021-22 MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>UVA Hooraas (2021&ndash;22 &middot; Raas All Stars XIV)</strong> <span class="hof-theme">Minions</span></span>
-              <span class="hof-badge hof-badge-mp3">MP3</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="UVA 2021-22 MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>GT Ramblin' Raas (2021&ndash;22 &middot; Raas All Stars XIV)</strong> <span class="hof-theme">Medieval</span></span>
-              <span class="hof-badge hof-badge-mp3">MP3</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="GT 2021-22 MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>GT Ramblin' Raas (2022&ndash;23 &middot; Raas All Stars XV)</strong> <span class="hof-champ">3rd Place</span> <span class="hof-theme">Under The Sea</span></span>
-              <span class="hof-badge hof-badge-mp3">MP3</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="GT 2022-23 MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Dirty South Dandiya (2022&ndash;23 &middot; Raas All Stars XV)</strong> <span class="hof-champ">1st Place</span> <span class="hof-theme">Halftime Show</span></span>
@@ -2191,7 +2470,7 @@
                 target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                 data-analytics-event="raas_hof_click" data-analytics-category="raas"
                 data-analytics-label="DSD 2022-23 SoundCloud" data-analytics-status="live">
-                SoundCloud
+                SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
               </a>
             </li>
           </ul>
@@ -2209,50 +2488,62 @@
             <li>
               <span class="hof-item-main"><strong>Raas All Stars XII Mixtape (2020)</strong></span>
               <span class="hof-badges">
-                <span class="hof-badge hof-badge-mp3">Full + 4 MP3s</span>
+                <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                  data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                  data-analytics-label="Raas All Stars XII Mixtape MP3" data-analytics-status="live">Full + 4 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
                 <a href="https://soundcloud.com/djmawmba/ras-mixtape?in=user-478563090/sets/um"
                   target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                   data-analytics-event="raas_hof_click" data-analytics-category="raas"
                   data-analytics-label="Raas All Stars XII Mixtape SoundCloud" data-analytics-status="live">
-                  SoundCloud
+                  SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
                 </a>
               </span>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas All Stars XIII: Raas Reboot Mixtape (2021)</strong></span>
-              <span class="hof-badge hof-badge-mp3">Full + 3 MP3s</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="Raas All Stars XIII Mixtape MP3" data-analytics-status="live">Full + 3 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>DTX Dandiya Mixtape (2022)</strong></span>
               <span class="hof-badges">
-                <span class="hof-badge hof-badge-mp3">Full + 2 MP3s</span>
+                <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                  data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                  data-analytics-label="DTX Dandiya 2022 Mixtape MP3" data-analytics-status="live">Full + 2 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
                 <a href="https://soundcloud.com/v_c_beats/dtx-dandiya-mixtape-2022-ft-dj-cub3d-rova"
                   target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                   data-analytics-event="raas_hof_click" data-analytics-category="raas"
                   data-analytics-label="DTX Dandiya 2022 Mixtape SoundCloud" data-analytics-status="live">
-                  SoundCloud
+                  SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
                 </a>
               </span>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas Rampage Mixtape (2022)</strong></span>
-              <span class="hof-badge hof-badge-mp3">Full + 3 MP3s</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="Raas Rampage 2022 Mixtape MP3" data-analytics-status="live">Full + 3 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Rangeelo Raas Mixtape (2022)</strong></span>
               <span class="hof-badges">
-                <span class="hof-badge hof-badge-mp3">MP3</span>
+                <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                  data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                  data-analytics-label="Rangeelo Raas 2022 Mixtape MP3" data-analytics-status="live">MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
                 <a href="https://soundcloud.com/mirapedal/rangeelo-raas-2022-official-mixtape-ft-rova-rara?in=sckasturi/sets/raas-mixtapes-2022"
                   target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                   data-analytics-event="raas_hof_click" data-analytics-category="raas"
                   data-analytics-label="Rangeelo Raas 2022 Mixtape SoundCloud" data-analytics-status="live">
-                  SoundCloud
+                  SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
                 </a>
               </span>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas Collab (2022)</strong></span>
-              <span class="hof-badge hof-badge-mp3">Full + 9 MP3s</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="Raas Collab 2022 MP3" data-analytics-status="live">Full + 9 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas All Stars XIV Album (2022)</strong></span>
@@ -2260,38 +2551,46 @@
                 target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                 data-analytics-event="raas_hof_click" data-analytics-category="raas"
                 data-analytics-label="Raas All Stars XIV Album SoundCloud" data-analytics-status="live">
-                SoundCloud
+                SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
               </a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas Rampage Mixtape (2023)</strong></span>
-              <span class="hof-badge hof-badge-mp3">Full + 4 MP3s</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="Raas Rampage 2023 Mixtape MP3" data-analytics-status="live">Full + 4 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas Collab (2023)</strong></span>
-              <span class="hof-badge hof-badge-mp3">Full + 3 MP3s</span>
+              <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                data-analytics-label="Raas Collab 2023 MP3" data-analytics-status="live">Full + 3 MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas Chaos (2023)</strong></span>
               <span class="hof-badges">
-                <span class="hof-badge hof-badge-mp3">2 Track MP3s</span>
+                <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                  data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                  data-analytics-label="Raas Chaos 2023 Mixtape MP3" data-analytics-status="live">2 Track MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
                 <a href="https://soundcloud.com/mirapedal/the-raas-chaos-official-mixtape-ft-rova"
                   target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                   data-analytics-event="raas_hof_click" data-analytics-category="raas"
                   data-analytics-label="Raas Chaos 2023 Mixtape SoundCloud" data-analytics-status="live">
-                  SoundCloud
+                  SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
                 </a>
               </span>
             </li>
             <li>
               <span class="hof-item-main"><strong>Raas All Stars XV Album (2023)</strong></span>
               <span class="hof-badges">
-                <span class="hof-badge hof-badge-mp3">2 Track MP3s</span>
+                <a href="#all-project-files" class="hof-badge hof-badge-mp3"
+                  data-analytics-event="raas_hof_click" data-analytics-category="raas"
+                  data-analytics-label="Raas All Stars XV Album MP3" data-analytics-status="live">2 Track MP3s <span class="hof-badge-arrow" aria-hidden="true">&darr;</span></a>
                 <a href="https://soundcloud.com/raasallstars/sets/asmaan-official-ras-xv-album"
                   target="_blank" rel="noopener noreferrer" class="hof-badge hof-badge-external"
                   data-analytics-event="raas_hof_click" data-analytics-category="raas"
                   data-analytics-label="Raas All Stars XV Album SoundCloud" data-analytics-status="live">
-                  SoundCloud
+                  SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;</span>
                 </a>
               </span>
             </li>
@@ -2675,80 +2974,353 @@
     }
 
     (function initRaasMap() {
+      var mapWrapper = document.getElementById('map-wrapper');
       var tooltip = document.getElementById('map-tooltip');
-      var tooltipTeam = document.getElementById('tooltip-team');
-      var tooltipSchool = document.getElementById('tooltip-school');
-      var tooltipYears = document.getElementById('tooltip-years');
+      var tooltipState = document.getElementById('tooltip-state');
+      var tooltipSummary = document.getElementById('tooltip-summary');
+      var tooltipList = document.getElementById('tooltip-list');
+      var tooltipClose = document.getElementById('tooltip-close');
       var pins = document.querySelectorAll('.map-pin');
+      var statesLayer = document.getElementById('us-states-layer');
 
-      function showPinTooltip(pin) {
-        if (!tooltip || !pin) {
-          return;
-        }
-        var team = pin.getAttribute('data-team') || '';
-        var school = pin.getAttribute('data-school') || '';
-        var years = pin.getAttribute('data-years') || '';
-        var points = parseInt(pin.getAttribute('data-points') || '0', 10);
+      var STATE_HEAT_DATA = {
+        '13': { name: 'Georgia', color: '#dc143c', mixes: 5 },
+        '12': { name: 'Florida', color: '#dc143c', mixes: 5 },
+        '36': { name: 'New York', color: '#e44967', mixes: 3 },
+        '42': { name: 'Pennsylvania', color: '#ee859a', mixes: 2 },
+        '48': { name: 'Texas', color: '#ee859a', mixes: 2 },
+        '51': { name: 'Virginia', color: '#ee859a', mixes: 2 },
+        '06': { name: 'California', color: '#f7c6d0', mixes: 1 },
+        '29': { name: 'Missouri', color: '#f7c6d0', mixes: 1 },
+        '37': { name: 'North Carolina', color: '#f7c6d0', mixes: 1 }
+      };
 
-        tooltipTeam.textContent = team;
-        tooltipSchool.textContent = school;
-        tooltipYears.textContent =
-          'Years: ' + years + (points > 0 ? ' • ' + points + ' Bid Pts' : '');
+      var supportsHover = !!(
+        window.matchMedia &&
+        window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      );
+      var isMobileViewport = function () {
+        return !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+      };
 
-        var core = pin.querySelector('.map-pin-core');
-        if (core) {
-          var cx = parseFloat(core.getAttribute('cx'));
-          var cy = parseFloat(core.getAttribute('cy'));
-          var leftPct = (cx / 975) * 100;
-          var topPct = (cy / 610) * 100;
-          var txPct = leftPct < 20 ? -15 : (leftPct > 80 ? -85 : -50);
-          var tyPct = topPct < 26 ? 24 : -118;
+      var teamsByState = {};
+      var stateAnchors = {};
+      var activeStatePaths = {};
 
-          tooltip.style.left = leftPct + '%';
-          tooltip.style.top = topPct + '%';
-          tooltip.style.transform = 'translate(' + txPct + '%, ' + tyPct + '%)';
-        }
-
-        tooltip.classList.add('visible');
-        tooltip.setAttribute('aria-hidden', 'false');
-      }
-
-      function hidePinTooltip() {
-        if (!tooltip) {
-          return;
-        }
-        tooltip.classList.remove('visible');
-        tooltip.setAttribute('aria-hidden', 'true');
+      function getPinCoords(pin) {
+        var core = pin.querySelector('.map-pin-core') || pin.querySelector('.map-pin-halo');
+        return {
+          cx: core ? parseFloat(core.getAttribute('cx')) : 0,
+          cy: core ? parseFloat(core.getAttribute('cy')) : 0
+        };
       }
 
       pins.forEach(function (pin) {
-        pin.addEventListener('mouseenter', function () {
-          showPinTooltip(pin);
+        var fips = pin.getAttribute('data-state-fips') || '';
+        if (!fips) {
+          return;
+        }
+        var coords = getPinCoords(pin);
+        var yearsStr = pin.getAttribute('data-years') || '';
+        var yearCount = yearsStr ? yearsStr.split(',').length : 0;
+        var entry = {
+          fips: fips,
+          team: pin.getAttribute('data-team') || '',
+          school: pin.getAttribute('data-school') || '',
+          years: yearsStr,
+          yearCount: yearCount,
+          points: parseInt(pin.getAttribute('data-points') || '0', 10),
+          champion: pin.getAttribute('data-champion') === 'true',
+          badge: pin.getAttribute('data-badge') || '',
+          cx: coords.cx,
+          cy: coords.cy,
+          el: pin
+        };
+        if (!teamsByState[fips]) {
+          teamsByState[fips] = [];
+        }
+        teamsByState[fips].push(entry);
+      });
+
+      Object.keys(teamsByState).forEach(function (fips) {
+        teamsByState[fips].sort(function (a, b) {
+          if (a.champion !== b.champion) {
+            return a.champion ? -1 : 1;
+          }
+          if (a.points !== b.points) {
+            return b.points - a.points;
+          }
+          if (a.yearCount !== b.yearCount) {
+            return b.yearCount - a.yearCount;
+          }
+          return a.team.localeCompare(b.team);
         });
-        pin.addEventListener('mouseleave', hidePinTooltip);
+
+        var sumX = 0;
+        var sumY = 0;
+        teamsByState[fips].forEach(function (item) {
+          sumX += item.cx;
+          sumY += item.cy;
+        });
+        stateAnchors[fips] = {
+          cx: sumX / teamsByState[fips].length,
+          cy: sumY / teamsByState[fips].length
+        };
+      });
+
+      var pinnedStateFips = null;
+      var activeStateFips = null;
+      var activeAnchor = null;
+      var activeHighlightTeam = null;
+      var hideTimer = null;
+
+      function clearHideTimer() {
+        if (hideTimer) {
+          clearTimeout(hideTimer);
+          hideTimer = null;
+        }
+      }
+
+      function createTrophySvg() {
+        var svgNs = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(svgNs, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        var path = document.createElementNS(svgNs, 'path');
+        path.setAttribute(
+          'd',
+          'M6 3h12v2h3v3c0 2.6-1.8 4.7-4.3 5.2A5.5 5.5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5.5 5.5 0 0 1 7.3 13.2C4.8 12.7 3 10.6 3 8V5h3V3zm0 4H5v1c0 1.4.8 2.6 2 3.1V7zm12 0v4.1c1.2-.5 2-1.7 2-3.1V7h-2z'
+        );
+        svg.appendChild(path);
+        return svg;
+      }
+
+      function updateActiveVisuals(fips, highlightTeam) {
+        Object.keys(activeStatePaths).forEach(function (key) {
+          var pathEl = activeStatePaths[key];
+          var selected = key === fips;
+          pathEl.classList.toggle('is-selected', selected);
+          pathEl.setAttribute('aria-expanded', selected ? 'true' : 'false');
+        });
+        pins.forEach(function (pin) {
+          var pinFips = pin.getAttribute('data-state-fips');
+          var pinTeam = pin.getAttribute('data-team');
+          var isActive = !!fips && pinFips === fips && (!highlightTeam || pinTeam === highlightTeam);
+          pin.classList.toggle('is-state-active', isActive);
+        });
+      }
+
+      function renderStateTooltip(fips, highlightTeam) {
+        if (!tooltip || !tooltipState || !tooltipSummary || !tooltipList) {
+          return false;
+        }
+        var stateInfo = STATE_HEAT_DATA[fips];
+        var teams = teamsByState[fips];
+        if (!stateInfo || !teams || teams.length === 0) {
+          return false;
+        }
+
+        tooltipState.textContent = stateInfo.name;
+        tooltipSummary.textContent =
+          teams.length + (teams.length === 1 ? ' Team' : ' Teams') +
+          ' • ' +
+          stateInfo.mixes + (stateInfo.mixes === 1 ? ' Mix' : ' Mixes');
+
+        while (tooltipList.firstChild) {
+          tooltipList.removeChild(tooltipList.firstChild);
+        }
+
+        teams.forEach(function (item) {
+          var row = document.createElement('div');
+          row.className = 'map-tooltip-item';
+          if (item.champion) {
+            row.classList.add('is-champion');
+          }
+          if (highlightTeam && item.team === highlightTeam) {
+            row.classList.add('is-highlighted');
+          }
+
+          var teamRow = document.createElement('div');
+          teamRow.className = 'map-tooltip-team-row';
+
+          var teamName = document.createElement('span');
+          teamName.className = 'map-tooltip-team';
+          teamName.textContent = item.team;
+          teamRow.appendChild(teamName);
+
+          if (item.badge) {
+            var badgeEl = document.createElement('span');
+            badgeEl.className = 'map-tooltip-badge';
+            if (item.champion) {
+              badgeEl.appendChild(createTrophySvg());
+            }
+            var badgeText = document.createElement('span');
+            badgeText.textContent = item.badge;
+            badgeEl.appendChild(badgeText);
+            teamRow.appendChild(badgeEl);
+          }
+
+          var schoolEl = document.createElement('div');
+          schoolEl.className = 'map-tooltip-school';
+          schoolEl.textContent = item.school;
+
+          var yearsEl = document.createElement('div');
+          yearsEl.className = 'map-tooltip-years';
+          yearsEl.textContent =
+            'Years: ' + item.years + (item.points > 0 ? ' • ' + item.points + ' Bid Pts' : '');
+
+          row.appendChild(teamRow);
+          row.appendChild(schoolEl);
+          row.appendChild(yearsEl);
+          tooltipList.appendChild(row);
+        });
+
+        return true;
+      }
+
+      function positionDesktopTooltip(anchorCx, anchorCy) {
+        if (!tooltip || !mapWrapper) {
+          return;
+        }
+        if (isMobileViewport()) {
+          tooltip.style.left = '';
+          tooltip.style.top = '';
+          tooltip.style.transform = '';
+          return;
+        }
+
+        var rect = mapWrapper.getBoundingClientRect();
+        var wrapperWidth = rect.width || 975;
+        var wrapperHeight = rect.height || 610;
+        var tipWidth = tooltip.offsetWidth || 260;
+        var tipHeight = tooltip.offsetHeight || 120;
+        var pad = 8;
+
+        var anchorX = (anchorCx / 975) * wrapperWidth;
+        var anchorY = (anchorCy / 610) * wrapperHeight;
+
+        var maxLeft = Math.max(pad, wrapperWidth - tipWidth - pad);
+        var leftPx = Math.min(Math.max(anchorX - tipWidth / 2, pad), maxLeft);
+
+        var aboveTop = anchorY - tipHeight - 14;
+        var topPx = aboveTop >= pad
+          ? aboveTop
+          : Math.min(anchorY + 18, Math.max(pad, wrapperHeight - tipHeight - pad));
+
+        tooltip.style.left = Math.round(leftPx) + 'px';
+        tooltip.style.top = Math.round(topPx) + 'px';
+        tooltip.style.transform = 'none';
+      }
+
+      function showStateTooltip(fips, options) {
+        options = options || {};
+        clearHideTimer();
+        var highlightTeam = options.highlightTeam || null;
+        var anchor = options.anchor || stateAnchors[fips];
+        var shouldPin = !!options.pin;
+
+        if (!anchor || !renderStateTooltip(fips, highlightTeam)) {
+          return;
+        }
+
+        activeStateFips = fips;
+        activeAnchor = anchor;
+        activeHighlightTeam = highlightTeam;
+        if (shouldPin) {
+          pinnedStateFips = fips;
+        }
+
+        tooltip.classList.add('visible');
+        tooltip.classList.toggle('is-pinned', !!pinnedStateFips);
+        tooltip.setAttribute('aria-hidden', 'false');
+        updateActiveVisuals(fips, highlightTeam);
+        positionDesktopTooltip(anchor.cx, anchor.cy);
+      }
+
+      function hideStateTooltip(force) {
+        if (!tooltip) {
+          return;
+        }
+        if (!force && pinnedStateFips) {
+          return;
+        }
+        clearHideTimer();
+        pinnedStateFips = null;
+        activeStateFips = null;
+        activeAnchor = null;
+        activeHighlightTeam = null;
+        tooltip.classList.remove('visible');
+        tooltip.classList.remove('is-pinned');
+        tooltip.setAttribute('aria-hidden', 'true');
+        updateActiveVisuals(null, null);
+      }
+
+      function scheduleHoverHide() {
+        if (pinnedStateFips) {
+          return;
+        }
+        clearHideTimer();
+        hideTimer = setTimeout(function () {
+          hideStateTooltip(false);
+        }, 80);
+      }
+
+      if (tooltip) {
+        tooltip.addEventListener('click', function (event) {
+          event.stopPropagation();
+        });
+      }
+
+      if (tooltipClose) {
+        tooltipClose.addEventListener('click', function (event) {
+          event.stopPropagation();
+          hideStateTooltip(true);
+        });
+      }
+
+      pins.forEach(function (pin) {
+        var fips = pin.getAttribute('data-state-fips') || '';
+        var team = pin.getAttribute('data-team') || '';
+        var coords = getPinCoords(pin);
+
+        if (supportsHover) {
+          pin.addEventListener('mouseenter', function () {
+            if (!pinnedStateFips) {
+              showStateTooltip(fips, { highlightTeam: team, anchor: coords });
+            }
+          });
+          pin.addEventListener('mouseleave', scheduleHoverHide);
+        }
+
         pin.addEventListener('focus', function () {
-          showPinTooltip(pin);
+          showStateTooltip(fips, { highlightTeam: team, anchor: coords });
         });
-        pin.addEventListener('blur', hidePinTooltip);
+        pin.addEventListener('blur', function () {
+          if (!pinnedStateFips) {
+            scheduleHoverHide();
+          }
+        });
         pin.addEventListener('click', function (event) {
           event.stopPropagation();
-          showPinTooltip(pin);
+          showStateTooltip(fips, { highlightTeam: team, anchor: coords, pin: true });
         });
       });
 
-      document.addEventListener('click', hidePinTooltip);
+      document.addEventListener('click', function () {
+        hideStateTooltip(true);
+      });
 
-      var STATE_HEAT_DATA = {
-        '13': { color: '#dc143c', mixes: 5 },
-        '12': { color: '#dc143c', mixes: 5 },
-        '36': { color: '#e44967', mixes: 3 },
-        '42': { color: '#ee859a', mixes: 2 },
-        '48': { color: '#ee859a', mixes: 2 },
-        '51': { color: '#ee859a', mixes: 2 },
-        '06': { color: '#f7c6d0', mixes: 1 },
-        '29': { color: '#f7c6d0', mixes: 1 },
-        '37': { color: '#f7c6d0', mixes: 1 }
-      };
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && activeStateFips) {
+          hideStateTooltip(true);
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (activeStateFips && activeAnchor) {
+          positionDesktopTooltip(activeAnchor.cx, activeAnchor.cy);
+        }
+      });
 
       function decodeTopologyArcs(topology) {
         var transform = topology.transform;
@@ -2807,7 +3379,6 @@
         return '';
       }
 
-      var statesLayer = document.getElementById('us-states-layer');
       if (statesLayer && typeof fetch === 'function') {
         fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json')
           .then(function (response) {
@@ -2834,18 +3405,62 @@
               var heat = STATE_HEAT_DATA[stateId];
               var path = document.createElementNS(svgNs, 'path');
               path.setAttribute('d', d);
-              path.setAttribute('class', 'state-path');
               path.setAttribute('data-state-fips', stateId);
               path.setAttribute('fill', heat ? heat.color : '#ebebeb');
 
-              var stateName = geom.properties && geom.properties.name ? geom.properties.name : '';
-              if (stateName) {
-                var titleEl = document.createElementNS(svgNs, 'title');
-                titleEl.textContent = heat
-                  ? stateName + ' (' + heat.mixes + (heat.mixes === 1 ? ' mix)' : ' mixes)')
-                  : stateName;
-                path.appendChild(titleEl);
+              var stateName = (geom.properties && geom.properties.name) || (heat && heat.name) || '';
+              if (heat && teamsByState[stateId]) {
+                var teamCount = teamsByState[stateId].length;
+                path.setAttribute('class', 'state-path state-path-active');
+                path.setAttribute('tabindex', '0');
+                path.setAttribute('role', 'button');
+                path.setAttribute('aria-expanded', 'false');
+                path.setAttribute(
+                  'aria-label',
+                  (stateName || 'State') + ' — ' +
+                    teamCount + (teamCount === 1 ? ' team, ' : ' teams, ') +
+                    heat.mixes + (heat.mixes === 1 ? ' mix' : ' mixes')
+                );
+                activeStatePaths[stateId] = path;
+
+                if (supportsHover) {
+                  path.addEventListener('mouseenter', function () {
+                    if (!pinnedStateFips) {
+                      showStateTooltip(stateId, { anchor: stateAnchors[stateId] });
+                    }
+                  });
+                  path.addEventListener('mouseleave', scheduleHoverHide);
+                }
+
+                path.addEventListener('click', function (event) {
+                  event.stopPropagation();
+                  if (pinnedStateFips === stateId && !activeHighlightTeam) {
+                    hideStateTooltip(true);
+                  } else {
+                    showStateTooltip(stateId, { anchor: stateAnchors[stateId], pin: true });
+                  }
+                });
+
+                path.addEventListener('keydown', function (event) {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (pinnedStateFips === stateId && !activeHighlightTeam) {
+                      hideStateTooltip(true);
+                    } else {
+                      showStateTooltip(stateId, { anchor: stateAnchors[stateId], pin: true });
+                    }
+                  }
+                });
+              } else {
+                path.setAttribute('class', 'state-path');
+                if (stateName) {
+                  var titleEl = document.createElementNS(svgNs, 'title');
+                  titleEl.textContent = stateName;
+                  path.appendChild(titleEl);
+                }
               }
+
               fragment.appendChild(path);
             });
 

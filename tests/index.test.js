@@ -193,9 +193,25 @@ test('raas/index.html structure and content', () => {
         'Has info elaboration popover on all 8 stat cards'
     );
     assert.strictEqual(
-        (raasContent.match(/class="map-pin-star"/g) || []).length,
-        3,
-        'Has star pinpoints for GT, UCF, and DSD'
+        (raasContent.match(/class="map-pin-trophy"/g) || []).length,
+        1,
+        'Has trophy pinpoint for National Champion Dirty South Dandiya'
+    );
+    assert.ok(!raasContent.includes('map-pin-star'), 'Replaces confusing star pins with trophy + dot pins');
+    assert.strictEqual(
+        (raasContent.match(/<g class="map-pin\b[^>]*data-state-fips="/g) || []).length,
+        14,
+        'All 14 map pins declare data-state-fips for state grouping'
+    );
+    assert.ok(
+        raasContent.includes("Nat'l Champ") && raasContent.includes('legend-pin-dot'),
+        'Map legend explains both National Champion trophy and Team dot pins'
+    );
+    assert.ok(raasContent.includes('.state-path-active'), 'Has interactive state-path-active styling');
+    assert.match(
+        raasContent,
+        /@media \(max-width: 640px\)[\s\S]*?\.map-tooltip\s*\{[\s\S]*?position:\s*static;[\s\S]*?width:\s*100%;/,
+        'Docks map tooltip full-width below map on mobile viewports to prevent overflow'
     );
     assert.ok(raasContent.includes('us-map-svg'), 'Has US heatmap SVG');
     assert.ok(raasContent.includes('map-tooltip'), 'Has map hover tooltip');
@@ -224,6 +240,9 @@ test('raas/index.html structure and content', () => {
     }
 
     assert.ok(raasContent.includes('Fun Facts'), 'Has Fun Facts subsection');
+    assert.match(raasContent, /\.fun-facts\s*\{[^}]*background-color:\s*#fff8f9;/, 'Fun Facts card uses crimson tint matching page palette');
+    assert.match(raasContent, /\.fun-facts-title\s*\{[^}]*color:\s*#dc143c;/, 'Fun Facts title uses crimson');
+    assert.match(raasContent, /\.fun-facts-list li::before\s*\{[^}]*color:\s*#dc143c;/, 'Fun Facts list bullets use crimson');
     assert.ok(!raasContent.includes('Discarded Segments'), 'Fun Facts does not mention Discarded Segments');
     assert.ok(!raasContent.includes('Qurbani'), 'GT Qurbani is removed from statistics and map');
     assert.ok(raasContent.includes('id="hall-of-fame"'), 'Has Hall Of Fame section');
@@ -239,17 +258,17 @@ test('raas/index.html structure and content', () => {
     assert.strictEqual((raasContent.match(/<summary class="hof-group-summary">/g) || []).length, 2, 'Both Hall of Fame groups have <summary> headers');
     assert.ok(raasContent.includes('See more') && raasContent.includes('See less'), 'Hall of Fame collapsible groups have See more / See less labels');
     for (const [label, badge] of [
-        ['GT Ramblin\' Raas (2019&ndash;20 &middot; Raas All Stars XII)', 'hof-badge-mp3">MP3<'],
-        ['Dirty South Dandiya (2021&ndash;22 &middot; Raas All Stars XIV)', 'hof-badge-mp3">MP3<'],
-        ['Cornell Big Red Raas (2021&ndash;22 &middot; Raas All Stars XIV)', 'hof-badge-mp3">MP3<'],
-        ['UVA Hooraas (2021&ndash;22 &middot; Raas All Stars XIV)', 'hof-badge-mp3">MP3<'],
-        ['GT Ramblin\' Raas (2021&ndash;22 &middot; Raas All Stars XIV)', 'hof-badge-mp3">MP3<'],
-        ['GT Ramblin\' Raas (2022&ndash;23 &middot; Raas All Stars XV)', 'hof-badge-mp3">MP3<'],
+        ['GT Ramblin\' Raas (2019&ndash;20 &middot; Raas All Stars XII)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
+        ['Dirty South Dandiya (2021&ndash;22 &middot; Raas All Stars XIV)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
+        ['Cornell Big Red Raas (2021&ndash;22 &middot; Raas All Stars XIV)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
+        ['UVA Hooraas (2021&ndash;22 &middot; Raas All Stars XIV)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
+        ['GT Ramblin\' Raas (2021&ndash;22 &middot; Raas All Stars XIV)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
+        ['GT Ramblin\' Raas (2022&ndash;23 &middot; Raas All Stars XV)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
         ['Raas All Stars XII Mixtape (2020)', 'Full + 4 MP3s'],
         ['Raas All Stars XIII: Raas Reboot Mixtape (2021)', 'Full + 3 MP3s'],
         ['DTX Dandiya Mixtape (2022)', 'Full + 2 MP3s'],
         ['Raas Rampage Mixtape (2022)', 'Full + 3 MP3s'],
-        ['Rangeelo Raas Mixtape (2022)', 'hof-badge-mp3">MP3<'],
+        ['Rangeelo Raas Mixtape (2022)', 'MP3 <span class="hof-badge-arrow" aria-hidden="true">&darr;</span>'],
         ['Raas Collab (2022)', 'Full + 9 MP3s'],
         ['Raas Rampage Mixtape (2023)', 'Full + 4 MP3s'],
         ['Raas Collab (2023)', 'Full + 3 MP3s'],
@@ -259,6 +278,23 @@ test('raas/index.html structure and content', () => {
         assert.ok(raasContent.includes(`<strong>${label}</strong>`), `Hall of Fame lists ${label}`);
         assert.ok(raasContent.includes(badge), `Hall of Fame marks MP3 status (${badge}) for ${label}`);
     }
+    assert.strictEqual(
+        (raasContent.match(/<a href="#all-project-files" class="hof-badge hof-badge-mp3"/g) || []).length,
+        16,
+        'All 16 Hall of Fame MP3 badges are clickable links to #all-project-files'
+    );
+    assert.strictEqual(
+        (raasContent.match(/<span class="hof-badge hof-badge-mp3"/g) || []).length,
+        0,
+        'No non-clickable span MP3 badges remain in Hall of Fame'
+    );
+    assert.strictEqual(
+        (raasContent.match(/class="hof-badge hof-badge-external"[\s\S]*?SoundCloud <span class="hof-badge-arrow" aria-hidden="true">&nearr;<\/span>/g) || []).length,
+        7,
+        'All 7 SoundCloud links include diagonal arrow indicator'
+    );
+    assert.doesNotMatch(raasContent, /\.hof-theme\s*\{[^}]*border-radius:/, 'Hall of Fame themes render as plain inline text rather than pill buttons');
+    assert.match(raasContent, /\.hof-group-summary\s*\{[^}]*display:\s*inline-flex;/, 'Hall of Fame group summary lays out title and toggle inline');
     assert.ok(raasContent.includes('<strong>GT Ramblin\' Raas (2022&ndash;23 &middot; Raas All Stars XV)</strong> <span class="hof-champ">3rd Place</span>'), 'Tags GT 2022-23 as 3rd Place');
     assert.ok(raasContent.includes('<strong>Dirty South Dandiya (2022&ndash;23 &middot; Raas All Stars XV)</strong>'), 'Hall of Fame lists DSD 2022-23');
     assert.ok(
@@ -4116,4 +4152,235 @@ test('assets/js/portfolio.js initNavDropdowns toggles, closes on outside click, 
     assert.strictEqual(menu.hidden, false);
     menuLinkClickHandler();
     assert.strictEqual(menu.hidden, true);
+});
+
+test('raas/index.html initRaasMap supports state tap multi-team popup, champion trophy, desktop clamping, and mobile dock', async () => {
+    const raasContent = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+    const mapFnMatch = raasContent.match(/\(function initRaasMap\(\) \{[\s\S]*?\n    \}\)\(\);/);
+    assert.ok(mapFnMatch, 'Finds initRaasMap IIFE in raas/index.html');
+
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            toggle(c, force) {
+                if (force === undefined) {
+                    if (set.has(c)) { set.delete(c); return false; }
+                    set.add(c); return true;
+                }
+                if (force) { set.add(c); return true; }
+                set.delete(c); return false;
+            },
+            contains(c) { return set.has(c); },
+        };
+    }
+
+    function createMockNode(tag, attrs = {}) {
+        const listeners = {};
+        const attrMap = { ...attrs };
+        const node = {
+            tagName: tag.toUpperCase(),
+            children: [],
+            childNodes: [],
+            textContent: '',
+            style: {},
+            offsetWidth: 280,
+            offsetHeight: 160,
+            classList: makeClassList((attrs.class || '').split(/\s+/).filter(Boolean)),
+            setAttribute(k, v) {
+                attrMap[k] = String(v);
+                if (k === 'class') {
+                    this.classList = makeClassList(String(v).split(/\s+/).filter(Boolean));
+                }
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            appendChild(child) {
+                if (child.tagName === 'FRAGMENT') {
+                    child.children.forEach((c) => this.appendChild(c));
+                    return child;
+                }
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            get firstChild() { return this.children[0] || null; },
+            querySelector(sel) {
+                if (sel === '.map-pin-core') return this.children.find((c) => c.classList.contains('map-pin-core')) || null;
+                if (sel === '.map-pin-halo') return this.children.find((c) => c.classList.contains('map-pin-halo')) || null;
+                return null;
+            },
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+            },
+            dispatch(type, evt = {}) {
+                (listeners[type] || []).forEach((fn) => fn({ stopPropagation() {}, preventDefault() {}, ...evt }));
+            },
+            getAllText() {
+                let out = this.textContent || '';
+                for (const c of this.children) {
+                    out += (out ? ' ' : '') + c.getAllText();
+                }
+                return out;
+            },
+        };
+        return node;
+    }
+
+    // Parse all 14 .map-pin elements from raas/index.html
+    const pinRegex = /<g class="([^"]*map-pin[^"]*)"[^>]*>[\s\S]*?<\/g>\s*(?=<g class="map-pin"|<\/g>)/g;
+    const pinMatches = [...raasContent.matchAll(/<g (class="map-pin[^"]*"[\s\S]*?)>\s*([\s\S]*?)<circle cx="[^"]+" cy="[^"]+" r="(?:18|20)" fill="transparent" \/>\s*<\/g>/g)];
+    assert.strictEqual(pinMatches.length, 14, 'Parses all 14 map pins from raas/index.html');
+
+    const pinNodes = pinMatches.map((m) => {
+        const openAttrs = m[1];
+        const inner = m[2];
+        const attrs = {};
+        for (const am of openAttrs.matchAll(/([\w-]+)="([^"]*)"/g)) {
+            attrs[am[1]] = am[2];
+        }
+        const pinNode = createMockNode('g', attrs);
+        const coreMatch = inner.match(/<circle class="map-pin-core" cx="([^"]+)" cy="([^"]+)"/);
+        if (coreMatch) {
+            pinNode.appendChild(createMockNode('circle', { class: 'map-pin-core', cx: coreMatch[1], cy: coreMatch[2] }));
+        }
+        return pinNode;
+    });
+
+    let wrapperWidth = 800;
+    let mobileViewport = false;
+    const mapWrapper = createMockNode('div', { id: 'map-wrapper' });
+    mapWrapper.getBoundingClientRect = () => ({ width: wrapperWidth, height: wrapperWidth * (610 / 975) });
+
+    const tooltip = createMockNode('div', { id: 'map-tooltip' });
+    const tooltipState = createMockNode('span', { id: 'tooltip-state' });
+    const tooltipSummary = createMockNode('span', { id: 'tooltip-summary' });
+    const tooltipList = createMockNode('div', { id: 'tooltip-list' });
+    const tooltipClose = createMockNode('button', { id: 'tooltip-close' });
+    const statesLayer = createMockNode('g', { id: 'us-states-layer' });
+
+    const byId = {
+        'map-wrapper': mapWrapper,
+        'map-tooltip': tooltip,
+        'tooltip-state': tooltipState,
+        'tooltip-summary': tooltipSummary,
+        'tooltip-list': tooltipList,
+        'tooltip-close': tooltipClose,
+        'us-states-layer': statesLayer,
+    };
+
+    const docListeners = {};
+    const winListeners = {};
+    const mockTopology = {
+        arcs: [
+            [[10, 10], [50, 10], [50, 50], [10, 50], [10, 10]],
+        ],
+        objects: {
+            states: {
+                geometries: [
+                    { id: 12, type: 'Polygon', arcs: [[0]], properties: { name: 'Florida' } },
+                    { id: 48, type: 'Polygon', arcs: [[0]], properties: { name: 'Texas' } },
+                    { id: '06', type: 'Polygon', arcs: [[0]], properties: { name: 'California' } },
+                    { id: 36, type: 'Polygon', arcs: [[0]], properties: { name: 'New York' } },
+                    { id: 99, type: 'Polygon', arcs: [[0]], properties: { name: 'Inactive' } },
+                ],
+            },
+        },
+    };
+
+    const sandbox = {
+        document: {
+            getElementById(id) { return byId[id] || null; },
+            querySelectorAll(sel) { return sel === '.map-pin' ? pinNodes : []; },
+            createElement(tag) { return createMockNode(tag); },
+            createElementNS(_ns, tag) { return createMockNode(tag); },
+            createDocumentFragment() {
+                const frag = createMockNode('fragment');
+                return frag;
+            },
+            addEventListener(type, fn) {
+                docListeners[type] = docListeners[type] || [];
+                docListeners[type].push(fn);
+            },
+        },
+        window: {
+            matchMedia(q) {
+                if (q === '(max-width: 640px)') return { matches: mobileViewport };
+                if (q === '(hover: hover) and (pointer: fine)') return { matches: !mobileViewport };
+                return { matches: false };
+            },
+            addEventListener(type, fn) {
+                winListeners[type] = winListeners[type] || [];
+                winListeners[type].push(fn);
+            },
+        },
+        fetch() {
+            return Promise.resolve({
+                ok: true,
+                json() { return Promise.resolve(mockTopology); },
+            });
+        },
+        setTimeout,
+        clearTimeout,
+    };
+
+    vm.runInNewContext(mapFnMatch[0], sandbox);
+    // Allow fetch promise microtasks to flush
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const statePaths = statesLayer.children;
+    const flPath = statePaths.find((p) => p.getAttribute('data-state-fips') === '12');
+    const txPath = statePaths.find((p) => p.getAttribute('data-state-fips') === '48');
+    const caPath = statePaths.find((p) => p.getAttribute('data-state-fips') === '06');
+    const nyPath = statePaths.find((p) => p.getAttribute('data-state-fips') === '36');
+    const inactivePath = statePaths.find((p) => p.getAttribute('data-state-fips') === '99');
+
+    assert.ok(flPath.classList.contains('state-path-active'), 'Florida path is marked interactive');
+    assert.strictEqual(inactivePath.classList.contains('state-path-active'), false, 'Inactive state is not interactive');
+
+    // 1) Tapping Florida opens multi-team popup with all 3 FL teams
+    flPath.dispatch('click');
+    assert.ok(tooltip.classList.contains('visible'), 'Tooltip becomes visible on Florida tap');
+    assert.strictEqual(tooltipState.textContent, 'Florida');
+    assert.strictEqual(tooltipSummary.textContent, '3 Teams • 5 Mixes');
+    assert.strictEqual(tooltipList.children.length, 3, 'Lists all 3 Florida teams');
+    const flText = tooltipList.getAllText();
+    assert.ok(
+        flText.includes('UCF Knightraas') && flText.includes('UF Gatoraas') && flText.includes('UM SwaggeRaas'),
+        'Florida popup shows UCF, UF, and UM'
+    );
+
+    // 2) Tapping a specific pin in Florida highlights that team inside the state popup
+    const ufPin = pinNodes.find((p) => p.getAttribute('data-team') === 'UF Gatoraas');
+    ufPin.dispatch('click');
+    const highlightedItem = tooltipList.children.find((item) => item.classList.contains('is-highlighted'));
+    assert.ok(highlightedItem && highlightedItem.getAllText().includes('UF Gatoraas'), 'Highlights tapped team in multi-team popup');
+
+    // 3) Tapping Texas shows Dirty South Dandiya with 2x National Champion badge
+    txPath.dispatch('click');
+    assert.strictEqual(tooltipState.textContent, 'Texas');
+    assert.ok(tooltipList.getAllText().includes('Dirty South Dandiya') && tooltipList.getAllText().includes('2× National Champion'));
+
+    // 4) Desktop clamping prevents left/right overflow on edge states (CA & NY)
+    caPath.dispatch('click');
+    const caLeft = parseFloat(tooltip.style.left);
+    assert.ok(caLeft >= 8, `California tooltip left (${caLeft}) is clamped >= 8px`);
+
+    nyPath.dispatch('click');
+    const nyLeft = parseFloat(tooltip.style.left);
+    assert.ok(nyLeft + tooltip.offsetWidth <= wrapperWidth - 8, `New York tooltip right (${nyLeft + tooltip.offsetWidth}) stays within wrapper (${wrapperWidth - 8})`);
+
+    // 5) Mobile viewport clears inline coordinates so docked CSS card takes over, and close button hides it
+    mobileViewport = true;
+    (winListeners.resize || []).forEach((fn) => fn());
+    assert.strictEqual(tooltip.style.left, '', 'Clears inline left on mobile viewport');
+    assert.strictEqual(tooltip.style.top, '', 'Clears inline top on mobile viewport');
+
+    tooltipClose.dispatch('click');
+    assert.strictEqual(tooltip.classList.contains('visible'), false, 'Close button hides state popup');
 });
