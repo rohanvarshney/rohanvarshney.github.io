@@ -121,6 +121,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('data-analytics-label="Nav Raas / Garba"'), 'Topnav includes Raas / Garba tab');
     assert.ok(htmlContent.includes('data-analytics-label="Nav Resume PDF"'), 'Topnav includes Résumé CTA');
     assert.ok(htmlContent.includes('id="home-mobile-menu"'), 'Topnav includes mobile Pages drawer');
+    assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand-name\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-brand-name on narrow mobile viewports so topbar fits width');
 
     const dropdownMatch = htmlContent.match(/<div id="home-projects-menu"[\s\S]*?<\/div>/);
     assert.ok(dropdownMatch, 'Homepage topnav includes Projects dropdown menu');
@@ -137,7 +138,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('class="link-pill link-pill-primary"'), 'Homepage highlights Résumé with primary pill CTA');
     assert.ok(htmlContent.includes('<span class="pill-badge">PDF &nearr;</span>'), 'Homepage Résumé pill includes PDF badge');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline"/g) || []).length, 2, 'LinkedIn and GitHub use labeled outline pills');
-    assert.strictEqual((htmlContent.match(/class="link-inline-social"/g) || []).length, 3, 'Personal links use inline icon+label links');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline-teal"/g) || []).length, 3, 'Personal links use teal outline pill cards');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-portfolio"/g) || []).length, 3, 'Portfolio links use labeled portfolio pills');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-project"/g) || []).length, 3, 'Project links use labeled project pills');
 
@@ -438,6 +439,20 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('<nav class="topnav"'), 'Has sticky top navigation header');
     assert.ok(raasContent.includes('class="nav-switcher" data-nav-dropdown'), 'Raas topnav includes page switcher dropdown');
     assert.ok(raasContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Raas page switcher includes Résumé PDF link');
+    const raasSwitcherMatch = raasContent.match(/id="raas-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
+    assert.ok(raasSwitcherMatch, 'Matches Raas Switch Page section');
+    assert.ok(!raasSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'Raas switcher omits / path');
+    assert.ok(!raasSwitcherMatch[0].includes('<span class="nav-switcher-path">/production/</span>'), 'Raas switcher omits /production/ path');
+    assert.ok(!raasSwitcherMatch[0].includes('<span class="nav-switcher-path">/dj/</span>'), 'Raas switcher omits /dj/ path');
+    assert.ok(raasSwitcherMatch[0].includes('fa fa-home'), 'Raas switcher includes Home icon');
+    assert.ok(raasSwitcherMatch[0].includes('fa fa-microphone'), 'Raas switcher includes Production icon');
+    assert.ok(raasSwitcherMatch[0].includes('switcher-dandiya-front'), 'Raas switcher includes Raas / Garba dandiya icon');
+    assert.ok(raasSwitcherMatch[0].includes('<span class="nav-switcher-path">Current</span>'), 'Raas switcher keeps Current indicator');
+    assert.ok(raasSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'Raas switcher keeps PDF indicator');
+    assert.match(raasContent, /\.nav-switcher-menu\s*\{[^}]*max-width:\s*calc\(100vw - 24px\);/, 'Raas switcher menu caps max-width to viewport');
+    assert.match(raasContent, /@media \(max-width: 600px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Raas hides .topnav-signature on narrow mobile viewports');
+    assert.match(raasContent, /\.topnav-inner\s*\{[^}]*max-width:\s*920px;/, 'Raas topnav-inner widens to 920px so nav links stay on one line');
+    assert.match(raasContent, /\.topnav-links a\s*\{[^}]*white-space:\s*nowrap;/, 'Raas topnav-links prevent multi-word items like Hall Of Fame from wrapping');
     assert.ok(raasContent.includes('href="#statistics"'), 'Topnav links to Statistics section');
     assert.ok(raasContent.includes('href="#hall-of-fame"'), 'Topnav links to Hall Of Fame section');
     assert.ok(raasContent.includes('href="#resources"'), 'Topnav links to Resources section');
@@ -540,6 +555,18 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('href="../production/"'), 'Cross-links to Production');
     assert.ok(djContent.includes('class="nav-switcher" data-nav-dropdown'), 'DJ topnav includes page switcher dropdown');
     assert.ok(djContent.includes('data-analytics-label="Switcher Resume PDF"'), 'DJ page switcher includes Résumé PDF link');
+    const djSwitcherMatch = djContent.match(/id="dj-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
+    assert.ok(djSwitcherMatch, 'Matches DJ Switch Page section');
+    assert.ok(!djSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'DJ switcher omits / path');
+    assert.ok(!djSwitcherMatch[0].includes('<span class="nav-switcher-path">/production/</span>'), 'DJ switcher omits /production/ path');
+    assert.ok(!djSwitcherMatch[0].includes('<span class="nav-switcher-path">/dj/</span>'), 'DJ switcher omits /dj/ path');
+    assert.ok(djSwitcherMatch[0].includes('fa fa-home'), 'DJ switcher includes Home icon');
+    assert.ok(djSwitcherMatch[0].includes('fa fa-microphone'), 'DJ switcher includes Production icon');
+    assert.ok(djSwitcherMatch[0].includes('<span class="nav-switcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'), 'DJ switcher includes DJing icon');
+    assert.ok(djSwitcherMatch[0].includes('<span class="nav-switcher-path">Current</span>'), 'DJ switcher keeps Current indicator');
+    assert.ok(djSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'DJ switcher keeps PDF indicator');
+    assert.match(cssContent, /\.nav-switcher-menu\s*\{[^}]*max-width:\s*calc\(100vw - 24px\);/, 'Portfolio switcher menu caps max-width to viewport');
+    assert.match(cssContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Portfolio CSS hides .topnav-signature on narrow mobile viewports');
     assert.ok(!djContent.includes('href="../raas/"') && !djContent.includes('/raas/'), 'Does not link to Raas / Garba from DJing page');
     assert.ok(djContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(djContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
@@ -645,6 +672,16 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
     assert.ok(prodContent.includes('class="nav-switcher" data-nav-dropdown'), 'Production topnav includes page switcher dropdown');
     assert.ok(prodContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Production page switcher includes Résumé PDF link');
+    const prodSwitcherMatch = prodContent.match(/id="production-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
+    assert.ok(prodSwitcherMatch, 'Matches Production Switch Page section');
+    assert.ok(!prodSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'Production switcher omits / path');
+    assert.ok(!prodSwitcherMatch[0].includes('<span class="nav-switcher-path">/production/</span>'), 'Production switcher omits /production/ path');
+    assert.ok(!prodSwitcherMatch[0].includes('<span class="nav-switcher-path">/dj/</span>'), 'Production switcher omits /dj/ path');
+    assert.ok(prodSwitcherMatch[0].includes('fa fa-home'), 'Production switcher includes Home icon');
+    assert.ok(prodSwitcherMatch[0].includes('fa fa-microphone'), 'Production switcher includes Production icon');
+    assert.ok(prodSwitcherMatch[0].includes('<span class="nav-switcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'), 'Production switcher includes DJing icon');
+    assert.ok(prodSwitcherMatch[0].includes('<span class="nav-switcher-path">Current</span>'), 'Production switcher keeps Current indicator');
+    assert.ok(prodSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'Production switcher keeps PDF indicator');
     assert.ok(!prodContent.includes('href="../raas/"') && !prodContent.includes('/raas/'), 'Does not link to Raas / Garba from Production page');
     assert.ok(
         prodContent.includes('class="footer-disclaimer"') &&

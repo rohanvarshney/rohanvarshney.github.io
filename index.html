@@ -230,6 +230,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
     }
 
     .topnav-links a:hover,
@@ -403,6 +404,8 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .topnav-mobile-drawer {
@@ -770,31 +773,19 @@
       background: #fff5f7;
     }
 
-    .link-inline-social {
-      gap: 6px;
-      font-size: 0.84rem;
+    .link-pill-outline-teal {
+      background: #fff;
+      border-color: rgba(0, 103, 120, 0.32);
       color: #006778;
-      padding: 3px 2px;
     }
 
-    .link-inline-social .link-label {
+    .link-pill-outline-teal .link-label {
       color: #222;
-      text-decoration: underline;
-      text-decoration-color: rgba(0, 103, 120, 0.35);
-      text-underline-offset: 3px;
     }
 
-    .link-inline-social:hover {
-      color: #004e5b;
-    }
-
-    .link-inline-social:hover .link-label {
-      color: #006778;
-    }
-
-    .social-sep {
-      color: #bbb;
-      user-select: none;
+    .link-pill-outline-teal:hover {
+      border-color: #006778;
+      background: #eef7f8;
     }
 
     .link-pill-portfolio {
@@ -881,6 +872,51 @@
 
       .topnav-mobile-actions {
         display: flex;
+      }
+
+      .topnav-mobile-drawer {
+        margin: 8px 16px 0;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topnav-inner {
+        padding: 8px 14px;
+        gap: 8px;
+      }
+
+      .topnav-brand {
+        gap: 6px;
+      }
+
+      .topnav-brand img {
+        height: 24px;
+      }
+
+      .topnav-brand-name {
+        display: none;
+      }
+
+      .topnav-mobile-actions {
+        gap: 6px;
+      }
+
+      .topnav-cta {
+        padding: 5px 10px;
+        font-size: 0.72rem;
+        letter-spacing: 0.05em;
+        gap: 5px;
+      }
+
+      .topnav-mobile-toggle {
+        padding: 5px 10px;
+        font-size: 0.72rem;
+        letter-spacing: 0.05em;
+        gap: 5px;
+      }
+
+      .topnav-mobile-drawer {
+        margin: 8px 14px 0;
       }
     }
 
@@ -1121,19 +1157,17 @@
         <div class="social-section-title">Personal</div>
         <div class="social-section-tagline">Always exploring, always eating, always listening.</div>
         <div class="social-icons social-icons-teal">
-          <a href="https://www.instagram.com/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-inline-social" aria-label="Instagram"
+          <a href="https://www.instagram.com/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal" aria-label="Instagram"
             data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Instagram">
             <i class="fa fa-instagram" aria-hidden="true"></i>
             <span class="link-label">Instagram</span>
           </a>
-          <span class="social-sep" aria-hidden="true">&middot;</span>
-          <a href="https://open.spotify.com/user/rohanvar?si=cfe3baaac7294839" target="_blank" rel="me noopener noreferrer" class="link-inline-social"
+          <a href="https://open.spotify.com/user/rohanvar?si=cfe3baaac7294839" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal"
             aria-label="Spotify" data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Spotify">
             <i class="fa fa-spotify" aria-hidden="true"></i>
             <span class="link-label">Spotify</span>
           </a>
-          <span class="social-sep" aria-hidden="true">&middot;</span>
-          <a href="https://beliapp.co/app/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-inline-social" aria-label="Beli"
+          <a href="https://beliapp.co/app/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal" aria-label="Beli"
             data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Beli">
             <i class="fa fa-cutlery" aria-hidden="true"></i>
             <span class="link-label">Beli</span>

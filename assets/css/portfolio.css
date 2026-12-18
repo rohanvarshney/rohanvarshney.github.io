@@ -146,6 +146,7 @@ img {
   letter-spacing: 0.08em;
   color: var(--muted);
   transition: color 0.2s;
+  white-space: nowrap;
 }
 
 .topnav-links a:hover,
@@ -217,6 +218,7 @@ img {
   left: 0;
   top: calc(100% + 8px);
   width: 240px;
+  max-width: calc(100vw - 24px);
   background: #fff;
   border: 1px solid #d6d6d6;
   border-radius: 12px;
@@ -279,10 +281,29 @@ img {
   font-weight: bold;
 }
 
+.nav-switcher-left,
 .nav-switcher-resume-left {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+}
+
+.nav-switcher-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--red);
+  font-size: 0.88rem;
+}
+
+.nav-switcher-icon svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  display: block;
 }
 
 .nav-switcher-mobile-sections {
@@ -2960,21 +2981,34 @@ details.faq .faq-body {
     padding: 24px 16px 96px;
   }
 
+  .topnav-inner {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+
   .topnav-brand {
     gap: 8px;
   }
 
   .topnav-brand img {
-    height: 26px;
+    height: 24px;
   }
 
   .topnav-brand .topnav-signature {
-    height: 31px;
+    display: none;
   }
 
   .nav-switcher-btn {
     padding: 4px 9px;
     font-size: 0.68rem;
+    gap: 4px;
+  }
+
+  .topnav-cta {
+    padding: 5px 10px;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    gap: 5px;
   }
 
   .dj-rig,
