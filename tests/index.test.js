@@ -92,6 +92,14 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('data-analytics-label="FuzzArchives"'), 'Has FuzzArchives project item');
     assert.ok(htmlContent.includes('href="https://fuzzarchives.net"'), 'Home page links directly to FuzzArchives');
     assert.ok(htmlContent.includes('data-analytics-label="FuzzArchives" data-analytics-status="live"'), 'Tracks FuzzArchives as live');
+    const fuzzArchivesLinks = htmlContent.match(/<a\b[^>]*href="https:\/\/fuzzarchives\.net"[^>]*>/gi) || [];
+    assert.strictEqual(fuzzArchivesLinks.length, 3, 'Home page has 3 FuzzArchives links (desktop nav, mobile drawer, projects pill)');
+    for (const linkTag of fuzzArchivesLinks) {
+        assert.ok(
+            linkTag.includes('data-analytics-event="fuzzarchives_click"'),
+            `FuzzArchives link tracks fuzzarchives_click event: ${linkTag}`
+        );
+    }
     assert.ok(htmlContent.includes("url('./assets/img/kittylogo.png')"), 'FuzzArchives icon masks kittylogo.png');
     assert.match(htmlContent, /data-analytics-label="FuzzArchives"[\s\S]*?<span class="icon-mask icon-fuzzarchives" aria-hidden="true"><\/span>[\s\S]*?<\/a>/, 'FuzzArchives uses masked kittylogo.png span');
     assert.ok(htmlContent.includes('data-analytics-label="SpotKit"'), 'Has SpotKit project item');
