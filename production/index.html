@@ -196,6 +196,57 @@
         <img src="../assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">
         <img src="../assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">
       </a>
+      <div class="nav-switcher" data-nav-dropdown>
+        <button type="button" class="nav-switcher-btn" data-nav-dropdown-toggle aria-expanded="false" aria-controls="production-page-switcher">
+          <span>Production</span>
+          <svg class="nav-switcher-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <div id="production-page-switcher" class="nav-switcher-menu" data-nav-dropdown-menu hidden>
+          <div class="nav-switcher-label">Switch Page</div>
+          <a class="nav-switcher-item" href="../"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Home">
+            <span>Home</span>
+            <span class="nav-switcher-path">/</span>
+          </a>
+          <a class="nav-switcher-item is-current" href="./" aria-current="page"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Production">
+            <span>Production</span>
+            <span class="nav-switcher-path">Current</span>
+          </a>
+          <a class="nav-switcher-item" href="../dj/"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher DJing">
+            <span>DJing</span>
+            <span class="nav-switcher-path">/dj/</span>
+          </a>
+          <div class="nav-switcher-divider"></div>
+          <a class="nav-switcher-item nav-switcher-resume" href="../resume.pdf" target="_blank" rel="noopener noreferrer"
+            data-analytics-event="resume_download" data-analytics-category="navigation" data-analytics-label="Switcher Resume PDF">
+            <span class="nav-switcher-resume-left"><i class="fa fa-file-text-o" aria-hidden="true"></i> R&eacute;sum&eacute;</span>
+            <span class="nav-switcher-path">PDF &nearr;</span>
+          </a>
+          <div class="nav-switcher-mobile-sections">
+            <div class="nav-switcher-divider"></div>
+            <div class="nav-switcher-label">On this page</div>
+            <a class="nav-switcher-item" href="#releases"
+              data-analytics-event="navigation_click" data-analytics-category="production" data-analytics-label="Mobile Nav Releases">
+              <span>Releases</span>
+              <span class="nav-switcher-path">#releases</span>
+            </a>
+            <a class="nav-switcher-item" href="#services"
+              data-analytics-event="navigation_click" data-analytics-category="production" data-analytics-label="Mobile Nav Services">
+              <span>Services</span>
+              <span class="nav-switcher-path">#services</span>
+            </a>
+            <a class="nav-switcher-item" href="#collab"
+              data-analytics-event="navigation_click" data-analytics-category="production" data-analytics-label="Mobile Nav Collab">
+              <span>Collab</span>
+              <span class="nav-switcher-path">#collab</span>
+            </a>
+          </div>
+        </div>
+      </div>
       <ul class="topnav-links">
         <li><a href="#releases" data-analytics-event="navigation_click" data-analytics-category="production" data-analytics-label="Nav Releases">Releases</a></li>
         <li><a href="#services" data-analytics-event="navigation_click" data-analytics-category="production" data-analytics-label="Nav Services">Services</a></li>

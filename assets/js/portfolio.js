@@ -1627,6 +1627,75 @@
     });
   }
 
+  function initNavDropdowns() {
+    var dropdowns = document.querySelectorAll('[data-nav-dropdown]');
+    if (!dropdowns || !dropdowns.length) {
+      return;
+    }
+
+    function setOpen(dropdown, isOpen) {
+      var toggle = dropdown.querySelector('[data-nav-dropdown-toggle]');
+      var menu = dropdown.querySelector('[data-nav-dropdown-menu]');
+      if (!toggle || !menu) {
+        return;
+      }
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      menu.hidden = !isOpen;
+      if (dropdown.classList) {
+        dropdown.classList.toggle('is-open', isOpen);
+      }
+    }
+
+    dropdowns.forEach(function (dropdown) {
+      var toggle = dropdown.querySelector('[data-nav-dropdown-toggle]');
+      var menu = dropdown.querySelector('[data-nav-dropdown-menu]');
+      if (!toggle || !menu) {
+        return;
+      }
+
+      toggle.addEventListener('click', function (event) {
+        event.stopPropagation();
+        var nextState = menu.hidden;
+        dropdowns.forEach(function (other) {
+          if (other !== dropdown) {
+            setOpen(other, false);
+          }
+        });
+        setOpen(dropdown, nextState);
+      });
+
+      menu.querySelectorAll('a[href]').forEach(function (link) {
+        link.addEventListener('click', function () {
+          setOpen(dropdown, false);
+        });
+      });
+    });
+
+    document.addEventListener('click', function (event) {
+      dropdowns.forEach(function (dropdown) {
+        if (!dropdown.contains(event.target)) {
+          setOpen(dropdown, false);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      dropdowns.forEach(function (dropdown) {
+        var menu = dropdown.querySelector('[data-nav-dropdown-menu]');
+        var toggle = dropdown.querySelector('[data-nav-dropdown-toggle]');
+        if (menu && !menu.hidden) {
+          setOpen(dropdown, false);
+          if (toggle && typeof toggle.focus === 'function') {
+            toggle.focus();
+          }
+        }
+      });
+    });
+  }
+
   function initReveal() {
     var items = document.querySelectorAll('.reveal');
     if (!('IntersectionObserver' in window)) {
@@ -1873,6 +1942,7 @@
     initFilters();
     initReleaseScrollWraps();
     initNav();
+    initNavDropdowns();
     initReveal();
     initArrangementWaveform();
     initYear();

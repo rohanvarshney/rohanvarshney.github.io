@@ -113,66 +113,35 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('src="./assets/js/analytics.js"'), 'Includes shared analytics script');
     assert.ok(htmlContent.includes('data-analytics-event="resume_download"'), 'Tracks resume downloads');
 
-    // Desktop-only hover tooltip banner for homepage red icons
-    const desktopMediaQuery = '@media (hover: hover) and (pointer: fine) and (min-width: 769px)';
-    const mediaStart = htmlContent.indexOf(desktopMediaQuery);
-    assert.ok(mediaStart !== -1, 'Has desktop-only hover/pointer/min-width media query');
-    const mediaOpenBrace = htmlContent.indexOf('{', mediaStart);
-    let depth = 0;
-    let mediaEnd = -1;
-    for (let i = mediaOpenBrace; i < htmlContent.length; i++) {
-        if (htmlContent[i] === '{') depth++;
-        else if (htmlContent[i] === '}') {
-            depth--;
-            if (depth === 0) {
-                mediaEnd = i + 1;
-                break;
-            }
-        }
-    }
-    assert.ok(mediaEnd !== -1, 'Desktop-only media query has matching closing brace');
-    const desktopMediaBlock = htmlContent.slice(mediaStart, mediaEnd);
-    const outsideDesktopMedia = htmlContent.slice(0, mediaStart) + htmlContent.slice(mediaEnd);
+    // Sticky top navigation, Projects dropdown, Résumé CTA, mobile drawer, and labeled Option A chips
+    assert.ok(htmlContent.includes('<nav class="topnav" aria-label="Site">'), 'Homepage has sticky site top navigation');
+    assert.ok(htmlContent.includes('data-analytics-label="Nav Home"'), 'Topnav includes Home tab');
+    assert.ok(htmlContent.includes('data-analytics-label="Nav Production"'), 'Topnav includes Production tab');
+    assert.ok(htmlContent.includes('data-analytics-label="Nav DJing"'), 'Topnav includes DJing tab');
+    assert.ok(htmlContent.includes('data-analytics-label="Nav Raas / Garba"'), 'Topnav includes Raas / Garba tab');
+    assert.ok(htmlContent.includes('data-analytics-label="Nav Resume PDF"'), 'Topnav includes Résumé CTA');
+    assert.ok(htmlContent.includes('id="home-mobile-menu"'), 'Topnav includes mobile Pages drawer');
 
-    assert.ok(
-        desktopMediaBlock.includes('.social-icons a[data-tooltip]::after') &&
-        desktopMediaBlock.includes('content: attr(data-tooltip)'),
-        'Desktop-only media query renders tooltip banner from data-tooltip'
-    );
-    assert.ok(
-        !outsideDesktopMedia.includes('.social-icons a:hover') &&
-        !outsideDesktopMedia.includes('.social-icons a[data-tooltip]'),
-        'No .social-icons a:hover or tooltip rules exist outside desktop-only media query'
-    );
+    const dropdownMatch = htmlContent.match(/<div id="home-projects-menu"[\s\S]*?<\/div>/);
+    assert.ok(dropdownMatch, 'Homepage topnav includes Projects dropdown menu');
+    assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav FuzzArchives"'), 'Projects dropdown lists FuzzArchives');
+    assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav SpotKit"'), 'Projects dropdown lists SpotKit');
+    assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav Beli Ranking Normalization"'), 'Projects dropdown lists Beli Normalization');
 
-    const expectedIconLabels = [
-        'Résumé',
-        'LinkedIn',
-        'GitHub',
-        'Instagram',
-        'Spotify',
-        'Beli',
-        'Raas / Garba',
-        'DJing',
-        'Production',
-        'FuzzArchives',
-        'SpotKit',
-        'Beli Ranking Normalization',
-    ];
-    for (const label of expectedIconLabels) {
-        assert.ok(
-            htmlContent.includes(`aria-label="${label}"`) &&
-            htmlContent.includes(`data-tooltip="${label}"`),
-            `Icon link has matching aria-label and data-tooltip for ${label}`
-        );
-    }
+    assert.ok(!htmlContent.includes('fa fa-file"'), 'Homepage replaces generic fa-file icon on Résumé');
+    assert.ok(htmlContent.includes('class="link-pill link-pill-primary"'), 'Homepage highlights Résumé with primary pill CTA');
+    assert.ok(htmlContent.includes('<span class="pill-badge">PDF &nearr;</span>'), 'Homepage Résumé pill includes PDF badge');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline"/g) || []).length, 2, 'LinkedIn and GitHub use labeled outline pills');
+    assert.strictEqual((htmlContent.match(/class="link-inline-social"/g) || []).length, 3, 'Personal links use inline icon+label links');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-portfolio"/g) || []).length, 3, 'Portfolio links use labeled portfolio pills');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-project"/g) || []).length, 3, 'Project links use labeled project pills');
 
     const indexAnchors = htmlContent.match(/<a\b[^>]*>/gi) || [];
-    assert.strictEqual(indexAnchors.length, 12, 'Homepage has all 12 icon links');
+    assert.ok(indexAnchors.length >= 25, 'Homepage has topnav, mobile drawer, and body links');
     for (const tag of indexAnchors) {
         assert.ok(
             !/\btitle=/.test(tag),
-            `Homepage anchor tag omits native title attribute to avoid duplicate desktop tooltip: ${tag}`
+            `Homepage anchor tag omits native title attribute: ${tag}`
         );
     }
 });
@@ -462,6 +431,8 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo');
     assert.ok(raasContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo');
     assert.ok(raasContent.includes('<nav class="topnav"'), 'Has sticky top navigation header');
+    assert.ok(raasContent.includes('class="nav-switcher" data-nav-dropdown'), 'Raas topnav includes page switcher dropdown');
+    assert.ok(raasContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Raas page switcher includes Résumé PDF link');
     assert.ok(raasContent.includes('href="#statistics"'), 'Topnav links to Statistics section');
     assert.ok(raasContent.includes('href="#hall-of-fame"'), 'Topnav links to Hall Of Fame section');
     assert.ok(raasContent.includes('href="#resources"'), 'Topnav links to Resources section');
@@ -562,6 +533,8 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(djContent.includes('href="../production/"'), 'Cross-links to Production');
+    assert.ok(djContent.includes('class="nav-switcher" data-nav-dropdown'), 'DJ topnav includes page switcher dropdown');
+    assert.ok(djContent.includes('data-analytics-label="Switcher Resume PDF"'), 'DJ page switcher includes Résumé PDF link');
     assert.ok(!djContent.includes('href="../raas/"') && !djContent.includes('/raas/'), 'Does not link to Raas / Garba from DJing page');
     assert.ok(djContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(djContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
@@ -665,6 +638,8 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(prodContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
+    assert.ok(prodContent.includes('class="nav-switcher" data-nav-dropdown'), 'Production topnav includes page switcher dropdown');
+    assert.ok(prodContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Production page switcher includes Résumé PDF link');
     assert.ok(!prodContent.includes('href="../raas/"') && !prodContent.includes('/raas/'), 'Does not link to Raas / Garba from Production page');
     assert.ok(
         prodContent.includes('class="footer-disclaimer"') &&
@@ -3999,4 +3974,94 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     const djContent = fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8');
     assert.ok(djContent.includes('#00869c') && djContent.includes('#4bc3d6'), 'DJ Deck B waveform uses unified #006778 teal family');
     assert.ok(!djContent.includes('#00c2a8'), 'DJ Deck B waveform removes off-hue #00c2a8 cyan');
+});
+
+test('assets/js/portfolio.js initNavDropdowns toggles, closes on outside click, Escape, and link click', () => {
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+    const docListeners = {};
+    let triggerFocused = false;
+    let menuLinkClickHandler = null;
+    let toggleClickHandler = null;
+
+    const trigger = {
+        attrs: { 'aria-expanded': 'false' },
+        setAttribute(k, v) { this.attrs[k] = v; },
+        getAttribute(k) { return this.attrs[k]; },
+        addEventListener(type, fn) { if (type === 'click') toggleClickHandler = fn; },
+        focus() { triggerFocused = true; },
+    };
+    const menuLink = {
+        addEventListener(type, fn) { if (type === 'click') menuLinkClickHandler = fn; },
+    };
+    const menu = {
+        hidden: true,
+        querySelectorAll(sel) { return sel === 'a[href]' ? [menuLink] : []; },
+    };
+    const classes = new Set();
+    const dropdown = {
+        contains(target) { return target === trigger || target === menuLink; },
+        querySelector(sel) {
+            if (sel === '[data-nav-dropdown-toggle]') return trigger;
+            if (sel === '[data-nav-dropdown-menu]') return menu;
+            return null;
+        },
+        classList: {
+            toggle(cls, force) {
+                if (force) classes.add(cls);
+                else classes.delete(cls);
+            },
+            contains(cls) { return classes.has(cls); },
+        },
+    };
+
+    const sandbox = {
+        document: {
+            body: { getAttribute() { return ''; } },
+            querySelector() { return null; },
+            addEventListener(type, fn) {
+                docListeners[type] = docListeners[type] || [];
+                docListeners[type].push(fn);
+            },
+            querySelectorAll(sel) {
+                if (sel === '[data-nav-dropdown]') return [dropdown];
+                return [];
+            },
+        },
+        window: {
+            location: { href: 'https://rohanvarshney.github.io/dj/' },
+            addEventListener() {},
+        },
+        navigator: {},
+    };
+
+    vm.runInNewContext(portfolioJs, sandbox);
+    docListeners.DOMContentLoaded.forEach((fn) => fn());
+
+    assert.ok(toggleClickHandler, 'Binds click handler to dropdown toggle');
+    assert.strictEqual(menu.hidden, true);
+    assert.strictEqual(trigger.getAttribute('aria-expanded'), 'false');
+
+    // Open
+    toggleClickHandler({ stopPropagation() {} });
+    assert.strictEqual(menu.hidden, false);
+    assert.strictEqual(trigger.getAttribute('aria-expanded'), 'true');
+    assert.ok(dropdown.classList.contains('is-open'));
+
+    // Close via Escape and restore focus
+    docListeners.keydown.forEach((fn) => fn({ key: 'Escape' }));
+    assert.strictEqual(menu.hidden, true);
+    assert.strictEqual(trigger.getAttribute('aria-expanded'), 'false');
+    assert.strictEqual(triggerFocused, true);
+
+    // Re-open and close via outside click
+    toggleClickHandler({ stopPropagation() {} });
+    assert.strictEqual(menu.hidden, false);
+    docListeners.click.forEach((fn) => fn({ target: {} }));
+    assert.strictEqual(menu.hidden, true);
+
+    // Re-open and close via menu link click
+    toggleClickHandler({ stopPropagation() {} });
+    assert.strictEqual(menu.hidden, false);
+    menuLinkClickHandler();
+    assert.strictEqual(menu.hidden, true);
 });

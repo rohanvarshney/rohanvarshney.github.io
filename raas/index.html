@@ -228,6 +228,122 @@
       background: #a50e2d;
     }
 
+    .nav-switcher {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .nav-switcher-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid #ccc;
+      background: #fff;
+      color: #000;
+      font-family: inherit;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+      white-space: nowrap;
+    }
+
+    .nav-switcher-btn:hover,
+    .nav-switcher.is-open .nav-switcher-btn {
+      border-color: #006778;
+      color: #006778;
+    }
+
+    .nav-switcher-chevron {
+      width: 13px;
+      height: 13px;
+      transition: transform 0.18s ease;
+    }
+
+    .nav-switcher-btn[aria-expanded="true"] .nav-switcher-chevron {
+      transform: rotate(180deg);
+    }
+
+    .nav-switcher-menu {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 8px);
+      width: 240px;
+      background: #fff;
+      border: 1px solid #d6d6d6;
+      border-radius: 12px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.12);
+      padding: 6px;
+      z-index: 60;
+    }
+
+    .nav-switcher-menu[hidden] {
+      display: none;
+    }
+
+    .nav-switcher-label {
+      padding: 4px 8px;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #666;
+    }
+
+    .nav-switcher-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: #000;
+      font-size: 0.78rem;
+      transition: background-color 0.15s ease;
+    }
+
+    .nav-switcher-item:hover {
+      background: #fff5f7;
+    }
+
+    .nav-switcher-item.is-current {
+      background: #fff5f7;
+      color: #dc143c;
+      font-weight: bold;
+    }
+
+    .nav-switcher-path {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
+    .nav-switcher-item.is-current .nav-switcher-path {
+      color: #dc143c;
+    }
+
+    .nav-switcher-divider {
+      height: 1px;
+      background: #ececec;
+      margin: 6px 0;
+    }
+
+    .nav-switcher-resume {
+      color: #dc143c;
+      font-weight: bold;
+    }
+
+    .nav-switcher-resume-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .nav-switcher-mobile-sections {
+      display: none;
+    }
+
     .container {
       max-width: 760px;
       width: 100%;
@@ -1572,12 +1688,25 @@
     }
 
     @media (max-width: 600px) {
+      .topnav-inner {
+        gap: 12px;
+      }
+
       .topnav-links {
         display: none;
       }
 
       .topnav-cta {
         margin-left: auto;
+      }
+
+      .nav-switcher-mobile-sections {
+        display: block;
+      }
+
+      .nav-switcher-btn {
+        padding: 4px 9px;
+        font-size: 0.68rem;
       }
 
       .topnav-brand {
@@ -1657,6 +1786,67 @@
         <img src="../assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">
         <img src="../assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">
       </a>
+      <div class="nav-switcher" data-nav-dropdown>
+        <button type="button" class="nav-switcher-btn" data-nav-dropdown-toggle aria-expanded="false" aria-controls="raas-page-switcher">
+          <span>Raas / Garba</span>
+          <svg class="nav-switcher-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <div id="raas-page-switcher" class="nav-switcher-menu" data-nav-dropdown-menu hidden>
+          <div class="nav-switcher-label">Switch Page</div>
+          <a class="nav-switcher-item" href="../"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Home">
+            <span>Home</span>
+            <span class="nav-switcher-path">/</span>
+          </a>
+          <a class="nav-switcher-item" href="../production/"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Production">
+            <span>Production</span>
+            <span class="nav-switcher-path">/production/</span>
+          </a>
+          <a class="nav-switcher-item" href="../dj/"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher DJing">
+            <span>DJing</span>
+            <span class="nav-switcher-path">/dj/</span>
+          </a>
+          <a class="nav-switcher-item is-current" href="./" aria-current="page"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Raas / Garba">
+            <span>Raas / Garba</span>
+            <span class="nav-switcher-path">Current</span>
+          </a>
+          <div class="nav-switcher-divider"></div>
+          <a class="nav-switcher-item nav-switcher-resume" href="../resume.pdf" target="_blank" rel="noopener noreferrer"
+            data-analytics-event="resume_download" data-analytics-category="navigation" data-analytics-label="Switcher Resume PDF">
+            <span class="nav-switcher-resume-left"><i class="fa fa-file-text-o" aria-hidden="true"></i> R&eacute;sum&eacute;</span>
+            <span class="nav-switcher-path">PDF &nearr;</span>
+          </a>
+          <div class="nav-switcher-mobile-sections">
+            <div class="nav-switcher-divider"></div>
+            <div class="nav-switcher-label">On this page</div>
+            <a class="nav-switcher-item" href="#statistics"
+              data-analytics-event="navigation_click" data-analytics-category="raas" data-analytics-label="Mobile Nav Statistics">
+              <span>Statistics</span>
+              <span class="nav-switcher-path">#statistics</span>
+            </a>
+            <a class="nav-switcher-item" href="#hall-of-fame"
+              data-analytics-event="navigation_click" data-analytics-category="raas" data-analytics-label="Mobile Nav Hall of Fame">
+              <span>Hall of Fame</span>
+              <span class="nav-switcher-path">#hall-of-fame</span>
+            </a>
+            <a class="nav-switcher-item" href="#mashups"
+              data-analytics-event="navigation_click" data-analytics-category="raas" data-analytics-label="Mobile Nav Mashups">
+              <span>Mashups</span>
+              <span class="nav-switcher-path">#mashups</span>
+            </a>
+            <a class="nav-switcher-item" href="#resources"
+              data-analytics-event="navigation_click" data-analytics-category="raas" data-analytics-label="Mobile Nav Resources">
+              <span>Resources</span>
+              <span class="nav-switcher-path">#resources</span>
+            </a>
+          </div>
+        </div>
+      </div>
       <ul class="topnav-links">
         <li><a href="#statistics" data-analytics-event="navigation_click" data-analytics-category="raas" data-analytics-label="Nav Statistics">Statistics</a></li>
         <li><a href="#hall-of-fame" data-analytics-event="navigation_click" data-analytics-category="raas" data-analytics-label="Nav Hall Of Fame">Hall of Fame</a></li>
