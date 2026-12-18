@@ -4384,3 +4384,190 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     tooltipClose.dispatch('click');
     assert.strictEqual(tooltip.classList.contains('visible'), false, 'Close button hides state popup');
 });
+
+test('portrait ambiance: index.html integration, 8 styles, random load selection, and spectrum drag/keyboard', () => {
+    const htmlPath = path.join(__dirname, '..', 'index.html');
+    const htmlContent = fs.readFileSync(htmlPath, 'utf8');
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    assert.ok(htmlContent.includes('src="./assets/js/portrait-ambiance.js"'), 'index.html loads portrait-ambiance.js');
+    assert.ok(htmlContent.includes('class="ambiance-canvas"'), 'index.html includes .ambiance-canvas');
+    assert.ok(htmlContent.includes('class="ambiance-selector"'), 'index.html includes .ambiance-selector');
+    assert.ok(htmlContent.includes('role="slider"'), 'index.html spectrum track has role="slider"');
+    assert.ok(htmlContent.includes('aria-valuemin="1"'), 'index.html spectrum track has aria-valuemin="1"');
+    assert.ok(htmlContent.includes('aria-valuemax="8"'), 'index.html spectrum track has aria-valuemax="8"');
+
+    const selectorMatch = htmlContent.match(/<div class="ambiance-selector">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/);
+    assert.ok(selectorMatch, 'Found .ambiance-selector block in index.html');
+    const visibleText = selectorMatch[1].replace(/<[^>]*>/g, '').trim();
+    assert.strictEqual(visibleText, '', 'Spectrum selector contains zero visible text');
+
+    function createMockClassList() {
+        const set = new Set();
+        return {
+            add(c) { set.add(c); },
+            remove(c) { set.delete(c); },
+            contains(c) { return set.has(c); }
+        };
+    }
+
+    function createMockEl(rect) {
+        const listeners = {};
+        const attrs = {};
+        return {
+            style: {},
+            classList: createMockClassList(),
+            setAttribute(k, v) { attrs[k] = String(v); },
+            getAttribute(k) { return attrs[k]; },
+            addEventListener(type, fn) {
+                if (!listeners[type]) listeners[type] = [];
+                listeners[type].push(fn);
+            },
+            removeEventListener(type, fn) {
+                if (!listeners[type]) return;
+                listeners[type] = listeners[type].filter((f) => f !== fn);
+            },
+            dispatch(type, eventObj) {
+                const ev = Object.assign({ preventDefault() {} }, eventObj || {});
+                (listeners[type] || []).forEach((fn) => fn(ev));
+            },
+            getBoundingClientRect() {
+                return rect || { left: 0, top: 0, width: 200, height: 22 };
+            }
+        };
+    }
+
+    function createMockCanvasCtx() {
+        const gradStub = { addColorStop() {} };
+        return {
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {},
+            closePath() {},
+            moveTo() {},
+            lineTo() {},
+            arc() {},
+            arcTo() {},
+            fill() {},
+            stroke() {},
+            fillText() {},
+            createLinearGradient() { return gradStub; },
+            createRadialGradient() { return gradStub; }
+        };
+    }
+
+    function bootWithRandom(randomValue) {
+        const host = createMockEl();
+        const wrapper = createMockEl({ left: 0, top: 0, width: 400, height: 267 });
+        const canvas = createMockEl({ left: -64, top: -64, width: 528, height: 395 });
+        const ctx = createMockCanvasCtx();
+        canvas.getContext = () => ctx;
+        const image = createMockEl();
+        const track = createMockEl({ left: 100, top: 400, width: 200, height: 22 });
+        const cursor = createMockEl();
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            if (sel === '[data-ambiance-track]') return track;
+            if (sel === '[data-ambiance-cursor]') return cursor;
+            return null;
+        };
+
+        const analyticsCalls = [];
+        const docListeners = {};
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+            trackAnalyticsEvent: (name, params) => analyticsCalls.push({ name, params })
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener(type, fn) {
+                    if (!docListeners[type]) docListeners[type] = [];
+                    docListeners[type].push(fn);
+                },
+                removeEventListener() {}
+            },
+            Math: Object.create(Math, {
+                random: { value: () => randomValue }
+            })
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        return {
+            api: winObj.PortraitAmbiance,
+            host,
+            wrapper,
+            track,
+            cursor,
+            analyticsCalls
+        };
+    }
+
+    // 1. Verify all 8 styles exist and random initial selection works
+    const boot0 = bootWithRandom(0.0);
+    assert.strictEqual(boot0.api.STYLES.length, 8, 'Exports all 8 ambiance styles');
+    assert.strictEqual(boot0.track.getAttribute('aria-valuenow'), '1', 'Random 0.0 selects style 1');
+    assert.strictEqual(boot0.host.getAttribute('data-ambiance-style'), boot0.api.STYLES[0].id);
+
+    const boot4 = bootWithRandom(0.5);
+    assert.strictEqual(boot4.track.getAttribute('aria-valuenow'), '5', 'Random 0.5 selects style 5');
+    assert.strictEqual(boot4.host.getAttribute('data-ambiance-style'), boot4.api.STYLES[4].id);
+
+    const boot7 = bootWithRandom(0.99);
+    assert.strictEqual(boot7.track.getAttribute('aria-valuenow'), '8', 'Random 0.99 selects style 8');
+    assert.strictEqual(boot7.host.getAttribute('data-ambiance-style'), boot7.api.STYLES[7].id);
+
+    // 2. Verify pointer drag/click updates style, cursor position, analytics, and renders all 8 styles cleanly
+    const ctrl = boot0.api.init();
+    assert.ok(ctrl, 'Controller initializes');
+
+    // Drag to middle (~50% -> index 4)
+    boot0.track.dispatch('pointerdown', { button: 0, clientX: 200, pointerId: 1 });
+    assert.strictEqual(boot0.track.classList.contains('is-dragging'), true, 'Adds is-dragging during pointerdown');
+    assert.strictEqual(ctrl.getActiveIndex(), 4, 'Clicking 50% on spectrum selects index 4');
+    assert.strictEqual(boot0.track.getAttribute('aria-valuenow'), '5');
+
+    // Drag to far right (100% -> index 7)
+    boot0.track.dispatch('pointermove', { clientX: 300, pointerId: 1 });
+    assert.strictEqual(ctrl.getActiveIndex(), 7, 'Dragging to 100% selects index 7');
+    assert.strictEqual(boot0.cursor.style.left, '100.000%');
+
+    boot0.track.dispatch('pointerup', { pointerId: 1 });
+    assert.strictEqual(boot0.track.classList.contains('is-dragging'), false, 'Removes is-dragging on pointerup');
+    assert.ok(boot0.analyticsCalls.length >= 1, 'Fires analytics event on user-initiated style change');
+
+    // 3. Verify keyboard navigation & clamping
+    boot0.track.dispatch('keydown', { key: 'Home' });
+    assert.strictEqual(ctrl.getActiveIndex(), 0, 'Home jumps to style 0');
+    boot0.track.dispatch('keydown', { key: 'ArrowLeft' });
+    assert.strictEqual(ctrl.getActiveIndex(), 0, 'ArrowLeft clamps at 0');
+    boot0.track.dispatch('keydown', { key: 'ArrowRight' });
+    assert.strictEqual(ctrl.getActiveIndex(), 1, 'ArrowRight advances to 1');
+    boot0.track.dispatch('keydown', { key: 'End' });
+    assert.strictEqual(ctrl.getActiveIndex(), 7, 'End jumps to style 7');
+    boot0.track.dispatch('keydown', { key: 'ArrowRight' });
+    assert.strictEqual(ctrl.getActiveIndex(), 7, 'ArrowRight clamps at 7');
+
+    // 4. Verify rendering across all 8 styles executes without throwing
+    for (let i = 0; i < 8; i++) {
+        ctrl.setStyleIndex(i);
+        ctrl.renderFrame(0.016);
+    }
+    ctrl.destroy();
+});

@@ -47,6 +47,7 @@
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
   <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/latest/css/font-awesome.min.css">
   <script src="./assets/js/analytics.js" defer></script>
+  <script src="./assets/js/portrait-ambiance.js" defer></script>
 
   <script type="application/ld+json">
   {
@@ -501,6 +502,7 @@
       align-items: center;
       justify-content: center;
       padding: 28px 20px 44px;
+      overflow-x: clip;
     }
 
     .container {
@@ -514,10 +516,19 @@
     .left-column {
       flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 40px;
       position: relative;
+    }
+
+    .portrait-stage {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
 
     .image-wrapper {
@@ -537,6 +548,21 @@
       border-radius: 16px;
       opacity: 0.3;
       z-index: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .image-wrapper.has-ambiance .image-background {
+      opacity: 0;
+    }
+
+    .ambiance-canvas {
+      position: absolute;
+      inset: -64px;
+      width: calc(100% + 128px);
+      height: calc(100% + 128px);
+      pointer-events: none;
+      z-index: 0;
+      display: block;
     }
 
     .profile-image {
@@ -546,6 +572,98 @@
       position: relative;
       z-index: 1;
       object-fit: cover;
+      display: block;
+    }
+
+    .ambiance-selector {
+      position: relative;
+      z-index: 3;
+      width: 66%;
+      max-width: 240px;
+      min-width: 150px;
+      margin-top: 22px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .ambiance-spectrum {
+      position: relative;
+      width: 100%;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      cursor: ew-resize;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      border-radius: 999px;
+    }
+
+    .ambiance-spectrum:focus-visible {
+      outline: 2px solid #006778;
+      outline-offset: 4px;
+    }
+
+    .ambiance-spectrum-track {
+      position: relative;
+      width: 100%;
+      height: 2.5px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        rgba(56, 92, 218, 0.36) 0%,
+        rgba(0, 103, 120, 0.38) 33%,
+        rgba(30, 128, 86, 0.34) 64%,
+        rgba(220, 20, 60, 0.38) 100%
+      );
+      transition: opacity 0.2s ease, height 0.2s ease;
+      opacity: 0.78;
+    }
+
+    .ambiance-spectrum:hover .ambiance-spectrum-track,
+    .ambiance-spectrum.is-dragging .ambiance-spectrum-track {
+      opacity: 1;
+      height: 3px;
+    }
+
+    .ambiance-spectrum-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .ambiance-tick {
+      position: absolute;
+      top: 50%;
+      width: 2px;
+      height: 2px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.18);
+      transform: translate(-50%, -50%);
+    }
+
+    .ambiance-cursor {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 2.5px;
+      height: 12px;
+      border-radius: 999px;
+      background: #222;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 2px rgba(245, 245, 245, 0.85);
+      transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), height 0.15s ease, background-color 0.15s ease;
+      pointer-events: none;
+    }
+
+    .ambiance-spectrum:hover .ambiance-cursor,
+    .ambiance-spectrum.is-dragging .ambiance-cursor {
+      height: 15px;
+      background: #006778;
+    }
+
+    .ambiance-spectrum.is-dragging .ambiance-cursor {
+      transition: height 0.15s ease, background-color 0.15s ease;
     }
 
     .divider {
@@ -926,6 +1044,16 @@
         flex-direction: column;
       }
 
+      .left-column {
+        padding: 36px 28px 16px;
+      }
+
+      .ambiance-canvas {
+        inset: -40px;
+        width: calc(100% + 80px);
+        height: calc(100% + 80px);
+      }
+
       .divider {
         width: 100%;
         height: 1px;
@@ -1088,9 +1216,29 @@
   <main id="main" class="main-wrap">
   <div class="container">
     <div class="left-column">
-      <div class="image-wrapper">
-        <div class="image-background"></div>
-        <img src="./assets/img/faces/rohan.jpg" alt="Rohan Varshney" class="profile-image" width="1200" height="800" fetchpriority="high" decoding="async">
+      <div class="portrait-stage" data-ambiance-host>
+        <div class="image-wrapper">
+          <div class="image-background"></div>
+          <canvas class="ambiance-canvas" data-ambiance-canvas aria-hidden="true"></canvas>
+          <img src="./assets/img/faces/rohan.jpg" alt="Rohan Varshney" class="profile-image" width="1200" height="800" fetchpriority="high" decoding="async">
+        </div>
+        <div class="ambiance-selector">
+          <div class="ambiance-spectrum" data-ambiance-track role="slider" tabindex="0" aria-label="Portrait ambiance style" aria-valuemin="1" aria-valuemax="8" aria-valuenow="1">
+            <div class="ambiance-spectrum-track">
+              <div class="ambiance-spectrum-ticks" aria-hidden="true">
+                <span class="ambiance-tick" style="left: 0%"></span>
+                <span class="ambiance-tick" style="left: 14.2857%"></span>
+                <span class="ambiance-tick" style="left: 28.5714%"></span>
+                <span class="ambiance-tick" style="left: 42.8571%"></span>
+                <span class="ambiance-tick" style="left: 57.1429%"></span>
+                <span class="ambiance-tick" style="left: 71.4286%"></span>
+                <span class="ambiance-tick" style="left: 85.7143%"></span>
+                <span class="ambiance-tick" style="left: 100%"></span>
+              </div>
+              <span class="ambiance-cursor" data-ambiance-cursor aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
