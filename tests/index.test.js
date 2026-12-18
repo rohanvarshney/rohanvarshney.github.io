@@ -20,7 +20,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('<h1 class="question">Rohan Varshney'), 'Has main heading');
     assert.ok(htmlContent.includes('src="./assets/freehand-signature-3.png"'), 'Has hand signature image');
     const headingIdx = htmlContent.indexOf('<h1 class="question">Rohan Varshney');
-    const sigIdx = htmlContent.indexOf('src="./assets/freehand-signature-3.png"');
+    const sigIdx = htmlContent.indexOf('src="./assets/freehand-signature-3.png"', headingIdx);
     const introIdx = htmlContent.indexOf('SENIOR SOFTWARE ENGINEER @ <span class="lyft-pink">LYFT</span>');
     assert.ok(headingIdx < sigIdx && sigIdx < introIdx, 'Places hand signature below name and above Lyft title');
     assert.ok(htmlContent.includes('.lyft-pink'), 'Has Lyft pink CSS class');
@@ -118,10 +118,14 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('data-analytics-label="Nav Home"'), 'Topnav includes Home tab');
     assert.ok(htmlContent.includes('data-analytics-label="Nav Production"'), 'Topnav includes Production tab');
     assert.ok(htmlContent.includes('data-analytics-label="Nav DJing"'), 'Topnav includes DJing tab');
-    assert.ok(htmlContent.includes('data-analytics-label="Nav Raas / Garba"'), 'Topnav includes Raas / Garba tab');
+    assert.ok(!htmlContent.includes('data-analytics-label="Nav Raas / Garba"'), 'Topnav omits Raas / Garba tab');
+    assert.ok(!htmlContent.includes('data-analytics-label="Nav Mobile Raas / Garba"'), 'Mobile nav drawer omits Raas / Garba link');
     assert.ok(htmlContent.includes('data-analytics-label="Nav Resume PDF"'), 'Topnav includes Résumé CTA');
     assert.ok(htmlContent.includes('id="home-mobile-menu"'), 'Topnav includes mobile Pages drawer');
-    assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand-name\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-brand-name on narrow mobile viewports so topbar fits width');
+    assert.ok(!htmlContent.includes('topnav-brand-name'), 'Homepage topnav brand omits full text name');
+    assert.ok(htmlContent.includes('<img src="./assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">'), 'Homepage topnav brand includes RovA logo');
+    assert.ok(htmlContent.includes('<img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">'), 'Homepage topnav brand includes hand signature');
+    assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-signature on narrow mobile viewports so topbar fits width');
 
     const dropdownMatch = htmlContent.match(/<div id="home-projects-menu"[\s\S]*?<\/div>/);
     assert.ok(dropdownMatch, 'Homepage topnav includes Projects dropdown menu');

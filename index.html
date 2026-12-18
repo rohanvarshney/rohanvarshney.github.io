@@ -184,26 +184,21 @@
     .topnav-brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       flex-shrink: 0;
       text-decoration: none;
-      color: #111;
     }
 
     .topnav-brand img {
-      height: 28px;
+      height: 30px;
       width: auto;
       object-fit: contain;
       mix-blend-mode: multiply;
       display: block;
     }
 
-    .topnav-brand-name {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-      font-weight: 700;
-      font-size: 0.92rem;
-      letter-spacing: -0.01em;
-      color: #111;
+    .topnav-brand .topnav-signature {
+      height: 36px;
     }
 
     .topnav-links {
@@ -886,14 +881,14 @@
       }
 
       .topnav-brand {
-        gap: 6px;
+        gap: 8px;
       }
 
       .topnav-brand img {
         height: 24px;
       }
 
-      .topnav-brand-name {
+      .topnav-brand .topnav-signature {
         display: none;
       }
 
@@ -958,8 +953,8 @@
     <div class="topnav-inner">
       <a class="topnav-brand" href="./" aria-label="Rohan Varshney Home"
         data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Home Logo">
-        <img src="./assets/logo-transparent.png" alt="RovA logo">
-        <span class="topnav-brand-name">Rohan Varshney</span>
+        <img src="./assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">
+        <img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">
       </a>
 
       <ul class="topnav-links">
@@ -974,10 +969,6 @@
         <li>
           <a href="/dj/"
             data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav DJing">DJing</a>
-        </li>
-        <li>
-          <a href="/raas/"
-            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Raas / Garba">Raas / Garba</a>
         </li>
         <li class="nav-dropdown" data-nav-dropdown>
           <button type="button" class="nav-dropdown-trigger" data-nav-dropdown-toggle aria-expanded="false" aria-controls="home-projects-menu">
@@ -1066,17 +1057,6 @@
           DJing
         </span>
         <span class="mobile-drawer-path">/dj/ &rarr;</span>
-      </a>
-      <a class="mobile-drawer-link" href="/raas/"
-        data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile Raas / Garba">
-        <span class="mobile-drawer-left">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <line x1="6" y1="4" x2="18" y2="20" />
-            <line x1="18" y1="4" x2="6" y2="20" />
-          </svg>
-          Raas / Garba
-        </span>
-        <span class="mobile-drawer-path">/raas/ &rarr;</span>
       </a>
       <div class="mobile-drawer-divider"></div>
       <div class="mobile-drawer-label">Code Projects</div>
