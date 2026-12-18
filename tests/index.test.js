@@ -127,6 +127,11 @@ test('index.html structure and content', () => {
     assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav FuzzArchives"'), 'Projects dropdown lists FuzzArchives');
     assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav SpotKit"'), 'Projects dropdown lists SpotKit');
     assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav Beli Ranking Normalization"'), 'Projects dropdown lists Beli Normalization');
+    assert.strictEqual((dropdownMatch[0].match(/<span class="nav-dropdown-arrow">&nearr;<\/span>/g) || []).length, 3, 'All 3 projects in dropdown use diagonal up-right arrow');
+    assert.ok(dropdownMatch[0].includes('<span class="nav-dropdown-sub">Spotify utilities</span>'), 'SpotKit dropdown subtitle is simplified to Spotify utilities');
+    assert.ok(!dropdownMatch[0].includes('/SpotKit/</span>'), 'SpotKit dropdown subtitle omits /SpotKit/ path');
+    assert.match(htmlContent, /data-analytics-label="Nav Mobile SpotKit"[\s\S]*?<span class="mobile-drawer-path">&nearr;<\/span>/, 'Mobile drawer SpotKit link uses diagonal up-right arrow');
+    assert.match(htmlContent, /data-analytics-label="SpotKit"[\s\S]*?<span class="pill-arrow" aria-hidden="true">&nearr;<\/span>/, 'Main Projects SpotKit pill uses diagonal up-right arrow');
 
     assert.ok(!htmlContent.includes('fa fa-file"'), 'Homepage replaces generic fa-file icon on Résumé');
     assert.ok(htmlContent.includes('class="link-pill link-pill-primary"'), 'Homepage highlights Résumé with primary pill CTA');
