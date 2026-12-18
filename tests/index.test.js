@@ -144,7 +144,12 @@ test('index.html structure and content', () => {
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline"/g) || []).length, 2, 'LinkedIn and GitHub use labeled outline pills');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline-teal"/g) || []).length, 3, 'Personal links use teal outline pill cards');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-portfolio"/g) || []).length, 3, 'Portfolio links use labeled portfolio pills');
-    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-project"/g) || []).length, 3, 'Project links use labeled project pills');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-project(?:\s|")/g) || []).length, 3, 'Project links use labeled project pills');
+    assert.match(htmlContent, /\.social-icons a\.link-pill-primary svg\s*\{\s*fill:\s*none;\s*\}/, 'Résumé pill SVG specificity overrides .social-icons a svg fill');
+    assert.doesNotMatch(htmlContent, /\.link-pill-portfolio \.link-label\s*\{[^}]*font-weight:\s*bold;/, 'Portfolio pill labels are not bold');
+    assert.doesNotMatch(htmlContent, /\.link-pill-project \.link-label\s*\{[^}]*font-weight:\s*bold;/, 'Default project pill labels are not bold');
+    assert.match(htmlContent, /\.link-pill-featured \.link-label\s*\{\s*font-weight:\s*bold;\s*\}/, 'Featured pill labels are bold');
+    assert.strictEqual((htmlContent.match(/link-pill-featured"/g) || []).length, 1, 'Only FuzzArchives is marked with link-pill-featured');
 
     const indexAnchors = htmlContent.match(/<a\b[^>]*>/gi) || [];
     assert.ok(indexAnchors.length >= 25, 'Homepage has topnav, mobile drawer, and body links');
