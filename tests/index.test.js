@@ -142,6 +142,26 @@ test('index.html structure and content', () => {
 
     const dropdownMatch = htmlContent.match(/<div id="home-projects-menu"[\s\S]*?<\/div>/);
     assert.ok(dropdownMatch, 'Homepage topnav includes Projects dropdown menu');
+    assert.match(
+        htmlContent,
+        /\.nav-dropdown-menu\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*calc\(100vw - 24px\);/,
+        'Homepage Projects dropdown shrink-wraps width to its items within viewport bounds'
+    );
+    assert.doesNotMatch(
+        htmlContent,
+        /\.nav-dropdown-menu\s*\{[^}]*width:\s*268px;/,
+        'Homepage Projects dropdown does not hardcode an oversized 268px width'
+    );
+    assert.match(
+        htmlContent,
+        /\.topnav-links > li > a,\s*\.nav-dropdown-trigger\s*\{/,
+        'Homepage top-level nav link styles are scoped to direct children so dropdown items keep flex layout and casing'
+    );
+    assert.match(
+        htmlContent,
+        /\.nav-dropdown-item\s*\{[^}]*display:\s*flex;[^}]*white-space:\s*nowrap;/,
+        'Homepage Projects dropdown items use flex layout and nowrap sizing'
+    );
     assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav FuzzArchives"'), 'Projects dropdown lists FuzzArchives');
     assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav SpotKit"'), 'Projects dropdown lists SpotKit');
     assert.ok(dropdownMatch[0].includes('data-analytics-label="Nav Beli Ranking Normalization"'), 'Projects dropdown lists Beli Normalization');
