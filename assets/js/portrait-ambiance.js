@@ -1,7 +1,8 @@
 (function () {
   'use strict';
 
-  var AUTO_CYCLE_SECONDS = 10;
+  var AUTO_CYCLE_SECONDS = 5;
+  var SELECTOR_HIDE_DELAY_MS = 3000;
 
   var STYLES = [
     { id: 'drifting-motes', label: 'Drifting ambient motes' },
@@ -168,6 +169,7 @@
     var wrapper = options.wrapper;
     var canvas = options.canvas;
     var image = options.image;
+    var selector = options.selector || (typeof host.querySelector === 'function' ? host.querySelector('.ambiance-selector') : null);
     var track = options.track;
     var cursor = options.cursor;
     var timerCursor = options.timerCursor || null;
@@ -194,6 +196,8 @@
       dpr: 1,
       radius: 16,
       isDragging: false,
+      isSelectorVisible: false,
+      hideTimerId: null,
       isDestroyed: false,
       rafId: 0,
       lastTs: 0,
@@ -781,8 +785,53 @@
       return clamp((clientX - rect.left) / rect.width, 0, 1);
     }
 
+    function clearHideTimer() {
+      if (state.hideTimerId !== null && typeof window.clearTimeout === 'function') {
+        window.clearTimeout(state.hideTimerId);
+      }
+      state.hideTimerId = null;
+    }
+
+    function hideSelector() {
+      clearHideTimer();
+      state.isSelectorVisible = false;
+      if (selector) {
+        selector.classList.remove('is-visible');
+        selector.setAttribute('aria-hidden', 'true');
+      }
+      track.setAttribute('tabindex', '-1');
+      if (document.activeElement === track && typeof track.blur === 'function') {
+        track.blur();
+      }
+    }
+
+    function scheduleHideSelector() {
+      clearHideTimer();
+      if (!state.isSelectorVisible || state.isDragging || state.isDestroyed) return;
+      if (typeof window.setTimeout === 'function') {
+        state.hideTimerId = window.setTimeout(function () {
+          state.hideTimerId = null;
+          if (!state.isDragging && !state.isDestroyed) {
+            hideSelector();
+          }
+        }, SELECTOR_HIDE_DELAY_MS);
+      }
+    }
+
+    function showSelector() {
+      if (state.isDestroyed) return;
+      state.isSelectorVisible = true;
+      if (selector) {
+        selector.classList.add('is-visible');
+        selector.setAttribute('aria-hidden', 'false');
+      }
+      track.setAttribute('tabindex', '0');
+      scheduleHideSelector();
+    }
+
     function onPointerDown(event) {
       if (event.button !== undefined && event.button !== 0) return;
+      clearHideTimer();
       state.isDragging = true;
       track.classList.add('is-dragging');
       if (typeof track.setPointerCapture === 'function' && event.pointerId !== undefined) {
@@ -816,6 +865,9 @@
         }
       }
       updateUI();
+      if (state.isSelectorVisible) {
+        scheduleHideSelector();
+      }
     }
 
     function onKeyDown(event) {
@@ -834,6 +886,18 @@
       }
       event.preventDefault();
       setStyleIndex(next, { userInitiated: true });
+      if (state.isSelectorVisible) {
+        scheduleHideSelector();
+      }
+    }
+
+    function onImageClick() {
+      showSelector();
+    }
+
+    function onSelectorActivity() {
+      if (!state.isSelectorVisible || state.isDragging) return;
+      scheduleHideSelector();
     }
 
     function onWrapperPointerMove(event) {
@@ -853,11 +917,16 @@
       }
     }
 
+    var activityTarget = selector || track;
+
     track.addEventListener('pointerdown', onPointerDown);
     track.addEventListener('pointermove', onPointerMove);
     track.addEventListener('pointerup', onPointerEnd);
     track.addEventListener('pointercancel', onPointerEnd);
     track.addEventListener('keydown', onKeyDown);
+    track.addEventListener('focus', onSelectorActivity);
+    activityTarget.addEventListener('pointerenter', onSelectorActivity);
+    activityTarget.addEventListener('pointermove', onSelectorActivity);
 
     wrapper.addEventListener('pointermove', onWrapperPointerMove);
     wrapper.addEventListener('pointerleave', onWrapperPointerLeave);
@@ -877,10 +946,12 @@
 
     if (image) {
       image.addEventListener('load', syncSize);
+      image.addEventListener('click', onImageClick);
     }
 
     // Initialize
     wrapper.classList.add('has-ambiance');
+    hideSelector();
     syncSize();
     updateUI();
     updateTimerUI();
@@ -892,11 +963,15 @@
     return {
       getActiveIndex: function () { return state.activeIndex; },
       getTimerElapsed: function () { return state.timerElapsed; },
+      isSelectorVisible: function () { return state.isSelectorVisible; },
+      showSelector: showSelector,
+      hideSelector: hideSelector,
       setStyleIndex: setStyleIndex,
       renderFrame: renderFrame,
       syncSize: syncSize,
       destroy: function () {
         state.isDestroyed = true;
+        clearHideTimer();
         if (state.rafId && typeof window.cancelAnimationFrame === 'function') {
           window.cancelAnimationFrame(state.rafId);
         }
@@ -905,9 +980,16 @@
         track.removeEventListener('pointerup', onPointerEnd);
         track.removeEventListener('pointercancel', onPointerEnd);
         track.removeEventListener('keydown', onKeyDown);
+        track.removeEventListener('focus', onSelectorActivity);
+        activityTarget.removeEventListener('pointerenter', onSelectorActivity);
+        activityTarget.removeEventListener('pointermove', onSelectorActivity);
         wrapper.removeEventListener('pointermove', onWrapperPointerMove);
         wrapper.removeEventListener('pointerleave', onWrapperPointerLeave);
         document.removeEventListener('visibilitychange', onVisibilityChange);
+        if (image) {
+          image.removeEventListener('load', syncSize);
+          image.removeEventListener('click', onImageClick);
+        }
         if (resizeObserver) {
           resizeObserver.disconnect();
         } else {
@@ -924,6 +1006,7 @@
     var wrapper = host.querySelector('.image-wrapper');
     var canvas = host.querySelector('[data-ambiance-canvas]');
     var image = host.querySelector('.profile-image');
+    var selector = host.querySelector('.ambiance-selector');
     var track = host.querySelector('[data-ambiance-track]');
     var cursor = host.querySelector('[data-ambiance-cursor]');
     var timerCursor = host.querySelector('[data-ambiance-timer-cursor]');
@@ -933,6 +1016,7 @@
       wrapper: wrapper,
       canvas: canvas,
       image: image,
+      selector: selector,
       track: track,
       cursor: cursor,
       timerCursor: timerCursor,
@@ -949,6 +1033,7 @@
 
   window.PortraitAmbiance = {
     AUTO_CYCLE_SECONDS: AUTO_CYCLE_SECONDS,
+    SELECTOR_HIDE_DELAY_MS: SELECTOR_HIDE_DELAY_MS,
     STYLES: STYLES,
     createController: createController,
     init: init
