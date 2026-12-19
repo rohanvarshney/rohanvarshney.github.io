@@ -116,20 +116,40 @@ img {
 .topnav-brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.035);
+  border: 1px solid rgba(0, 0, 0, 0.1);
   flex-shrink: 0;
   text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.topnav-brand:hover {
+  background: rgba(0, 0, 0, 0.06);
+  border-color: rgba(0, 0, 0, 0.18);
 }
 
 .topnav-brand img {
-  height: 30px;
+  height: 22px;
   width: auto;
   object-fit: contain;
   mix-blend-mode: multiply;
+  display: block;
+  opacity: 0.88;
 }
 
 .topnav-brand .topnav-signature {
-  height: 36px;
+  height: 30px;
+  opacity: 0.92;
+}
+
+.topnav-brand-dot {
+  font-size: 11px;
+  line-height: 1;
+  color: rgba(0, 0, 0, 0.32);
+  user-select: none;
 }
 
 .topnav-links {
@@ -2988,13 +3008,18 @@ details.faq .faq-body {
 
   .topnav-brand {
     gap: 8px;
+    padding: 5px 12px;
   }
 
   .topnav-brand img {
-    height: 24px;
+    height: 20px;
   }
 
   .topnav-brand .topnav-signature {
+    display: none;
+  }
+
+  .topnav-brand .topnav-brand-dot {
     display: none;
   }
 

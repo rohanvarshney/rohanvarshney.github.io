@@ -149,6 +149,10 @@ test('index.html structure and content', () => {
     assert.ok(dropdownMatch[0].includes('<span class="nav-dropdown-sub">Spotify utilities</span>'), 'SpotKit dropdown subtitle is simplified to Spotify utilities');
     assert.ok(!dropdownMatch[0].includes('/SpotKit/</span>'), 'SpotKit dropdown subtitle omits /SpotKit/ path');
     assert.match(htmlContent, /data-analytics-label="Nav Mobile SpotKit"[\s\S]*?<span class="mobile-drawer-path">&nearr;<\/span>/, 'Mobile drawer SpotKit link uses diagonal up-right arrow');
+    assert.match(htmlContent, /data-analytics-label="Nav Mobile Production"[\s\S]*?<span class="mobile-drawer-path">&rarr;<\/span>/, 'Mobile drawer Production link omits /production/ path');
+    assert.match(htmlContent, /data-analytics-label="Nav Mobile DJing"[\s\S]*?<span class="mobile-drawer-path">&rarr;<\/span>/, 'Mobile drawer DJing link omits /dj/ path');
+    assert.ok(!htmlContent.includes('<span class="mobile-drawer-path">/production/'), 'Mobile drawer omits /production/ path text');
+    assert.ok(!htmlContent.includes('<span class="mobile-drawer-path">/dj/'), 'Mobile drawer omits /dj/ path text');
     assert.match(htmlContent, /data-analytics-label="SpotKit"[\s\S]*?<span class="pill-arrow" aria-hidden="true">&nearr;<\/span>/, 'Main Projects SpotKit pill uses diagonal up-right arrow');
     assert.strictEqual((htmlContent.match(/href="\/SpotKit\/" target="_blank" rel="noopener noreferrer"/g) || []).length, 3, 'All SpotKit links open in a new tab');
 
@@ -510,6 +514,10 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'Raas switcher keeps PDF indicator');
     assert.match(raasContent, /\.nav-switcher-menu\s*\{[^}]*max-width:\s*calc\(100vw - 24px\);/, 'Raas switcher menu caps max-width to viewport');
     assert.match(raasContent, /@media \(max-width: 600px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Raas hides .topnav-signature on narrow mobile viewports');
+    assert.match(raasContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'Raas topnav brand includes neutral bullet separator between logo and signature');
+    assert.match(raasContent, /\.topnav-brand\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.035\);[^}]*border:\s*1px solid rgba\(0,\s*0,\s*0,\s*0\.1\);/, 'Raas topnav brand uses light-theme translucent pill styling');
+    assert.match(raasContent, /\.topnav-brand-dot\s*\{[^}]*color:\s*rgba\(0,\s*0,\s*0,\s*0\.32\);/, 'Raas topnav brand dot uses subtle neutral gray');
+    assert.match(raasContent, /@media \(max-width: 600px\)[\s\S]*?\.topnav-brand \.topnav-brand-dot\s*\{\s*display:\s*none;/, 'Raas hides .topnav-brand-dot on narrow mobile viewports alongside .topnav-signature');
     assert.match(raasContent, /\.topnav-inner\s*\{[^}]*max-width:\s*920px;/, 'Raas topnav-inner widens to 920px so nav links stay on one line');
     assert.match(raasContent, /\.topnav-links a\s*\{[^}]*white-space:\s*nowrap;/, 'Raas topnav-links prevent multi-word items like Hall Of Fame from wrapping');
     assert.ok(raasContent.includes('href="#statistics"'), 'Topnav links to Statistics section');
@@ -626,6 +634,10 @@ test('dj/index.html structure and content', () => {
     assert.ok(djSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'DJ switcher keeps PDF indicator');
     assert.match(cssContent, /\.nav-switcher-menu\s*\{[^}]*max-width:\s*calc\(100vw - 24px\);/, 'Portfolio switcher menu caps max-width to viewport');
     assert.match(cssContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Portfolio CSS hides .topnav-signature on narrow mobile viewports');
+    assert.match(djContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'DJ topnav brand includes neutral bullet separator between logo and signature');
+    assert.match(cssContent, /\.topnav-brand\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.035\);[^}]*border:\s*1px solid rgba\(0,\s*0,\s*0,\s*0\.1\);/, 'Portfolio CSS topnav brand uses light-theme translucent pill styling');
+    assert.match(cssContent, /\.topnav-brand-dot\s*\{[^}]*color:\s*rgba\(0,\s*0,\s*0,\s*0\.32\);/, 'Portfolio CSS topnav brand dot uses subtle neutral gray');
+    assert.match(cssContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-brand-dot\s*\{\s*display:\s*none;/, 'Portfolio CSS hides .topnav-brand-dot on narrow mobile viewports alongside .topnav-signature');
     assert.ok(!djContent.includes('href="../raas/"') && !djContent.includes('/raas/'), 'Does not link to Raas / Garba from DJing page');
     assert.ok(djContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(djContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
@@ -728,6 +740,7 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('class="arrangement"'), 'Has studio arrangement DAW visual');
     assert.ok(prodContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(prodContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
+    assert.match(prodContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'Production topnav brand includes neutral bullet separator between logo and signature');
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
     assert.ok(prodContent.includes('class="nav-switcher" data-nav-dropdown'), 'Production topnav includes page switcher dropdown');
     assert.ok(prodContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Production page switcher includes Résumé PDF link');
