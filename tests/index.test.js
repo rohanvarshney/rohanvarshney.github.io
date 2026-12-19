@@ -4803,6 +4803,29 @@ test('all 4 HTML pages load persistent-player.css and deferred site-player.js wi
     }
 });
 
+test('assets/css/persistent-player.css hides source badge and runtime on mobile and allows 2-line track title', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'persistent-player.css'), 'utf8');
+    const mobileIdx = css.indexOf('@media (max-width: 560px)');
+    assert.ok(mobileIdx !== -1, 'Has @media (max-width: 560px) block');
+
+    const desktopCss = css.slice(0, mobileIdx);
+    const mobileCss = css.slice(mobileIdx);
+
+    assert.doesNotMatch(desktopCss, /\.site-player-source[^{]*\{[^}]*display:\s*none;/, 'Keeps .site-player-source visible on desktop');
+    assert.doesNotMatch(desktopCss, /\.site-player-time[^{]*\{[^}]*display:\s*none;/, 'Keeps .site-player-time visible on desktop');
+
+    assert.match(
+        mobileCss,
+        /\.site-player-source,\s*\.site-player-time\s*\{\s*display:\s*none;\s*\}/,
+        'Hides .site-player-source and .site-player-time on <= 560px mobile viewports'
+    );
+    assert.match(
+        mobileCss,
+        /\.site-player-title\s*\{[^}]*white-space:\s*normal;[^}]*-webkit-line-clamp:\s*2;/,
+        'Allows .site-player-title to wrap up to 2 lines on mobile'
+    );
+});
+
 test('assets/js/site-player.js SitePlayer lazy-loads audio, stays visible when paused, dismisses on ×, steps queue, and scrubs', () => {
     const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
 
