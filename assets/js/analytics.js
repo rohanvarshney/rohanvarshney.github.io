@@ -120,9 +120,14 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    var allLinks = document.querySelectorAll('a[href]');
+  function bindAnalyticsLinks(root) {
+    var scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+    var allLinks = scope.querySelectorAll('a[href]');
     allLinks.forEach(function (el) {
+      if (el._analyticsBound) {
+        return;
+      }
+      el._analyticsBound = true;
       el.addEventListener('click', function () {
         trackLinkClick(el);
       });
@@ -132,5 +137,11 @@
         }
       });
     });
+  }
+
+  window.bindAnalyticsLinks = bindAnalyticsLinks;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    bindAnalyticsLinks(document);
   });
 })();

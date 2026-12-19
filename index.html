@@ -46,7 +46,9 @@
   <link rel="preconnect" href="https://maxcdn.bootstrapcdn.com" crossorigin>
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
   <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/latest/css/font-awesome.min.css">
+  <link rel="stylesheet" href="./assets/css/persistent-player.css">
   <script src="./assets/js/analytics.js" defer></script>
+  <script src="./assets/js/site-player.js" defer></script>
   <script src="./assets/js/portrait-ambiance.js" defer></script>
 
   <script type="application/ld+json">
@@ -1572,8 +1574,9 @@
 
     (function initHomeNav() {
       var nav = document.querySelector('.topnav');
+      var onScroll = null;
       if (nav) {
-        var onScroll = function () {
+        onScroll = function () {
           nav.classList.toggle('scrolled', window.scrollY > 8);
         };
         window.addEventListener('scroll', onScroll, { passive: true });
@@ -1643,7 +1646,7 @@
         });
       }
 
-      document.addEventListener('click', function (event) {
+      var onDocClick = function (event) {
         dropdowns.forEach(function (dropdown) {
           if (!dropdown.contains(event.target)) {
             setDropdownOpen(dropdown, false);
@@ -1652,9 +1655,9 @@
         if (mobileToggle && mobileMenu && !mobileMenu.contains(event.target) && !mobileToggle.contains(event.target)) {
           setMobileOpen(false);
         }
-      });
+      };
 
-      document.addEventListener('keydown', function (event) {
+      var onDocKeydown = function (event) {
         if (event.key !== 'Escape') {
           return;
         }
@@ -1674,7 +1677,20 @@
             mobileToggle.focus();
           }
         }
-      });
+      };
+
+      document.addEventListener('click', onDocClick);
+      document.addEventListener('keydown', onDocKeydown);
+
+      if (typeof window.__registerPageCleanup === 'function') {
+        window.__registerPageCleanup(function () {
+          if (onScroll) {
+            window.removeEventListener('scroll', onScroll);
+          }
+          document.removeEventListener('click', onDocClick);
+          document.removeEventListener('keydown', onDocKeydown);
+        });
+      }
     })();
   </script>
 </body>

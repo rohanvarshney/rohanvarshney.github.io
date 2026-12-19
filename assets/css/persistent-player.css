@@ -1,0 +1,395 @@
+/*
+ * Persistent docked mini-player bar (#site-player-bar) shared across all pages.
+ * Uses explicit color/font fallbacks so it renders identically on pages without portfolio.css.
+ */
+
+.site-player-bar[hidden] {
+  display: none;
+}
+
+.site-player-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  background: rgba(250, 250, 250, 0.95);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  backdrop-filter: saturate(160%) blur(12px);
+  border-top: 1px solid #d4d4d4;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.08);
+  font-family: var(--mono, 'Courier New', 'Monaco', monospace);
+  color: var(--ink, #000);
+}
+
+/* Full-width top scrub rail */
+.site-player-progress {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  touch-action: none;
+}
+
+.site-player-progress:focus-visible {
+  outline: 2px solid var(--red, #dc143c);
+  outline-offset: -2px;
+}
+
+.site-player-progress-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.12);
+  transition: height 0.15s ease;
+}
+
+.site-player-progress:hover .site-player-progress-track,
+.site-player-progress:focus-visible .site-player-progress-track {
+  height: 5px;
+}
+
+.site-player-progress-fill {
+  position: relative;
+  width: 0%;
+  height: 100%;
+  background: var(--red, #dc143c);
+  transition: width 0.08s linear;
+}
+
+.site-player-progress-fill::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red, #dc143c);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transform: translateY(-50%) scale(0);
+  transition: transform 0.15s ease;
+}
+
+.site-player-progress:hover .site-player-progress-fill::after,
+.site-player-progress:focus-visible .site-player-progress-fill::after {
+  transform: translateY(-50%) scale(1);
+}
+
+/* Main bar inner layout */
+.site-player-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 6px 20px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.site-player-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.site-player-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text, #333);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  padding: 0;
+}
+
+.site-player-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--ink, #000);
+}
+
+.site-player-btn:focus-visible {
+  outline: 2px solid var(--red, #dc143c);
+  outline-offset: 2px;
+}
+
+.site-player-play {
+  width: 36px;
+  height: 36px;
+  background: var(--red, #dc143c);
+  color: #fff;
+  font-size: 0.85rem;
+  box-shadow: 0 3px 10px rgba(220, 20, 60, 0.25);
+}
+
+.site-player-play:hover {
+  background: var(--red-dark, #a50e2d);
+  color: #fff;
+  transform: scale(1.04);
+}
+
+.site-player-play .fa-play {
+  margin-left: 2px;
+}
+
+.site-player-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.site-player-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #111;
+  color: #fff;
+  font-family: var(--sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif);
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.site-player-cover.has-art {
+  background: #000;
+}
+
+.site-player-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.site-player-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.site-player-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.site-player-title {
+  font-family: var(--sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink, #000);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.site-player-source {
+  background: var(--teal-soft, #eef7f8);
+  color: var(--teal, #006778);
+  border: 1px solid rgba(0, 103, 120, 0.25);
+  border-radius: 999px;
+  font-family: var(--mono, 'Courier New', 'Monaco', monospace);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 7px;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.4;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.site-player-source:hover {
+  background: rgba(0, 103, 120, 0.14);
+  border-color: var(--teal, #006778);
+}
+
+.site-player-meta {
+  font-size: 0.72rem;
+  color: var(--muted, #666);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.site-player-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.site-player-time {
+  font-size: 0.72rem;
+  color: var(--muted, #666);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.site-player-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-player-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #ccc;
+  background: #fff;
+  color: var(--text, #333);
+  font-family: var(--mono, 'Courier New', 'Monaco', monospace);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.site-player-mode-btn:hover {
+  border-color: var(--teal, #006778);
+  color: var(--teal, #006778);
+}
+
+.site-player-mode-btn[aria-pressed="true"],
+.site-player-mode-btn.is-active {
+  background: var(--red-soft, #fff5f7);
+  border-color: var(--red, #dc143c);
+  color: var(--red, #dc143c);
+  font-weight: 700;
+}
+
+.site-player-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, #666);
+  font-family: var(--sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  padding: 0;
+}
+
+.site-player-close:hover {
+  background: rgba(0, 0, 0, 0.07);
+  color: var(--ink, #000);
+}
+
+/* Body & floating element offsets when persistent player is visible */
+body.has-site-player {
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
+body.has-site-player .toast {
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 720px) {
+  .site-player-inner {
+    padding: 4px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+
+  .site-player-meta,
+  .site-player-modes {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .site-player-inner {
+    gap: 8px;
+    padding: 4px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .site-player-controls {
+    gap: 2px;
+  }
+
+  .site-player-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 0.72rem;
+  }
+
+  .site-player-play {
+    width: 32px;
+    height: 32px;
+    font-size: 0.78rem;
+  }
+
+  .site-player-cover {
+    width: 32px;
+    height: 32px;
+    font-size: 0.45rem;
+  }
+
+  .site-player-title {
+    font-size: 0.8rem;
+  }
+
+  .site-player-source {
+    font-size: 0.58rem;
+    padding: 1px 5px;
+  }
+
+  .site-player-time {
+    font-size: 0.65rem;
+  }
+
+  .site-player-right {
+    gap: 4px;
+  }
+
+  body.has-site-player {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.has-site-player .mobile-cta {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.has-site-player .toast {
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.has-site-player .container {
+    padding-bottom: 164px;
+  }
+}

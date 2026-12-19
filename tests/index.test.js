@@ -4779,3 +4779,516 @@ test('index.html responsive layout, sticky portrait, and mobile spacing rules', 
     assert.match(css, /\.social-section-title\s*\{[^}]*margin-bottom:\s*4px;/, '.social-section-title has 4px bottom margin');
     assert.match(css, /\.social-section-head \.social-section-title\s*\{\s*margin-bottom:\s*0;\s*\}/, '.social-section-head .social-section-title resets bottom margin to 0');
 });
+
+
+test('all 4 HTML pages load persistent-player.css and deferred site-player.js with 0 eager audio tags', () => {
+    const pages = [
+        { file: path.join(__dirname, '..', 'index.html'), prefix: './' },
+        { file: path.join(__dirname, '..', 'production', 'index.html'), prefix: '../' },
+        { file: path.join(__dirname, '..', 'raas', 'index.html'), prefix: '../' },
+        { file: path.join(__dirname, '..', 'dj', 'index.html'), prefix: '../' },
+    ];
+
+    for (const page of pages) {
+        const html = fs.readFileSync(page.file, 'utf8');
+        assert.ok(
+            html.includes(`href="${page.prefix}assets/css/persistent-player.css"`),
+            `${page.file} loads persistent-player.css`
+        );
+        assert.ok(
+            html.includes(`<script src="${page.prefix}assets/js/site-player.js" defer></script>`),
+            `${page.file} defers site-player.js`
+        );
+        assert.ok(!/<audio\b/i.test(html), `${page.file} has 0 eager <audio> tags`);
+    }
+});
+
+test('assets/js/site-player.js SitePlayer lazy-loads audio, stays visible when paused, dismisses on ×, steps queue, and scrubs', () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            contains(cls) { return set.has(cls); },
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (set.has(cls)) { set.delete(cls); return false; }
+                    set.add(cls); return true;
+                }
+                if (force) set.add(cls);
+                else set.delete(cls);
+                return Boolean(force);
+            },
+        };
+    }
+
+    function makeNode(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        const node = {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            children: [],
+            childNodes: [],
+            attributes: [],
+            style: {},
+            hidden: false,
+            disabled: false,
+            parentNode: null,
+            classList: makeClassList((attrs.class || '').split(/\s+/).filter(Boolean)),
+            _text: '',
+            get textContent() { return this._text; },
+            set textContent(v) {
+                this._text = String(v);
+                if (v === '') {
+                    this.children = [];
+                    this.childNodes = [];
+                }
+            },
+            set innerHTML(html) {
+                this._innerHTML = html;
+                // Build expected mini-player controls for querySelector lookups
+                this._byAttr = {
+                    '[data-sp-progress]': makeNode('div', { 'data-sp-progress': '', role: 'slider' }),
+                    '[data-sp-progress-fill]': makeNode('div', { 'data-sp-progress-fill': '' }),
+                    '[data-sp-prev]': makeNode('button', { 'data-sp-prev': '' }),
+                    '[data-sp-play]': (() => {
+                        const btn = makeNode('button', { 'data-sp-play': '' });
+                        btn.appendChild(makeNode('i', { class: 'fa fa-play' }));
+                        return btn;
+                    })(),
+                    '[data-sp-next]': makeNode('button', { 'data-sp-next': '' }),
+                    '[data-sp-cover]': makeNode('div', { 'data-sp-cover': '' }),
+                    '[data-sp-title]': makeNode('span', { 'data-sp-title': '' }),
+                    '[data-sp-source]': makeNode('a', { 'data-sp-source': '', href: '/' }),
+                    '[data-sp-meta]': makeNode('div', { 'data-sp-meta': '' }),
+                    '[data-sp-time]': makeNode('span', { 'data-sp-time': '' }),
+                    '[data-sp-close]': makeNode('button', { 'data-sp-close': '' }),
+                };
+                this._modeButtons = [
+                    makeNode('button', { 'data-sp-mode': 'loop', 'aria-pressed': 'false' }),
+                    makeNode('button', { 'data-sp-mode': 'continue', 'aria-pressed': 'true' }),
+                ];
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) {
+                attrMap[k] = String(v);
+                if (k === 'id') this.id = String(v);
+            },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+            },
+            trigger(type, ev = {}) {
+                (listeners[type] || []).forEach((fn) => fn(ev));
+            },
+            getBoundingClientRect() { return { left: 0, width: 200 }; },
+            querySelector(sel) {
+                if (this._byAttr && this._byAttr[sel]) return this._byAttr[sel];
+                if (sel === 'i') return this.children.find((c) => c.tagName === 'I') || null;
+                return null;
+            },
+            querySelectorAll(sel) {
+                if (sel === '[data-sp-mode]') return this._modeButtons || [];
+                return [];
+            },
+        };
+        return node;
+    }
+
+    const audioInstances = [];
+    class MockAudio {
+        constructor() {
+            this.src = '';
+            this.preload = '';
+            this.loop = false;
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 0;
+            this.duration = 120;
+            this.playbackRate = 1;
+            this._listeners = {};
+            audioInstances.push(this);
+        }
+        addEventListener(type, fn) {
+            this._listeners[type] = this._listeners[type] || [];
+            this._listeners[type].push(fn);
+        }
+        emit(type) {
+            (this._listeners[type] || []).forEach((fn) => fn());
+        }
+        play() {
+            this.paused = false;
+            this.ended = false;
+            this.emit('playing');
+            return Promise.resolve();
+        }
+        pause() {
+            this.paused = true;
+            this.emit('pause');
+        }
+    }
+
+    const trackedEvents = [];
+    const mediaSession = {
+        metadata: null,
+        playbackState: 'none',
+        _handlers: {},
+        setActionHandler(action, fn) { this._handlers[action] = fn; },
+        setPositionState() {},
+    };
+
+    const body = makeNode('body');
+    const head = makeNode('head');
+    const mockDoc = {
+        readyState: 'loading',
+        title: 'ROVA Production | Rohan Varshney',
+        body,
+        head,
+        documentElement: { style: {} },
+        createElement: (tag) => makeNode(tag),
+        getElementById: (id) => body.children.find((c) => c.id === id) || null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+    };
+
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0', mediaSession },
+        Audio: MockAudio,
+        MediaMetadata: function (data) { Object.assign(this, data); },
+        URL,
+        setTimeout,
+        clearTimeout,
+        trackAnalyticsEvent: (name, params) => trackedEvents.push({ name, params }),
+        bindAnalyticsLinks: () => {},
+    };
+    sandbox.window = sandbox;
+
+    vm.runInNewContext(sitePlayerJs, sandbox);
+    const SitePlayer = sandbox.SitePlayer;
+
+    assert.strictEqual(audioInstances.length, 0, 'Creates 0 Audio instances before play');
+    assert.strictEqual(SitePlayer.isActive(), false, 'Initially inactive');
+
+    const queue = [
+        {
+            url: 'https://example.com/assets/audio/track-1.mp3',
+            trackFile: 'track-1.mp3',
+            title: 'Track One',
+            meta: 'Mashup · 2:00',
+            durationLabel: '2:00',
+            coverText: 'MASHUP',
+            peaks: '20,60,90',
+            seed: '11',
+            isFeatured: true,
+        },
+        {
+            url: 'https://example.com/assets/audio/track-2.mp3',
+            trackFile: 'track-2.mp3',
+            title: 'Track Two',
+            meta: 'Mashup · 3:00',
+            durationLabel: '3:00',
+            coverText: 'MASHUP',
+            peaks: '30,80,40',
+            seed: '22',
+            isFeatured: false,
+        },
+    ];
+
+    const prodSource = {
+        pagePath: '/production/',
+        pageLabel: 'Production',
+        sectionHash: '#releases',
+        analyticsCategory: 'production',
+        playEventName: 'production_audio_play',
+        audioEventPrefix: 'production_audio',
+        album: 'ROVA Production',
+    };
+
+    SitePlayer.playFromPage({
+        source: prodSource,
+        track: queue[0],
+        queue,
+        queueIndex: 0,
+        playbackMode: 'continue',
+        playSource: 'main_player',
+    });
+
+    assert.strictEqual(audioInstances.length, 1, 'Lazily creates 1 Audio instance on play');
+    assert.strictEqual(SitePlayer.isActive(), true, 'Becomes active on play');
+    assert.strictEqual(SitePlayer.isPlaying(), true, 'Is playing');
+    assert.ok(body.classList.contains('has-site-player'), 'Adds has-site-player to body');
+    const bar = mockDoc.getElementById('site-player-bar');
+    assert.ok(bar && bar.hidden === false, 'Mini-player bar is visible');
+    assert.strictEqual(mockDoc.title, '\u25B6 Track One | ROVA', 'Updates document.title while playing');
+
+    // Pause -> bar stays visible!
+    SitePlayer.pause('mini_player');
+    assert.strictEqual(SitePlayer.isPlaying(), false, 'Paused');
+    assert.strictEqual(SitePlayer.isActive(), true, 'Remains active when paused');
+    assert.strictEqual(bar.hidden, false, 'Mini-player stays visible when paused');
+    assert.ok(body.classList.contains('has-site-player'), 'Body keeps has-site-player when paused');
+    assert.strictEqual(mockDoc.title, 'ROVA Production | Rohan Varshney', 'Restores document.title on pause');
+
+    // Simulate navigating to Home (no inline page player attached) and pressing Next on mini-player
+    SitePlayer.setBaseTitle('Rohan Varshney — Home');
+    bar.querySelector('[data-sp-next]').trigger('click');
+    assert.strictEqual(SitePlayer.getState().track.title, 'Track Two', 'Steps to next track in snapshotted queue');
+    assert.strictEqual(SitePlayer.isPlaying(), true, 'Resumes playback on next track');
+
+    // Scrubbing via progress bar click and keyboard
+    bar.querySelector('[data-sp-progress]').trigger('click', { clientX: 100 });
+    assert.strictEqual(audioInstances[0].currentTime, 60, 'Click scrub sets currentTime to 50% (60s)');
+    bar.querySelector('[data-sp-progress]').trigger('keydown', { key: 'ArrowRight', preventDefault() {} });
+    assert.strictEqual(audioInstances[0].currentTime, 65, 'ArrowRight seeks forward 5s');
+    bar.querySelector('[data-sp-progress]').trigger('keydown', { key: 'Home', preventDefault() {} });
+    assert.strictEqual(audioInstances[0].currentTime, 0, 'Home seeks to 0s');
+
+    // Re-attaching a page player on /raas/ (different page) leaves /raas/ untouched,
+    // while attaching on /production/ (same source page) hydrates immediately.
+    let raasSynced = null;
+    SitePlayer.attachPagePlayer({
+        pagePath: '/raas/',
+        syncFromState: (st) => { raasSynced = st; },
+    });
+    assert.strictEqual(raasSynced, null, 'Does not push Production state to Raas page on attach');
+
+    let prodSynced = null;
+    SitePlayer.attachPagePlayer({
+        pagePath: '/production/',
+        syncFromState: (st) => { prodSynced = st; },
+    });
+    assert.ok(prodSynced && prodSynced.track.title === 'Track Two', 'Hydrates matching page player on attach');
+
+    // Dismissing with × stops playback, hides bar, restores Home base title, resets MediaSession
+    bar.querySelector('[data-sp-close]').trigger('click');
+    assert.strictEqual(SitePlayer.isActive(), false, 'Deactivates on × dismiss');
+    assert.strictEqual(SitePlayer.isPlaying(), false, 'Stops playback on × dismiss');
+    assert.strictEqual(bar.hidden, true, 'Hides mini-player bar on × dismiss');
+    assert.ok(!body.classList.contains('has-site-player'), 'Removes has-site-player class on × dismiss');
+    assert.strictEqual(mockDoc.title, 'Rohan Varshney — Home', 'Restores current page baseDocTitle on dismiss');
+    assert.strictEqual(mediaSession.playbackState, 'none', 'Resets MediaSession playbackState to none');
+    assert.ok(trackedEvents.some((e) => e.name === 'persistent_player_dismiss'), 'Tracks persistent_player_dismiss');
+});
+
+test('assets/js/site-player.js SiteRouter intercepts internal links, preserves audio, runs cleanups, and tracks page_view', async () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    const pushStateCalls = [];
+    const gtagCalls = [];
+    let cleanupCount = 0;
+    let portfolioUnmounts = 0;
+    let portfolioMounts = 0;
+    let ambianceDestroys = 0;
+    let ambianceInits = 0;
+    let analyticsBinds = 0;
+
+    function makeSimpleEl(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        return {
+            tagName: tag.toUpperCase(),
+            attributes: Object.keys(attrMap).map((name) => ({ name, value: attrMap[name] })),
+            children: [],
+            childNodes: [],
+            style: {},
+            classList: {
+                _set: new Set((attrs.class || '').split(/\s+/).filter(Boolean)),
+                add(c) { this._set.add(c); },
+                remove(c) { this._set.delete(c); },
+                contains(c) { return this._set.has(c); },
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            insertBefore(child, ref) {
+                child.parentNode = this;
+                const idx = this.children.indexOf(ref);
+                if (idx === -1) this.children.push(child);
+                else this.children.splice(idx, 0, child);
+                this.childNodes = this.children;
+                return child;
+            },
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+                if (type === 'load') fn();
+            },
+            querySelectorAll() { return []; },
+        };
+    }
+
+    const head = makeSimpleEl('head');
+    const body = makeSimpleEl('body', { 'data-contact-email': 'rohanvar@gmail.com' });
+    const playerBar = makeSimpleEl('aside', { id: 'site-player-bar', 'data-site-player-root': 'true' });
+    body.appendChild(playerBar);
+    const oldContent = makeSimpleEl('main');
+    body.appendChild(oldContent);
+
+    const mockDoc = {
+        readyState: 'loading',
+        title: 'Production | ROVA',
+        head,
+        body,
+        documentElement: { style: { scrollBehavior: 'smooth' } },
+        createElement: (tag) => makeSimpleEl(tag),
+        importNode: (node) => node,
+        getElementById: (id) => (id === 'site-player-bar' ? playerBar : null),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+    };
+
+    const nextBody = makeSimpleEl('body');
+    nextBody.appendChild(makeSimpleEl('main', { id: 'home-main' }));
+    const nextDoc = {
+        title: 'Rohan Varshney — Home',
+        head: {
+            querySelectorAll: () => [],
+        },
+        body: nextBody,
+        querySelector: (sel) => {
+            if (sel === 'meta[http-equiv="refresh"]') return null;
+            return null;
+        },
+        querySelectorAll: (sel) => {
+            if (sel === 'script[src]') {
+                return [
+                    makeSimpleEl('script', { src: './assets/js/portrait-ambiance.js' }),
+                ];
+            }
+            return [];
+        },
+    };
+
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        location: new URL('https://rohanvarshney.github.io/production/'),
+        history: {
+            pushState(st, title, url) {
+                pushStateCalls.push({ st, title, url });
+                sandbox.location = new URL(url, 'https://rohanvarshney.github.io/');
+            },
+        },
+        fetch: async () => ({
+            ok: true,
+            headers: { get: () => 'text/html; charset=utf-8' },
+            text: async () => '<html></html>',
+        }),
+        DOMParser: class {
+            parseFromString() { return nextDoc; }
+        },
+        URL,
+        setTimeout,
+        clearTimeout,
+        scrollTo: () => {},
+        gtag: (cmd, name, params) => gtagCalls.push({ cmd, name, params }),
+        bindAnalyticsLinks: () => { analyticsBinds += 1; },
+        PortfolioPage: {
+            mount: () => { portfolioMounts += 1; },
+            unmount: () => { portfolioUnmounts += 1; },
+        },
+        PortraitAmbiance: {
+            init: () => { ambianceInits += 1; },
+            destroy: () => { ambianceDestroys += 1; },
+        },
+    };
+    sandbox.window = sandbox;
+
+    vm.runInNewContext(sitePlayerJs, sandbox);
+    const SiteRouter = sandbox.SiteRouter;
+
+    // Click interception checks
+    const makeAnchor = (href, attrs = {}) => ({
+        href: new URL(href, 'https://rohanvarshney.github.io/production/').href,
+        getAttribute: (k) => (k === 'href' ? href : (attrs[k] || null)),
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+    });
+
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0 }, makeAnchor('../')),
+        true,
+        'Intercepts internal relative navigation to /'
+    );
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0 }, makeAnchor('../raas/')),
+        true,
+        'Intercepts internal navigation to /raas/'
+    );
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0 }, makeAnchor('#releases')),
+        false,
+        'Does not intercept same-page hash link'
+    );
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0 }, makeAnchor('../resume.pdf')),
+        false,
+        'Does not intercept PDF download'
+    );
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0 }, makeAnchor('https://open.spotify.com/artist/123')),
+        false,
+        'Does not intercept external origin'
+    );
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0, metaKey: true }, makeAnchor('../dj/')),
+        false,
+        'Does not intercept cmd/meta-click'
+    );
+    assert.strictEqual(
+        SiteRouter.shouldInterceptClick({ button: 0 }, makeAnchor('../dj/', { target: '_blank' })),
+        false,
+        'Does not intercept target="_blank"'
+    );
+
+    // Register a page cleanup hook and execute soft navigation
+    sandbox.__registerPageCleanup(() => { cleanupCount += 1; });
+
+    await SiteRouter.navigate('https://rohanvarshney.github.io/', { pushState: true });
+
+    assert.strictEqual(pushStateCalls.length, 1, 'Pushes history state');
+    assert.strictEqual(pushStateCalls[0].url, 'https://rohanvarshney.github.io/', 'Updates URL to Home');
+    assert.strictEqual(cleanupCount, 1, 'Runs registered page cleanup');
+    assert.strictEqual(portfolioUnmounts, 1, 'Unmounts previous PortfolioPage');
+    assert.strictEqual(ambianceDestroys, 1, 'Destroys previous PortraitAmbiance');
+    assert.strictEqual(ambianceInits, 1, 'Initializes PortraitAmbiance on Home');
+    assert.strictEqual(portfolioMounts, 0, 'Does not mount PortfolioPage when Home omits portfolio.js');
+    assert.strictEqual(analyticsBinds, 1, 'Re-binds analytics links');
+    assert.ok(body.children.includes(playerBar), 'Preserves #site-player-bar across soft navigation');
+    assert.ok(!body.children.includes(oldContent), 'Removes old page DOM');
+    assert.strictEqual(mockDoc.title, 'Rohan Varshney — Home', 'Updates document.title');
+    assert.strictEqual(gtagCalls.length, 1, 'Sends GA4 page_view');
+    assert.strictEqual(gtagCalls[0].name, 'page_view', 'Event name is page_view');
+});

@@ -999,7 +999,13 @@
     };
   }
 
+  var activeController = null;
+
   function init() {
+    if (activeController && typeof activeController.destroy === 'function') {
+      activeController.destroy();
+      activeController = null;
+    }
     var host = document.querySelector('[data-ambiance-host]');
     if (!host) return null;
 
@@ -1011,7 +1017,7 @@
     var cursor = host.querySelector('[data-ambiance-cursor]');
     var timerCursor = host.querySelector('[data-ambiance-timer-cursor]');
 
-    return createController({
+    activeController = createController({
       host: host,
       wrapper: wrapper,
       canvas: canvas,
@@ -1029,6 +1035,14 @@
         }
       }
     });
+    return activeController;
+  }
+
+  function destroy() {
+    if (activeController && typeof activeController.destroy === 'function') {
+      activeController.destroy();
+      activeController = null;
+    }
   }
 
   window.PortraitAmbiance = {
@@ -1036,7 +1050,8 @@
     SELECTOR_HIDE_DELAY_MS: SELECTOR_HIDE_DELAY_MS,
     STYLES: STYLES,
     createController: createController,
-    init: init
+    init: init,
+    destroy: destroy
   };
 
   if (document.readyState === 'loading') {

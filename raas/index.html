@@ -45,7 +45,9 @@
   <link rel="preconnect" href="https://maxcdn.bootstrapcdn.com" crossorigin>
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
   <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/latest/css/font-awesome.min.css">
+  <link rel="stylesheet" href="../assets/css/persistent-player.css">
   <script src="../assets/js/analytics.js" defer></script>
+  <script src="../assets/js/site-player.js" defer></script>
   <script src="../assets/js/portfolio.js" defer></script>
 
   <script type="application/ld+json">
@@ -3331,21 +3333,37 @@
         });
       });
 
-      document.addEventListener('click', function () {
-        hideStateTooltip(true);
-      });
+      var isMapDestroyed = false;
 
-      document.addEventListener('keydown', function (event) {
+      var onMapDocClick = function () {
+        hideStateTooltip(true);
+      };
+
+      var onMapDocKeydown = function (event) {
         if (event.key === 'Escape' && activeStateFips) {
           hideStateTooltip(true);
         }
-      });
+      };
 
-      window.addEventListener('resize', function () {
+      var onMapResize = function () {
         if (activeStateFips && activeAnchor) {
           positionDesktopTooltip(activeAnchor.cx, activeAnchor.cy);
         }
-      });
+      };
+
+      document.addEventListener('click', onMapDocClick);
+      document.addEventListener('keydown', onMapDocKeydown);
+      window.addEventListener('resize', onMapResize);
+
+      if (typeof window !== 'undefined' && typeof window.__registerPageCleanup === 'function') {
+        window.__registerPageCleanup(function () {
+          isMapDestroyed = true;
+          clearHideTimer();
+          document.removeEventListener('click', onMapDocClick);
+          document.removeEventListener('keydown', onMapDocKeydown);
+          window.removeEventListener('resize', onMapResize);
+        });
+      }
 
       function decodeTopologyArcs(topology) {
         var transform = topology.transform;
@@ -3404,101 +3422,112 @@
         return '';
       }
 
-      if (statesLayer && typeof fetch === 'function') {
-        fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json')
-          .then(function (response) {
-            if (!response.ok) {
-              throw new Error('Failed to load US map topology');
-            }
-            return response.json();
-          })
-          .then(function (topology) {
-            if (!topology || !topology.objects || !topology.objects.states) {
-              return;
-            }
-            var svgNs = 'http://www.w3.org/2000/svg';
-            var decodedArcs = decodeTopologyArcs(topology);
-            var fragment = document.createDocumentFragment();
-            var geometries = topology.objects.states.geometries || [];
+      function renderTopology(topology) {
+        if (isMapDestroyed || !topology || !topology.objects || !topology.objects.states) {
+          return;
+        }
+        var svgNs = 'http://www.w3.org/2000/svg';
+        var decodedArcs = decodeTopologyArcs(topology);
+        var fragment = document.createDocumentFragment();
+        var geometries = topology.objects.states.geometries || [];
 
-            geometries.forEach(function (geom) {
-              var d = geometryToSvgPath(geom, decodedArcs);
-              if (!d) {
-                return;
-              }
-              var stateId = String(geom.id || '').padStart(2, '0');
-              var heat = STATE_HEAT_DATA[stateId];
-              var path = document.createElementNS(svgNs, 'path');
-              path.setAttribute('d', d);
-              path.setAttribute('data-state-fips', stateId);
-              path.setAttribute('fill', heat ? heat.color : '#ebebeb');
+        geometries.forEach(function (geom) {
+          var d = geometryToSvgPath(geom, decodedArcs);
+          if (!d) {
+            return;
+          }
+          var stateId = String(geom.id || '').padStart(2, '0');
+          var heat = STATE_HEAT_DATA[stateId];
+          var path = document.createElementNS(svgNs, 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('data-state-fips', stateId);
+          path.setAttribute('fill', heat ? heat.color : '#ebebeb');
 
-              var stateName = (geom.properties && geom.properties.name) || (heat && heat.name) || '';
-              if (heat && teamsByState[stateId]) {
-                var teamCount = teamsByState[stateId].length;
-                path.setAttribute('class', 'state-path state-path-active');
-                path.setAttribute('tabindex', '0');
-                path.setAttribute('role', 'button');
-                path.setAttribute('aria-expanded', 'false');
-                path.setAttribute(
-                  'aria-label',
-                  (stateName || 'State') + ' — ' +
-                    teamCount + (teamCount === 1 ? ' team, ' : ' teams, ') +
-                    heat.mixes + (heat.mixes === 1 ? ' mix' : ' mixes')
-                );
-                activeStatePaths[stateId] = path;
+          var stateName = (geom.properties && geom.properties.name) || (heat && heat.name) || '';
+          if (heat && teamsByState[stateId]) {
+            var teamCount = teamsByState[stateId].length;
+            path.setAttribute('class', 'state-path state-path-active');
+            path.setAttribute('tabindex', '0');
+            path.setAttribute('role', 'button');
+            path.setAttribute('aria-expanded', 'false');
+            path.setAttribute(
+              'aria-label',
+              (stateName || 'State') + ' — ' +
+                teamCount + (teamCount === 1 ? ' team, ' : ' teams, ') +
+                heat.mixes + (heat.mixes === 1 ? ' mix' : ' mixes')
+            );
+            activeStatePaths[stateId] = path;
 
-                if (supportsHover) {
-                  path.addEventListener('mouseenter', function () {
-                    if (!pinnedStateFips) {
-                      showStateTooltip(stateId, { anchor: stateAnchors[stateId] });
-                    }
-                  });
-                  path.addEventListener('mouseleave', scheduleHoverHide);
+            if (supportsHover) {
+              path.addEventListener('mouseenter', function () {
+                if (!pinnedStateFips) {
+                  showStateTooltip(stateId, { anchor: stateAnchors[stateId] });
                 }
+              });
+              path.addEventListener('mouseleave', scheduleHoverHide);
+            }
 
-                path.addEventListener('click', function (event) {
-                  event.stopPropagation();
-                  if (pinnedStateFips === stateId && !activeHighlightTeam) {
-                    hideStateTooltip(true);
-                  } else {
-                    showStateTooltip(stateId, { anchor: stateAnchors[stateId], pin: true });
-                  }
-                });
-
-                path.addEventListener('keydown', function (event) {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (pinnedStateFips === stateId && !activeHighlightTeam) {
-                      hideStateTooltip(true);
-                    } else {
-                      showStateTooltip(stateId, { anchor: stateAnchors[stateId], pin: true });
-                    }
-                  }
-                });
+            path.addEventListener('click', function (event) {
+              event.stopPropagation();
+              if (pinnedStateFips === stateId && !activeHighlightTeam) {
+                hideStateTooltip(true);
               } else {
-                path.setAttribute('class', 'state-path');
-                if (stateName) {
-                  var titleEl = document.createElementNS(svgNs, 'title');
-                  titleEl.textContent = stateName;
-                  path.appendChild(titleEl);
-                }
+                showStateTooltip(stateId, { anchor: stateAnchors[stateId], pin: true });
               }
-
-              fragment.appendChild(path);
             });
 
-            if (fragment.childNodes.length > 0) {
-              while (statesLayer.firstChild) {
-                statesLayer.removeChild(statesLayer.firstChild);
+            path.addEventListener('keydown', function (event) {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.stopPropagation();
+                if (pinnedStateFips === stateId && !activeHighlightTeam) {
+                  hideStateTooltip(true);
+                } else {
+                  showStateTooltip(stateId, { anchor: stateAnchors[stateId], pin: true });
+                }
               }
-              statesLayer.appendChild(fragment);
+            });
+          } else {
+            path.setAttribute('class', 'state-path');
+            if (stateName) {
+              var titleEl = document.createElementNS(svgNs, 'title');
+              titleEl.textContent = stateName;
+              path.appendChild(titleEl);
             }
-          })
-          .catch(function () {
-            // Keep the embedded US silhouette fallback when offline.
-          });
+          }
+
+          fragment.appendChild(path);
+        });
+
+        if (fragment.childNodes.length > 0) {
+          while (statesLayer.firstChild) {
+            statesLayer.removeChild(statesLayer.firstChild);
+          }
+          statesLayer.appendChild(fragment);
+        }
+      }
+
+      if (statesLayer && typeof fetch === 'function') {
+        if (window.__usAtlasTopologyCache) {
+          renderTopology(window.__usAtlasTopologyCache);
+        } else {
+          fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json')
+            .then(function (response) {
+              if (!response.ok) {
+                throw new Error('Failed to load US map topology');
+              }
+              return response.json();
+            })
+            .then(function (topology) {
+              if (topology && topology.objects && topology.objects.states) {
+                window.__usAtlasTopologyCache = topology;
+              }
+              renderTopology(topology);
+            })
+            .catch(function () {
+              // Keep the embedded US silhouette fallback when offline.
+            });
+        }
       }
     })();
 
@@ -3536,9 +3565,15 @@
         });
       });
 
-      document.addEventListener('click', function () {
+      var onInfoDocClick = function () {
         closeAllInfoPopovers(null);
-      });
+      };
+      document.addEventListener('click', onInfoDocClick);
+      if (typeof window !== 'undefined' && typeof window.__registerPageCleanup === 'function') {
+        window.__registerPageCleanup(function () {
+          document.removeEventListener('click', onInfoDocClick);
+        });
+      }
     })();
 
     (function initTopNav() {
@@ -3552,42 +3587,51 @@
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
 
-      if (!('IntersectionObserver' in window)) {
-        return;
-      }
-      var links = nav.querySelectorAll('.topnav-links a[href^="#"]');
-      var map = {};
-      links.forEach(function (link) {
-        var section = document.querySelector(link.getAttribute('href'));
-        if (section) {
-          map[section.id] = link;
-        }
-      });
-      var clearActive = function () {
-        links.forEach(function (l) {
-          l.classList.remove('active');
+      var observer = null;
+      if ('IntersectionObserver' in window) {
+        var links = nav.querySelectorAll('.topnav-links a[href^="#"]');
+        var map = {};
+        links.forEach(function (link) {
+          var section = document.querySelector(link.getAttribute('href'));
+          if (section) {
+            map[section.id] = link;
+          }
         });
-      };
-      var observer = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) {
-              return;
-            }
-            clearActive();
-            if (map[entry.target.id]) {
-              map[entry.target.id].classList.add('active');
-            }
+        var clearActive = function () {
+          links.forEach(function (l) {
+            l.classList.remove('active');
           });
-        },
-        { rootMargin: '-45% 0px -50% 0px' }
-      );
-      Object.keys(map).forEach(function (id) {
-        observer.observe(document.getElementById(id));
-      });
-      var resourcesSection = document.getElementById('resources');
-      if (resourcesSection) {
-        observer.observe(resourcesSection);
+        };
+        observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) {
+                return;
+              }
+              clearActive();
+              if (map[entry.target.id]) {
+                map[entry.target.id].classList.add('active');
+              }
+            });
+          },
+          { rootMargin: '-45% 0px -50% 0px' }
+        );
+        Object.keys(map).forEach(function (id) {
+          observer.observe(document.getElementById(id));
+        });
+        var resourcesSection = document.getElementById('resources');
+        if (resourcesSection) {
+          observer.observe(resourcesSection);
+        }
+      }
+
+      if (typeof window !== 'undefined' && typeof window.__registerPageCleanup === 'function') {
+        window.__registerPageCleanup(function () {
+          window.removeEventListener('scroll', onScroll);
+          if (observer && typeof observer.disconnect === 'function') {
+            observer.disconnect();
+          }
+        });
       }
     })();
 
