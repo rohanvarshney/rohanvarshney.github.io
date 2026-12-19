@@ -134,6 +134,11 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('<img src="./assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">'), 'Homepage topnav brand includes RovA logo');
     assert.ok(htmlContent.includes('<img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">'), 'Homepage topnav brand includes hand signature');
     assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-signature on narrow mobile viewports so topbar fits width');
+    assert.match(htmlContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'Homepage topnav brand includes neutral bullet separator between logo and signature');
+    assert.match(htmlContent, /\.topnav-brand\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.035\);[^}]*border:\s*1px solid rgba\(0,\s*0,\s*0,\s*0\.1\);/, 'Homepage topnav brand uses light-theme translucent pill styling');
+    assert.doesNotMatch(htmlContent, /filter:\s*invert\(1\)/, 'Homepage keeps dark ink logos without invert(1) on light background');
+    assert.match(htmlContent, /\.topnav-brand-dot\s*\{[^}]*color:\s*rgba\(0,\s*0,\s*0,\s*0\.32\);/, 'Homepage topnav brand dot uses subtle neutral gray');
+    assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-brand-dot\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-brand-dot on narrow mobile viewports alongside .topnav-signature');
 
     const dropdownMatch = htmlContent.match(/<div id="home-projects-menu"[\s\S]*?<\/div>/);
     assert.ok(dropdownMatch, 'Homepage topnav includes Projects dropdown menu');
