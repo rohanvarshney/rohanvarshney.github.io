@@ -2,7 +2,6 @@
   'use strict';
 
   var AUTO_CYCLE_SECONDS = 5;
-  var SELECTOR_HIDE_DELAY_MS = 3000;
 
   var STYLES = [
     { id: 'drifting-motes', label: 'Drifting ambient motes' },
@@ -169,13 +168,8 @@
     var wrapper = options.wrapper;
     var canvas = options.canvas;
     var image = options.image;
-    var selector = options.selector || (typeof host.querySelector === 'function' ? host.querySelector('.ambiance-selector') : null);
-    var track = options.track;
-    var cursor = options.cursor;
-    var timerCursor = options.timerCursor || null;
-    var onAnalytics = typeof options.onAnalytics === 'function' ? options.onAnalytics : null;
 
-    if (!host || !wrapper || !canvas || !track || !cursor) {
+    if (!host || !wrapper || !canvas) {
       return null;
     }
 
@@ -195,9 +189,6 @@
       pad: 64,
       dpr: 1,
       radius: 16,
-      isDragging: false,
-      isSelectorVisible: false,
-      hideTimerId: null,
       isDestroyed: false,
       rafId: 0,
       lastTs: 0,
@@ -227,8 +218,8 @@
         age: Math.random(),
         duration: 4.2 + Math.random() * 3.8,
         dist: 34 + Math.random() * 24,
-        size: 1.1 + Math.random() * 1.3,
-        peakAlpha: 0.22 + Math.random() * 0.18,
+        size: 1.25 + Math.random() * 1.45,
+        peakAlpha: 0.32 + Math.random() * 0.22,
         swayAmp: 3 + Math.random() * 5,
         swayFreq: 1.4 + Math.random() * 1.8,
         phase: Math.random() * Math.PI * 2,
@@ -247,8 +238,8 @@
         rise: 28 + Math.random() * 28,
         sway: 3 + Math.random() * 5,
         phase: Math.random() * Math.PI * 2,
-        size: 0.9 + Math.random() * 0.9,
-        peakAlpha: 0.22 + Math.random() * 0.18,
+        size: 1.05 + Math.random() * 1.0,
+        peakAlpha: 0.32 + Math.random() * 0.22,
         color: Math.random() < 0.65 ? PALETTE.cobalt : PALETTE.teal
       });
     }
@@ -264,8 +255,8 @@
         duration: 4.0 + Math.random() * 3.0,
         dist: 32 + Math.random() * 24,
         glyph: glyphs[tg % glyphs.length],
-        fontSize: 9.5 + Math.random() * 1.5,
-        peakAlpha: 0.16 + Math.random() * 0.14,
+        fontSize: 10.5 + Math.random() * 1.5,
+        peakAlpha: 0.25 + Math.random() * 0.20,
         drift: (Math.random() - 0.5) * 8,
         color: cr < 0.45 ? PALETTE.graphite : cr < 0.85 ? PALETTE.teal : PALETTE.crimson
       });
@@ -283,7 +274,7 @@
         duration: 3.0 + Math.random() * 2.4,
         dist: 32 + Math.random() * 24,
         length: 6 + Math.random() * 8,
-        peakAlpha: 0.20 + Math.random() * 0.12,
+        peakAlpha: 0.30 + Math.random() * 0.18,
         color: dr < 0.48 ? PALETTE.cobalt : dr < 0.84 ? PALETTE.teal : dr < 0.93 ? PALETTE.graphite : PALETTE.crimson
       });
     }
@@ -310,37 +301,19 @@
       canvas.height = Math.round(totalH * state.dpr);
     }
 
-    function updateUI(ratioOverride) {
+    function syncHostAttribute() {
       var style = STYLES[state.activeIndex];
-      var count = STYLES.length;
-      var pct = typeof ratioOverride === 'number'
-        ? clamp(ratioOverride, 0, 1) * 100
-        : (state.activeIndex / (count - 1)) * 100;
-
-      cursor.style.left = pct.toFixed(3) + '%';
-      track.setAttribute('aria-valuenow', String(state.activeIndex + 1));
-      track.setAttribute('aria-valuetext', style.label);
       host.setAttribute('data-ambiance-style', style.id);
     }
 
-    function updateTimerUI() {
-      if (!timerCursor) return;
-      var pct = clamp(state.timerElapsed / AUTO_CYCLE_SECONDS, 0, 1) * 100;
-      timerCursor.style.left = pct.toFixed(3) + '%';
-    }
-
-    function setStyleIndex(nextIndex, optionsArg) {
-      var opts = optionsArg || {};
+    function setStyleIndex(nextIndex) {
       var clamped = clamp(Math.round(nextIndex), 0, STYLES.length - 1);
       if (clamped !== state.activeIndex) {
         state.prevIndex = state.activeIndex;
         state.activeIndex = clamped;
         state.fadeProgress = 0;
-        if (opts.userInitiated && onAnalytics) {
-          onAnalytics(STYLES[clamped].id, clamped);
-        }
       }
-      updateUI(opts.ratioOverride);
+      syncHostAttribute();
     }
 
     // --- Renderers for all 8 styles ---
@@ -390,8 +363,8 @@
 
       // Two layered organic waves hugging the top edge
       var layers = [
-        { ampA: 4.5, ampB: 2.5, freqA: 0.022, freqB: 0.041, speedA: 0.55, speedB: -0.4, base: 7, fillAlpha: 0.09, lineAlpha: 0.24, color: PALETTE.cobalt },
-        { ampA: 3.5, ampB: 2.2, freqA: 0.028, freqB: 0.052, speedA: -0.45, speedB: 0.5, base: 11, fillAlpha: 0.07, lineAlpha: 0.18, color: PALETTE.teal }
+        { ampA: 4.5, ampB: 2.5, freqA: 0.022, freqB: 0.041, speedA: 0.55, speedB: -0.4, base: 7, fillAlpha: 0.14, lineAlpha: 0.36, color: PALETTE.cobalt },
+        { ampA: 3.5, ampB: 2.2, freqA: 0.028, freqB: 0.052, speedA: -0.45, speedB: 0.5, base: 11, fillAlpha: 0.11, lineAlpha: 0.28, color: PALETTE.teal }
       ];
 
       for (var l = 0; l < layers.length; l++) {
@@ -435,7 +408,7 @@
           else ctx.lineTo(sx2, sy2);
         }
         ctx.strokeStyle = 'rgba(' + lay.color + ', ' + (lay.lineAlpha * alpha).toFixed(4) + ')';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.25;
         ctx.stroke();
       }
 
@@ -464,12 +437,12 @@
       var count = 4;
 
       ctx.save();
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.35;
 
       for (var i = 0; i < count; i++) {
         var phase = ((state.time / period) + i / count) % 1;
         var expand = phase * Math.min(52, state.pad - 4);
-        var contourAlpha = Math.sin(phase * Math.PI) * 0.28 * alpha;
+        var contourAlpha = Math.sin(phase * Math.PI) * 0.40 * alpha;
         var color = i % 3 === 0 ? PALETTE.cobalt : i % 3 === 1 ? PALETTE.teal : PALETTE.crimson;
 
         ctx.strokeStyle = 'rgba(' + color + ', ' + contourAlpha.toFixed(4) + ')';
@@ -490,11 +463,11 @@
       var t = state.time;
 
       var blobs = [
-        { bx: 0.14, by: 0.48, rx: 0.11, ry: 0.14, rad: 0.56, period: 11, phase: 0.0, peak: 0.22, color: PALETTE.green },
-        { bx: 0.36, by: 0.08, rx: 0.16, ry: 0.09, rad: 0.58, period: 13, phase: 1.4, peak: 0.24, color: PALETTE.cobalt },
-        { bx: 0.86, by: 0.34, rx: 0.10, ry: 0.15, rad: 0.54, period: 10, phase: 2.7, peak: 0.20, color: PALETTE.cobalt },
-        { bx: 0.92, by: 0.72, rx: 0.09, ry: 0.12, rad: 0.48, period: 14, phase: 4.1, peak: 0.18, color: PALETTE.terracotta },
-        { bx: 0.42, by: 0.94, rx: 0.15, ry: 0.08, rad: 0.52, period: 12, phase: 5.2, peak: 0.17, color: PALETTE.teal }
+        { bx: 0.14, by: 0.48, rx: 0.11, ry: 0.14, rad: 0.56, period: 11, phase: 0.0, peak: 0.30, color: PALETTE.green },
+        { bx: 0.36, by: 0.08, rx: 0.16, ry: 0.09, rad: 0.58, period: 13, phase: 1.4, peak: 0.33, color: PALETTE.cobalt },
+        { bx: 0.86, by: 0.34, rx: 0.10, ry: 0.15, rad: 0.54, period: 10, phase: 2.7, peak: 0.28, color: PALETTE.cobalt },
+        { bx: 0.92, by: 0.72, rx: 0.09, ry: 0.12, rad: 0.48, period: 14, phase: 4.1, peak: 0.25, color: PALETTE.terracotta },
+        { bx: 0.42, by: 0.94, rx: 0.15, ry: 0.08, rad: 0.52, period: 12, phase: 5.2, peak: 0.24, color: PALETTE.teal }
       ];
 
       var baseDim = Math.max(w, h);
@@ -546,8 +519,8 @@
           var falloff = Math.pow(1 - (d - 3) / (maxDist - 3), 1.6);
           var ang = Math.atan2(gy - cy, gx - cx);
           var wave = 0.5 + 0.5 * Math.sin(d * 0.14 - t * 1.4 + ang * 2);
-          var dotRadius = 0.6 + falloff * (0.7 + wave * 0.7);
-          var dotAlpha = (0.04 + falloff * (0.14 + wave * 0.14)) * alpha;
+          var dotRadius = 0.75 + falloff * (0.8 + wave * 0.8);
+          var dotAlpha = (0.06 + falloff * (0.20 + wave * 0.20)) * alpha;
 
           var color = wave > 0.84 ? PALETTE.crimson : wave > 0.45 ? PALETTE.teal : PALETTE.cobalt;
           ctx.fillStyle = 'rgba(' + color + ', ' + dotAlpha.toFixed(4) + ')';
@@ -595,7 +568,7 @@
       var r = state.radius + offset;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.06 * alpha).toFixed(4) + ')';
+      ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.09 * alpha).toFixed(4) + ')';
       ctx.lineWidth = 1;
       traceRoundedRectPath(ctx, x0, y0, w, h, r);
       ctx.stroke();
@@ -619,8 +592,8 @@
           var f1 = (s + 1) / segs;
           var p0 = sampleRoundedRect(comet.pos - f0 * tailSpan, x0, y0, w, h, r);
           var p1 = sampleRoundedRect(comet.pos - f1 * tailSpan, x0, y0, w, h, r);
-          var segAlpha = Math.pow(1 - f0, 1.8) * 0.44 * alpha;
-          var segWidth = lerp(2.2, 0.5, f0);
+          var segAlpha = Math.pow(1 - f0, 1.8) * 0.62 * alpha;
+          var segWidth = lerp(2.6, 0.65, f0);
           var useColor = f0 < 0.5 ? comet.colorA : comet.colorB;
 
           ctx.strokeStyle = 'rgba(' + useColor + ', ' + segAlpha.toFixed(4) + ')';
@@ -633,14 +606,14 @@
 
         // Soft head dot & micro-halo
         var headPt = sampleRoundedRect(comet.pos, x0, y0, w, h, r);
-        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.14 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.21 * alpha).toFixed(4) + ')';
         ctx.beginPath();
-        ctx.arc(headPt.px, headPt.py, 5.5, 0, Math.PI * 2);
+        ctx.arc(headPt.px, headPt.py, 6.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.48 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.66 * alpha).toFixed(4) + ')';
         ctx.beginPath();
-        ctx.arc(headPt.px, headPt.py, 1.6, 0, Math.PI * 2);
+        ctx.arc(headPt.px, headPt.py, 1.9, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -654,7 +627,7 @@
       var h = state.height;
 
       ctx.save();
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 1.5;
       ctx.lineCap = 'round';
 
       for (var i = 0; i < dashes.length; i++) {
@@ -739,11 +712,8 @@
       if (state.timerElapsed >= AUTO_CYCLE_SECONDS) {
         state.timerElapsed = state.timerElapsed % AUTO_CYCLE_SECONDS;
         var nextRandom = Math.floor(Math.random() * STYLES.length);
-        if (!state.isDragging) {
-          setStyleIndex(nextRandom);
-        }
+        setStyleIndex(nextRandom);
       }
-      updateTimerUI();
 
       if (state.fadeProgress < 1) {
         state.fadeProgress = Math.min(1, state.fadeProgress + dt / 0.24);
@@ -777,128 +747,7 @@
       state.rafId = window.requestAnimationFrame(tick);
     }
 
-    // --- Pointer & Keyboard Interactions ---
-
-    function ratioFromClientX(clientX) {
-      var rect = track.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return 0;
-      return clamp((clientX - rect.left) / rect.width, 0, 1);
-    }
-
-    function clearHideTimer() {
-      if (state.hideTimerId !== null && typeof window.clearTimeout === 'function') {
-        window.clearTimeout(state.hideTimerId);
-      }
-      state.hideTimerId = null;
-    }
-
-    function hideSelector() {
-      clearHideTimer();
-      state.isSelectorVisible = false;
-      if (selector) {
-        selector.classList.remove('is-visible');
-        selector.setAttribute('aria-hidden', 'true');
-      }
-      track.setAttribute('tabindex', '-1');
-      if (document.activeElement === track && typeof track.blur === 'function') {
-        track.blur();
-      }
-    }
-
-    function scheduleHideSelector() {
-      clearHideTimer();
-      if (!state.isSelectorVisible || state.isDragging || state.isDestroyed) return;
-      if (typeof window.setTimeout === 'function') {
-        state.hideTimerId = window.setTimeout(function () {
-          state.hideTimerId = null;
-          if (!state.isDragging && !state.isDestroyed) {
-            hideSelector();
-          }
-        }, SELECTOR_HIDE_DELAY_MS);
-      }
-    }
-
-    function showSelector() {
-      if (state.isDestroyed) return;
-      state.isSelectorVisible = true;
-      if (selector) {
-        selector.classList.add('is-visible');
-        selector.setAttribute('aria-hidden', 'false');
-      }
-      track.setAttribute('tabindex', '0');
-      scheduleHideSelector();
-    }
-
-    function onPointerDown(event) {
-      if (event.button !== undefined && event.button !== 0) return;
-      clearHideTimer();
-      state.isDragging = true;
-      track.classList.add('is-dragging');
-      if (typeof track.setPointerCapture === 'function' && event.pointerId !== undefined) {
-        try {
-          track.setPointerCapture(event.pointerId);
-        } catch (err) {
-          // Ignore synthetic pointer errors
-        }
-      }
-      var ratio = ratioFromClientX(event.clientX);
-      var idx = Math.round(ratio * (STYLES.length - 1));
-      setStyleIndex(idx, { ratioOverride: ratio, userInitiated: true });
-    }
-
-    function onPointerMove(event) {
-      if (!state.isDragging) return;
-      var ratio = ratioFromClientX(event.clientX);
-      var idx = Math.round(ratio * (STYLES.length - 1));
-      setStyleIndex(idx, { ratioOverride: ratio, userInitiated: true });
-    }
-
-    function onPointerEnd(event) {
-      if (!state.isDragging) return;
-      state.isDragging = false;
-      track.classList.remove('is-dragging');
-      if (typeof track.releasePointerCapture === 'function' && event.pointerId !== undefined) {
-        try {
-          track.releasePointerCapture(event.pointerId);
-        } catch (err) {
-          // Ignore
-        }
-      }
-      updateUI();
-      if (state.isSelectorVisible) {
-        scheduleHideSelector();
-      }
-    }
-
-    function onKeyDown(event) {
-      var key = event.key;
-      var next = state.activeIndex;
-      if (key === 'ArrowRight' || key === 'ArrowUp') {
-        next += 1;
-      } else if (key === 'ArrowLeft' || key === 'ArrowDown') {
-        next -= 1;
-      } else if (key === 'Home') {
-        next = 0;
-      } else if (key === 'End') {
-        next = STYLES.length - 1;
-      } else {
-        return;
-      }
-      event.preventDefault();
-      setStyleIndex(next, { userInitiated: true });
-      if (state.isSelectorVisible) {
-        scheduleHideSelector();
-      }
-    }
-
-    function onImageClick() {
-      showSelector();
-    }
-
-    function onSelectorActivity() {
-      if (!state.isSelectorVisible || state.isDragging) return;
-      scheduleHideSelector();
-    }
+    // --- Pointer & Lifecycle Listeners ---
 
     function onWrapperPointerMove(event) {
       var rect = canvas.getBoundingClientRect();
@@ -916,17 +765,6 @@
         state.lastTs = 0;
       }
     }
-
-    var activityTarget = selector || track;
-
-    track.addEventListener('pointerdown', onPointerDown);
-    track.addEventListener('pointermove', onPointerMove);
-    track.addEventListener('pointerup', onPointerEnd);
-    track.addEventListener('pointercancel', onPointerEnd);
-    track.addEventListener('keydown', onKeyDown);
-    track.addEventListener('focus', onSelectorActivity);
-    activityTarget.addEventListener('pointerenter', onSelectorActivity);
-    activityTarget.addEventListener('pointermove', onSelectorActivity);
 
     wrapper.addEventListener('pointermove', onWrapperPointerMove);
     wrapper.addEventListener('pointerleave', onWrapperPointerLeave);
@@ -946,15 +784,12 @@
 
     if (image) {
       image.addEventListener('load', syncSize);
-      image.addEventListener('click', onImageClick);
     }
 
     // Initialize
     wrapper.classList.add('has-ambiance');
-    hideSelector();
     syncSize();
-    updateUI();
-    updateTimerUI();
+    syncHostAttribute();
     renderFrame(0.016);
     if (typeof window.requestAnimationFrame === 'function') {
       state.rafId = window.requestAnimationFrame(tick);
@@ -963,32 +798,22 @@
     return {
       getActiveIndex: function () { return state.activeIndex; },
       getTimerElapsed: function () { return state.timerElapsed; },
-      isSelectorVisible: function () { return state.isSelectorVisible; },
-      showSelector: showSelector,
-      hideSelector: hideSelector,
       setStyleIndex: setStyleIndex,
       renderFrame: renderFrame,
       syncSize: syncSize,
       destroy: function () {
         state.isDestroyed = true;
-        clearHideTimer();
         if (state.rafId && typeof window.cancelAnimationFrame === 'function') {
           window.cancelAnimationFrame(state.rafId);
         }
-        track.removeEventListener('pointerdown', onPointerDown);
-        track.removeEventListener('pointermove', onPointerMove);
-        track.removeEventListener('pointerup', onPointerEnd);
-        track.removeEventListener('pointercancel', onPointerEnd);
-        track.removeEventListener('keydown', onKeyDown);
-        track.removeEventListener('focus', onSelectorActivity);
-        activityTarget.removeEventListener('pointerenter', onSelectorActivity);
-        activityTarget.removeEventListener('pointermove', onSelectorActivity);
         wrapper.removeEventListener('pointermove', onWrapperPointerMove);
         wrapper.removeEventListener('pointerleave', onWrapperPointerLeave);
         document.removeEventListener('visibilitychange', onVisibilityChange);
+        if (motionQuery && typeof motionQuery.removeEventListener === 'function') {
+          motionQuery.removeEventListener('change', updateSpeedScale);
+        }
         if (image) {
           image.removeEventListener('load', syncSize);
-          image.removeEventListener('click', onImageClick);
         }
         if (resizeObserver) {
           resizeObserver.disconnect();
@@ -1012,28 +837,12 @@
     var wrapper = host.querySelector('.image-wrapper');
     var canvas = host.querySelector('[data-ambiance-canvas]');
     var image = host.querySelector('.profile-image');
-    var selector = host.querySelector('.ambiance-selector');
-    var track = host.querySelector('[data-ambiance-track]');
-    var cursor = host.querySelector('[data-ambiance-cursor]');
-    var timerCursor = host.querySelector('[data-ambiance-timer-cursor]');
 
     activeController = createController({
       host: host,
       wrapper: wrapper,
       canvas: canvas,
-      image: image,
-      selector: selector,
-      track: track,
-      cursor: cursor,
-      timerCursor: timerCursor,
-      onAnalytics: function (styleId) {
-        if (typeof window.trackAnalyticsEvent === 'function') {
-          window.trackAnalyticsEvent('portrait_ambiance_change', {
-            event_category: 'engagement',
-            event_label: styleId
-          });
-        }
-      }
+      image: image
     });
     return activeController;
   }
@@ -1047,7 +856,6 @@
 
   window.PortraitAmbiance = {
     AUTO_CYCLE_SECONDS: AUTO_CYCLE_SECONDS,
-    SELECTOR_HIDE_DELAY_MS: SELECTOR_HIDE_DELAY_MS,
     STYLES: STYLES,
     createController: createController,
     init: init,

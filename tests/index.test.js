@@ -4431,29 +4431,22 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     assert.strictEqual(tooltip.classList.contains('visible'), false, 'Close button hides state popup');
 });
 
-test('portrait ambiance: index.html integration, 8 styles, random load selection, and spectrum drag/keyboard', () => {
+test('portrait ambiance: index.html integration, 8 styles, random load selection, 5s auto-cycle, and no user slider/click controls', () => {
     const htmlPath = path.join(__dirname, '..', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
     const jsContent = fs.readFileSync(jsPath, 'utf8');
 
     assert.ok(htmlContent.includes('src="./assets/js/portrait-ambiance.js"'), 'index.html loads portrait-ambiance.js');
+    assert.ok(htmlContent.includes('data-ambiance-host'), 'index.html includes data-ambiance-host');
     assert.ok(htmlContent.includes('class="ambiance-canvas"'), 'index.html includes .ambiance-canvas');
-    assert.ok(htmlContent.includes('class="ambiance-selector"'), 'index.html includes .ambiance-selector');
-    assert.match(htmlContent, /\.image-wrapper\.has-ambiance \.profile-image\s*\{[^}]*cursor:\s*pointer;/, 'Portrait image shows pointer cursor when ambiance is active');
-    assert.match(htmlContent, /\.ambiance-selector\s*\{[^}]*opacity:\s*0;[^}]*visibility:\s*hidden;[^}]*pointer-events:\s*none;/, 'Spectrum selector starts hidden and non-interactive');
-    assert.match(htmlContent, /\.ambiance-selector\.is-visible\s*\{[^}]*opacity:\s*1;[^}]*visibility:\s*visible;[^}]*pointer-events:\s*auto;/, 'Spectrum selector becomes visible and interactive with .is-visible');
-    assert.ok(htmlContent.includes('data-ambiance-timer-cursor'), 'index.html includes data-ambiance-timer-cursor');
-    assert.match(htmlContent, /\.ambiance-timer-cursor\s*\{[^}]*pointer-events:\s*none;[^}]*z-index:\s*1;/, 'Secondary timer cursor has pointer-events: none and z-index: 1');
-    assert.match(htmlContent, /\.ambiance-cursor\s*\{[^}]*z-index:\s*2;/, 'Primary cursor sits above secondary timer cursor with z-index: 2');
-    assert.ok(htmlContent.includes('role="slider"'), 'index.html spectrum track has role="slider"');
-    assert.ok(htmlContent.includes('aria-valuemin="1"'), 'index.html spectrum track has aria-valuemin="1"');
-    assert.ok(htmlContent.includes('aria-valuemax="8"'), 'index.html spectrum track has aria-valuemax="8"');
-
-    const selectorMatch = htmlContent.match(/<div class="ambiance-selector">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/);
-    assert.ok(selectorMatch, 'Found .ambiance-selector block in index.html');
-    const visibleText = selectorMatch[1].replace(/<[^>]*>/g, '').trim();
-    assert.strictEqual(visibleText, '', 'Spectrum selector contains zero visible text');
+    assert.ok(!htmlContent.includes('ambiance-selector'), 'index.html omits .ambiance-selector');
+    assert.ok(!htmlContent.includes('ambiance-spectrum'), 'index.html omits .ambiance-spectrum');
+    assert.ok(!htmlContent.includes('data-ambiance-track'), 'index.html omits data-ambiance-track');
+    assert.ok(!htmlContent.includes('data-ambiance-cursor'), 'index.html omits data-ambiance-cursor');
+    assert.ok(!htmlContent.includes('data-ambiance-timer-cursor'), 'index.html omits data-ambiance-timer-cursor');
+    assert.ok(!htmlContent.includes('role="slider"'), 'index.html omits role="slider"');
+    assert.doesNotMatch(htmlContent, /\.image-wrapper\.has-ambiance \.profile-image\s*\{[^}]*cursor:\s*pointer;/, 'Portrait image does not show pointer cursor');
 
     function createMockClassList() {
         const set = new Set();
@@ -4485,7 +4478,7 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
                 (listeners[type] || []).forEach((fn) => fn(ev));
             },
             getBoundingClientRect() {
-                return rect || { left: 0, top: 0, width: 200, height: 22 };
+                return rect || { left: 0, top: 0, width: 400, height: 267 };
             }
         };
     }
@@ -4519,60 +4512,26 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
         const ctx = createMockCanvasCtx();
         canvas.getContext = () => ctx;
         const image = createMockEl();
-        const selector = createMockEl({ left: 80, top: 396, width: 240, height: 22 });
-        const track = createMockEl({ left: 100, top: 400, width: 200, height: 22 });
-        const cursor = createMockEl();
-        const timerCursor = createMockEl();
 
         host.querySelector = (sel) => {
             if (sel === '.image-wrapper') return wrapper;
             if (sel === '[data-ambiance-canvas]') return canvas;
             if (sel === '.profile-image') return image;
-            if (sel === '.ambiance-selector') return selector;
-            if (sel === '[data-ambiance-track]') return track;
-            if (sel === '[data-ambiance-cursor]') return cursor;
-            if (sel === '[data-ambiance-timer-cursor]') return timerCursor;
             return null;
         };
 
         const analyticsCalls = [];
         const docListeners = {};
-        let nowMs = 0;
-        let nextTimerId = 1;
-        const timers = new Map();
-
-        function advanceTimers(ms) {
-            nowMs += ms;
-            while (true) {
-                let dueId = null;
-                let dueEntry = null;
-                for (const [id, entry] of timers.entries()) {
-                    if (entry.runAt <= nowMs && (!dueEntry || entry.runAt < dueEntry.runAt)) {
-                        dueId = id;
-                        dueEntry = entry;
-                    }
-                }
-                if (!dueEntry) break;
-                timers.delete(dueId);
-                dueEntry.fn();
-            }
-        }
+        const cancelledRafIds = [];
+        let nextRafId = 10;
 
         const winObj = {
             devicePixelRatio: 1,
-            matchMedia: () => ({ matches: false, addEventListener() {} }),
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
             addEventListener() {},
             removeEventListener() {},
-            requestAnimationFrame: () => 1,
-            cancelAnimationFrame() {},
-            setTimeout: (fn, delay) => {
-                const id = nextTimerId++;
-                timers.set(id, { fn, runAt: nowMs + (delay || 0) });
-                return id;
-            },
-            clearTimeout: (id) => {
-                timers.delete(id);
-            },
+            requestAnimationFrame: () => nextRafId++,
+            cancelAnimationFrame: (id) => { cancelledRafIds.push(id); },
             trackAnalyticsEvent: (name, params) => analyticsCalls.push({ name, params })
         };
         winObj.window = winObj;
@@ -4601,164 +4560,66 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
             host,
             wrapper,
             image,
-            selector,
-            track,
-            cursor,
-            timerCursor,
             analyticsCalls,
-            advanceTimers
+            cancelledRafIds
         };
     }
 
     // 1. Verify all 8 styles exist and random initial selection works
     const boot0 = bootWithRandom(0.0);
     assert.strictEqual(boot0.api.STYLES.length, 8, 'Exports all 8 ambiance styles');
-    assert.strictEqual(boot0.track.getAttribute('aria-valuenow'), '1', 'Random 0.0 selects style 1');
+    assert.strictEqual(boot0.api.SELECTOR_HIDE_DELAY_MS, undefined, 'Does not expose SELECTOR_HIDE_DELAY_MS');
     assert.strictEqual(boot0.host.getAttribute('data-ambiance-style'), boot0.api.STYLES[0].id);
 
     const boot4 = bootWithRandom(0.5);
-    assert.strictEqual(boot4.track.getAttribute('aria-valuenow'), '5', 'Random 0.5 selects style 5');
     assert.strictEqual(boot4.host.getAttribute('data-ambiance-style'), boot4.api.STYLES[4].id);
 
     const boot7 = bootWithRandom(0.99);
-    assert.strictEqual(boot7.track.getAttribute('aria-valuenow'), '8', 'Random 0.99 selects style 8');
     assert.strictEqual(boot7.host.getAttribute('data-ambiance-style'), boot7.api.STYLES[7].id);
 
-    // 2. Verify pointer drag/click updates style, cursor position, analytics, and renders all 8 styles cleanly
+    // 2. Verify clicking portrait image does nothing (no style change, no timer change, no analytics)
     const ctrl = boot0.api.init();
-    assert.ok(ctrl, 'Controller initializes');
+    assert.ok(ctrl, 'Controller initializes without slider DOM nodes');
+    assert.strictEqual(ctrl.isSelectorVisible, undefined, 'Does not expose isSelectorVisible');
+    assert.strictEqual(ctrl.showSelector, undefined, 'Does not expose showSelector');
+    assert.strictEqual(ctrl.hideSelector, undefined, 'Does not expose hideSelector');
 
-    // Drag to middle (~50% -> index 4)
-    boot0.track.dispatch('pointerdown', { button: 0, clientX: 200, pointerId: 1 });
-    assert.strictEqual(boot0.track.classList.contains('is-dragging'), true, 'Adds is-dragging during pointerdown');
-    assert.strictEqual(ctrl.getActiveIndex(), 4, 'Clicking 50% on spectrum selects index 4');
-    assert.strictEqual(boot0.track.getAttribute('aria-valuenow'), '5');
+    const indexBeforeClick = ctrl.getActiveIndex();
+    const timerBeforeClick = ctrl.getTimerElapsed();
+    boot0.image.dispatch('click');
+    assert.strictEqual(ctrl.getActiveIndex(), indexBeforeClick, 'Clicking portrait image does not change style');
+    assert.strictEqual(ctrl.getTimerElapsed(), timerBeforeClick, 'Clicking portrait image does not alter timer');
+    assert.strictEqual(boot0.analyticsCalls.length, 0, 'Clicking portrait image fires no analytics');
 
-    // Drag to far right (100% -> index 7)
-    boot0.track.dispatch('pointermove', { clientX: 300, pointerId: 1 });
-    assert.strictEqual(ctrl.getActiveIndex(), 7, 'Dragging to 100% selects index 7');
-    assert.strictEqual(boot0.cursor.style.left, '100.000%');
-
-    boot0.track.dispatch('pointerup', { pointerId: 1 });
-    assert.strictEqual(boot0.track.classList.contains('is-dragging'), false, 'Removes is-dragging on pointerup');
-    assert.ok(boot0.analyticsCalls.length >= 1, 'Fires analytics event on user-initiated style change');
-
-    // 3. Verify keyboard navigation & clamping
-    boot0.track.dispatch('keydown', { key: 'Home' });
-    assert.strictEqual(ctrl.getActiveIndex(), 0, 'Home jumps to style 0');
-    boot0.track.dispatch('keydown', { key: 'ArrowLeft' });
-    assert.strictEqual(ctrl.getActiveIndex(), 0, 'ArrowLeft clamps at 0');
-    boot0.track.dispatch('keydown', { key: 'ArrowRight' });
-    assert.strictEqual(ctrl.getActiveIndex(), 1, 'ArrowRight advances to 1');
-    boot0.track.dispatch('keydown', { key: 'End' });
-    assert.strictEqual(ctrl.getActiveIndex(), 7, 'End jumps to style 7');
-    boot0.track.dispatch('keydown', { key: 'ArrowRight' });
-    assert.strictEqual(ctrl.getActiveIndex(), 7, 'ArrowRight clamps at 7');
-
-    // 4. Verify rendering across all 8 styles executes without throwing
+    // 3. Verify rendering across all 8 styles executes without throwing
     for (let i = 0; i < 8; i++) {
         ctrl.setStyleIndex(i);
         ctrl.renderFrame(0.016);
     }
     ctrl.destroy();
 
-    // 5. Verify independent 5-second random auto-cycle timer and secondary cursor
+    // 4. Verify 5-second random auto-cycle timer and clean destroy()
     let nextRand = 0.0;
     const timerBoot = bootWithRandom(() => nextRand);
     const timerCtrl = timerBoot.api.init();
     assert.strictEqual(timerBoot.api.AUTO_CYCLE_SECONDS, 5, 'Exposes 5-second auto-cycle interval');
     assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Starts on index 0');
 
-    // Advance 2.5 seconds -> secondary cursor at ~50%, active style unchanged
+    // Advance 2.5 seconds -> active style unchanged
     timerCtrl.renderFrame(2.5);
-    const pctAtHalf = parseFloat(timerBoot.timerCursor.style.left);
-    assert.ok(pctAtHalf >= 50 && pctAtHalf < 51, `Secondary timer cursor reaches ~50% after 2.5s (got ${pctAtHalf}%)`);
     assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Style does not change before 5s');
 
-    // User interaction on primary track does NOT reset or alter the timer
-    const elapsedBeforeUser = timerCtrl.getTimerElapsed();
-    timerBoot.track.dispatch('pointerdown', { button: 0, clientX: 200, pointerId: 2 });
-    timerBoot.track.dispatch('pointerup', { pointerId: 2 });
-    timerBoot.track.dispatch('keydown', { key: 'ArrowRight' });
-    assert.strictEqual(timerCtrl.getTimerElapsed(), elapsedBeforeUser, 'User interactions do not reset timerElapsed');
-    assert.strictEqual(parseFloat(timerBoot.timerCursor.style.left), pctAtHalf, 'User interactions do not jump timerCursor');
-
     // Advance past 5s -> wraps timer, switches to pure random style (index 6) without firing analytics
-    const analyticsBeforeAuto = timerBoot.analyticsCalls.length;
     nextRand = 0.78; // floor(0.78 * 8) = 6
     timerCtrl.renderFrame(2.6);
     assert.ok(timerCtrl.getTimerElapsed() < 0.25, `Timer wraps near 0 after 5s (got ${timerCtrl.getTimerElapsed()})`);
-    assert.ok(parseFloat(timerBoot.timerCursor.style.left) < 5, 'Secondary timer cursor wraps back near 0%');
     assert.strictEqual(timerCtrl.getActiveIndex(), 6, 'Auto-cycle switches to pure random style on 5s tick');
-    assert.strictEqual(timerBoot.analyticsCalls.length, analyticsBeforeAuto, 'Auto-cycle does not fire manual analytics event');
+    assert.strictEqual(timerBoot.host.getAttribute('data-ambiance-style'), timerBoot.api.STYLES[6].id);
+    assert.strictEqual(timerBoot.analyticsCalls.length, 0, 'Auto-cycle does not fire manual analytics event');
 
-    // If user is actively dragging when 5s elapses, timer wraps cleanly without yanking activeIndex mid-drag
-    timerBoot.track.dispatch('pointerdown', { button: 0, clientX: 100, pointerId: 3 }); // drags to index 0
-    assert.strictEqual(timerCtrl.getActiveIndex(), 0);
-    nextRand = 0.99; // would be index 7
-    timerCtrl.renderFrame(5);
-    assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Does not yank activeIndex while user is dragging');
-    timerBoot.track.dispatch('pointerup', { pointerId: 3 });
-
+    const cancelledBeforeDestroy = timerBoot.cancelledRafIds.length;
     timerCtrl.destroy();
-
-    // 6. Verify spectrum slider starts hidden, appears on image click, and auto-hides 3s after interaction stops
-    const visBoot = bootWithRandom(0.0);
-    const visCtrl = visBoot.api.init();
-    assert.strictEqual(visBoot.api.SELECTOR_HIDE_DELAY_MS, 3000, 'Exposes 3-second slider hide delay');
-    assert.strictEqual(visCtrl.isSelectorVisible(), false, 'Slider starts hidden');
-    assert.strictEqual(visBoot.selector.classList.contains('is-visible'), false, 'Selector lacks is-visible initially');
-    assert.strictEqual(visBoot.selector.getAttribute('aria-hidden'), 'true', 'Selector has aria-hidden="true" initially');
-    assert.strictEqual(visBoot.track.getAttribute('tabindex'), '-1', 'Slider track is removed from tab order while hidden');
-
-    // Hovering/moving over hidden selector does not reveal it
-    visBoot.selector.dispatch('pointermove', { clientX: 150 });
-    assert.strictEqual(visCtrl.isSelectorVisible(), false, 'Hovering hidden selector does not reveal it');
-
-    // Clicking the portrait image reveals the slider
-    visBoot.image.dispatch('click');
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'Clicking portrait image reveals slider');
-    assert.strictEqual(visBoot.selector.classList.contains('is-visible'), true, 'Selector gets is-visible class');
-    assert.strictEqual(visBoot.selector.getAttribute('aria-hidden'), 'false', 'Selector sets aria-hidden="false" when visible');
-    assert.strictEqual(visBoot.track.getAttribute('tabindex'), '0', 'Slider track is focusable when visible');
-
-    // Remains visible for 2999ms, then hides at 3000ms
-    visBoot.advanceTimers(2999);
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'Slider remains visible before 3s elapses');
-    visBoot.advanceTimers(1);
-    assert.strictEqual(visCtrl.isSelectorVisible(), false, 'Slider auto-hides after 3s of inactivity');
-    assert.strictEqual(visBoot.selector.classList.contains('is-visible'), false);
-    assert.strictEqual(visBoot.selector.getAttribute('aria-hidden'), 'true');
-    assert.strictEqual(visBoot.track.getAttribute('tabindex'), '-1');
-
-    // Dragging pauses auto-hide; releasing starts a fresh 3s countdown
-    visBoot.image.dispatch('click');
-    visBoot.track.dispatch('pointerdown', { button: 0, clientX: 200, pointerId: 10 });
-    visBoot.advanceTimers(5000);
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'Slider does not hide while actively dragging');
-    visBoot.track.dispatch('pointerup', { pointerId: 10 });
-    visBoot.advanceTimers(2999);
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'Slider stays visible for 3s after drag ends');
-    visBoot.advanceTimers(1);
-    assert.strictEqual(visCtrl.isSelectorVisible(), false, 'Slider hides 3s after drag ends');
-
-    // Pointer activity and keyboard navigation reset the 3s countdown
-    visBoot.image.dispatch('click');
-    visBoot.advanceTimers(2000);
-    visBoot.selector.dispatch('pointermove', { clientX: 180 });
-    visBoot.advanceTimers(2000);
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'Pointer move on selector resets 3s countdown');
-    visBoot.track.dispatch('keydown', { key: 'ArrowRight' });
-    visBoot.advanceTimers(2999);
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'Keyboard interaction resets 3s countdown');
-    visBoot.advanceTimers(1);
-    assert.strictEqual(visCtrl.isSelectorVisible(), false, 'Slider hides 3s after keyboard interaction stops');
-
-    // destroy() cancels any pending hide timer cleanly
-    visBoot.image.dispatch('click');
-    visCtrl.destroy();
-    visBoot.advanceTimers(5000);
-    assert.strictEqual(visCtrl.isSelectorVisible(), true, 'destroy() cancels pending hide timer');
+    assert.strictEqual(timerBoot.cancelledRafIds.length, cancelledBeforeDestroy + 1, 'destroy() cancels animation frame');
 });
 
 test('index.html responsive layout, sticky portrait, and mobile spacing rules', () => {
