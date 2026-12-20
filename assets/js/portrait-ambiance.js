@@ -460,29 +460,39 @@
       var y0 = state.pad;
       var w = state.width;
       var h = state.height;
+      var totalW = w + state.pad * 2;
+      var totalH = h + state.pad * 2;
       var t = state.time;
 
+      var edgeInsetX = Math.min(w * 0.22, state.pad * 0.9);
+      var edgeInsetY = Math.min(h * 0.24, state.pad * 0.9);
+      var swayX = Math.min(w * 0.12, state.pad * 0.45);
+      var swayY = Math.min(h * 0.12, state.pad * 0.45);
+      var radialSway = state.pad * 0.16;
+
       var blobs = [
-        { bx: 0.14, by: 0.48, rx: 0.11, ry: 0.14, rad: 0.56, period: 11, phase: 0.0, peak: 0.30, color: PALETTE.green },
-        { bx: 0.36, by: 0.08, rx: 0.16, ry: 0.09, rad: 0.58, period: 13, phase: 1.4, peak: 0.33, color: PALETTE.cobalt },
-        { bx: 0.86, by: 0.34, rx: 0.10, ry: 0.15, rad: 0.54, period: 10, phase: 2.7, peak: 0.28, color: PALETTE.cobalt },
-        { bx: 0.92, by: 0.72, rx: 0.09, ry: 0.12, rad: 0.48, period: 14, phase: 4.1, peak: 0.25, color: PALETTE.terracotta },
-        { bx: 0.42, by: 0.94, rx: 0.15, ry: 0.08, rad: 0.52, period: 12, phase: 5.2, peak: 0.24, color: PALETTE.teal }
+        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 11, phase: 0.0, peak: 0.40, color: PALETTE.green },
+        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 13, phase: 1.4, peak: 0.44, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 10, phase: 2.7, peak: 0.38, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h - edgeInsetY, dx: radialSway, dy: radialSway, radScale: 1.9, period: 14, phase: 4.1, peak: 0.34, color: PALETTE.terracotta },
+        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 12, phase: 5.2, peak: 0.34, color: PALETTE.teal }
       ];
 
-      var baseDim = Math.max(w, h);
       for (var i = 0; i < blobs.length; i++) {
         var b = blobs[i];
         var angle = (t / b.period) * Math.PI * 2 + b.phase;
-        var cx = x0 + (b.bx + Math.sin(angle) * b.rx) * w;
-        var cy = y0 + (b.by + Math.cos(angle * 0.85) * b.ry) * h;
-        var radius = baseDim * b.rad;
-        var breath = 0.84 + 0.16 * Math.sin(angle * 1.3);
+        var cx = b.cxBase + Math.sin(angle) * b.dx;
+        var cy = b.cyBase + Math.cos(angle * 0.85) * b.dy;
+        var maxSafeRadius = Math.max(24, Math.min(cx, cy, totalW - cx, totalH - cy) - 2);
+        var radius = Math.min(state.pad * b.radScale, maxSafeRadius);
+        var breath = 0.86 + 0.14 * Math.sin(angle * 1.3);
         var peak = b.peak * breath * alpha;
 
         var grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
         grad.addColorStop(0, 'rgba(' + b.color + ', ' + peak.toFixed(4) + ')');
-        grad.addColorStop(0.55, 'rgba(' + b.color + ', ' + (peak * 0.38).toFixed(4) + ')');
+        grad.addColorStop(0.45, 'rgba(' + b.color + ', ' + (peak * 0.68).toFixed(4) + ')');
+        grad.addColorStop(0.70, 'rgba(' + b.color + ', ' + (peak * 0.24).toFixed(4) + ')');
+        grad.addColorStop(0.88, 'rgba(' + b.color + ', ' + (peak * 0.05).toFixed(4) + ')');
         grad.addColorStop(1, 'rgba(' + b.color + ', 0)');
 
         ctx.fillStyle = grad;

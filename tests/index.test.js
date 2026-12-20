@@ -121,15 +121,29 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('src="./assets/js/analytics.js"'), 'Includes shared analytics script');
     assert.ok(htmlContent.includes('data-analytics-event="resume_download"'), 'Tracks resume downloads');
 
-    // Sticky top navigation, Projects dropdown, Résumé CTA, mobile drawer, and labeled Option A chips
+    // Sticky top navigation, left page switcher, Projects dropdown, Résumé CTA, and labeled Option A chips
     assert.ok(htmlContent.includes('<nav class="topnav" aria-label="Site">'), 'Homepage has sticky site top navigation');
-    assert.ok(htmlContent.includes('data-analytics-label="Nav Home"'), 'Topnav includes Home tab');
-    assert.ok(htmlContent.includes('data-analytics-label="Nav Production"'), 'Topnav includes Production tab');
-    assert.ok(htmlContent.includes('data-analytics-label="Nav DJing"'), 'Topnav includes DJing tab');
+    assert.ok(htmlContent.includes('class="nav-switcher" data-nav-dropdown'), 'Homepage topnav includes standardized page switcher dropdown');
+    assert.ok(!htmlContent.includes('id="home-mobile-menu"'), 'Homepage removes legacy mobile-only drawer in favor of unified page switcher');
+    assert.ok(!htmlContent.includes('data-analytics-label="Nav Home"'), 'Homepage right-side topnav omits redundant Home link');
+    assert.ok(!htmlContent.includes('data-analytics-label="Nav Production"'), 'Homepage right-side topnav omits redundant Production link');
+    assert.ok(!htmlContent.includes('data-analytics-label="Nav DJing"'), 'Homepage right-side topnav omits redundant DJing link');
     assert.ok(!htmlContent.includes('data-analytics-label="Nav Raas / Garba"'), 'Topnav omits Raas / Garba tab');
-    assert.ok(!htmlContent.includes('data-analytics-label="Nav Mobile Raas / Garba"'), 'Mobile nav drawer omits Raas / Garba link');
     assert.ok(htmlContent.includes('data-analytics-label="Nav Resume PDF"'), 'Topnav includes Résumé CTA');
-    assert.ok(htmlContent.includes('id="home-mobile-menu"'), 'Topnav includes mobile Pages drawer');
+
+    const homeSwitcherMatch = htmlContent.match(/id="home-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
+    assert.ok(homeSwitcherMatch, 'Matches Home Switch Page section');
+    assert.ok(homeSwitcherMatch[0].includes('data-analytics-label="Switcher Home"'), 'Home switcher includes Home item');
+    assert.ok(homeSwitcherMatch[0].includes('data-analytics-label="Switcher Production"'), 'Home switcher includes Production item');
+    assert.ok(homeSwitcherMatch[0].includes('data-analytics-label="Switcher DJing"'), 'Home switcher includes DJing item');
+    assert.ok(!homeSwitcherMatch[0].includes('/raas/'), 'Home switcher omits unlisted Raas page');
+    assert.ok(!homeSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'Home switcher omits / path');
+    assert.ok(!homeSwitcherMatch[0].includes('<span class="nav-switcher-path">/production/</span>'), 'Home switcher omits /production/ path');
+    assert.ok(!homeSwitcherMatch[0].includes('<span class="nav-switcher-path">/dj/</span>'), 'Home switcher omits /dj/ path');
+    assert.ok(homeSwitcherMatch[0].includes('<span class="nav-switcher-path">Current</span>'), 'Home switcher marks Home as Current');
+    assert.ok(homeSwitcherMatch[0].includes('data-analytics-label="Switcher Resume PDF"'), 'Home switcher includes Résumé PDF link');
+    assert.ok(homeSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'Home switcher keeps PDF indicator');
+
     assert.ok(!htmlContent.includes('topnav-brand-name'), 'Homepage topnav brand omits full text name');
     assert.ok(htmlContent.includes('<img src="./assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">'), 'Homepage topnav brand includes RovA logo');
     assert.ok(htmlContent.includes('<img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">'), 'Homepage topnav brand includes hand signature');
@@ -168,11 +182,9 @@ test('index.html structure and content', () => {
     assert.strictEqual((dropdownMatch[0].match(/<span class="nav-dropdown-arrow">&nearr;<\/span>/g) || []).length, 3, 'All 3 projects in dropdown use diagonal up-right arrow');
     assert.ok(dropdownMatch[0].includes('<span class="nav-dropdown-sub">Spotify utilities</span>'), 'SpotKit dropdown subtitle is simplified to Spotify utilities');
     assert.ok(!dropdownMatch[0].includes('/SpotKit/</span>'), 'SpotKit dropdown subtitle omits /SpotKit/ path');
-    assert.match(htmlContent, /data-analytics-label="Nav Mobile SpotKit"[\s\S]*?<span class="mobile-drawer-path">&nearr;<\/span>/, 'Mobile drawer SpotKit link uses diagonal up-right arrow');
-    assert.match(htmlContent, /data-analytics-label="Nav Mobile Production"[\s\S]*?<span class="mobile-drawer-path">&rarr;<\/span>/, 'Mobile drawer Production link omits /production/ path');
-    assert.match(htmlContent, /data-analytics-label="Nav Mobile DJing"[\s\S]*?<span class="mobile-drawer-path">&rarr;<\/span>/, 'Mobile drawer DJing link omits /dj/ path');
-    assert.ok(!htmlContent.includes('<span class="mobile-drawer-path">/production/'), 'Mobile drawer omits /production/ path text');
-    assert.ok(!htmlContent.includes('<span class="mobile-drawer-path">/dj/'), 'Mobile drawer omits /dj/ path text');
+    assert.match(htmlContent, /data-analytics-label="Nav Mobile FuzzArchives"[\s\S]*?<span class="nav-switcher-path">&nearr;<\/span>/, 'Switcher mobile section FuzzArchives link uses diagonal up-right arrow');
+    assert.match(htmlContent, /data-analytics-label="Nav Mobile SpotKit"[\s\S]*?<span class="nav-switcher-path">&nearr;<\/span>/, 'Switcher mobile section SpotKit link uses diagonal up-right arrow');
+    assert.match(htmlContent, /data-analytics-label="Nav Mobile Beli Ranking Normalization"[\s\S]*?<span class="nav-switcher-path">&nearr;<\/span>/, 'Switcher mobile section Beli Normalization link uses diagonal up-right arrow');
     assert.match(htmlContent, /data-analytics-label="SpotKit"[\s\S]*?<span class="pill-arrow" aria-hidden="true">&nearr;<\/span>/, 'Main Projects SpotKit pill uses diagonal up-right arrow');
     assert.strictEqual((htmlContent.match(/href="\/SpotKit\/" target="_blank" rel="noopener noreferrer"/g) || []).length, 3, 'All SpotKit links open in a new tab');
 
@@ -4622,6 +4634,114 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
     assert.strictEqual(timerBoot.cancelledRafIds.length, cancelledBeforeDestroy + 1, 'destroy() cancels animation frame');
 });
 
+test('portrait ambiance ambilight-bleed feathers within canvas bounds without rectangular clipping', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runAmbilightAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const gradients = [];
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        canvas.getContext = () => ({
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {},
+            closePath() {},
+            moveTo() {},
+            lineTo() {},
+            arc() {},
+            arcTo() {},
+            fill() {},
+            stroke() {},
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient(x0, y0, r0, x1, y1, r1) {
+                const entry = { x0, y0, r0, x1, y1, r1, stops: [] };
+                gradients.push(entry);
+                return {
+                    addColorStop(offset, color) {
+                        entry.stops.push({ offset, color });
+                    },
+                };
+            },
+        });
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.4 => floor(0.4 * 8) = 3 ('ambilight-bleed')
+            Math: Object.create(Math, { random: { value: () => 0.4 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'ambilight-bleed');
+
+        gradients.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.renderFrame(1.5);
+        ctrl.renderFrame(3.0);
+        ctrl.destroy();
+
+        assert.strictEqual(gradients.length, 15, `Draws 5 blobs per frame across 3 frames (${w}x${h}, pad=${pad})`);
+        for (const g of gradients) {
+            assert.ok(g.x1 - g.r1 >= 0, `Left edge stays inside canvas (${g.x1} - ${g.r1} >= 0)`);
+            assert.ok(g.y1 - g.r1 >= 0, `Top edge stays inside canvas (${g.y1} - ${g.r1} >= 0)`);
+            assert.ok(g.x1 + g.r1 <= totalW, `Right edge stays inside canvas (${g.x1} + ${g.r1} <= ${totalW})`);
+            assert.ok(g.y1 + g.r1 <= totalH, `Bottom edge stays inside canvas (${g.y1} + ${g.r1} <= ${totalH})`);
+            assert.ok(g.stops.length >= 4, 'Uses multi-stop smooth feathering');
+            const lastStop = g.stops[g.stops.length - 1];
+            assert.strictEqual(lastStop.offset, 1, 'Final stop reaches offset 1');
+            assert.ok(lastStop.color.endsWith(', 0)'), `Final stop fades completely to 0 alpha (${lastStop.color})`);
+        }
+    }
+
+    // Desktop (pad=64) and mobile (pad=32)
+    runAmbilightAtSize(400, 267, 64);
+    runAmbilightAtSize(340, 227, 32);
+});
+
 test('index.html responsive layout, sticky portrait, and mobile spacing rules', () => {
     const htmlPath = path.join(__dirname, '..', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');
@@ -4646,8 +4766,8 @@ test('index.html responsive layout, sticky portrait, and mobile spacing rules', 
     assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.left-column\s*\{[^}]*flex:\s*none;/, '.left-column resets flex: none at <= 820px');
     assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.right-column\s*\{[^}]*flex:\s*none;[^}]*padding:\s*0;/, '.right-column resets flex: none and padding: 0 at <= 820px');
 
-    // Mobile drawer overlays cleanly without pushing page content
-    assert.match(css, /\.topnav-mobile-drawer\s*\{[^}]*position:\s*absolute;[^}]*overflow-y:\s*auto;/, '.topnav-mobile-drawer uses position: absolute and overflow-y: auto');
+    // Switcher menu overlays cleanly and scrolls within viewport
+    assert.match(css, /\.nav-switcher-menu\s*\{[^}]*position:\s*absolute;[^}]*overflow-y:\s*auto;/, '.nav-switcher-menu uses position: absolute and overflow-y: auto');
 
     // Media queries appear in descending order: 1024px -> 820px -> 560px
     const idx1024 = css.indexOf('@media (max-width: 1024px)');
@@ -5349,4 +5469,46 @@ test('assets/js/site-player.js SiteRouter syncHeadMeta updates og:* and twitter:
     const addedAlt = head.children.find((el) => el.getAttribute('property') === 'og:image:alt');
     assert.ok(addedAlt, 'Creates missing og:image:alt tag on target page');
     assert.strictEqual(addedAlt.getAttribute('content'), 'Raas All Stars XII - XV mixing archive', 'Sets content on newly created og:image:alt tag');
+});
+
+test('all 4 pages standardize topnav width, padding, border, and left page switcher', () => {
+    const homeHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const prodHtml = fs.readFileSync(path.join(__dirname, '..', 'production', 'index.html'), 'utf8');
+    const djHtml = fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8');
+    const raasHtml = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+    const portfolioCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+
+    for (const [label, cssSource] of [
+        ['index.html', homeHtml],
+        ['assets/css/portfolio.css', portfolioCss],
+        ['raas/index.html', raasHtml],
+    ]) {
+        assert.match(
+            cssSource,
+            /\.topnav\s*\{[^}]*width:\s*100%;[^}]*border-bottom:\s*1px solid transparent;/,
+            `${label} .topnav uses consistent full width and transparent bottom border`
+        );
+        assert.match(
+            cssSource,
+            /\.topnav-inner\s*\{[^}]*max-width:\s*920px;[^}]*padding:\s*10px 20px;/,
+            `${label} .topnav-inner uses standardized 920px width and 10px 20px padding`
+        );
+        assert.match(
+            cssSource,
+            /\.nav-switcher-menu\s*\{[^}]*overflow-y:\s*auto;/,
+            `${label} .nav-switcher-menu supports viewport overflow scrolling`
+        );
+    }
+
+    for (const [label, pageHtml] of [
+        ['index.html', homeHtml],
+        ['production/index.html', prodHtml],
+        ['dj/index.html', djHtml],
+        ['raas/index.html', raasHtml],
+    ]) {
+        assert.ok(
+            pageHtml.includes('class="topnav-brand"') && pageHtml.includes('class="nav-switcher" data-nav-dropdown'),
+            `${label} renders standardized left-half brand pill and page switcher`
+        );
+    }
 });

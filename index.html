@@ -164,22 +164,21 @@
       top: 0;
       z-index: 50;
       width: 100%;
-      background-color: rgba(245, 245, 245, 0.9);
+      background-color: rgba(245, 245, 245, 0.88);
       -webkit-backdrop-filter: saturate(160%) blur(10px);
       backdrop-filter: saturate(160%) blur(10px);
-      border-bottom: 1px solid #e4e4e4;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.2s;
     }
 
     .topnav.scrolled {
-      border-bottom-color: #d4d4d4;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+      border-bottom-color: #ddd;
     }
 
     .topnav-inner {
-      max-width: 1120px;
+      max-width: 920px;
       margin: 0 auto;
-      padding: 10px 24px;
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       gap: 20px;
@@ -403,14 +402,12 @@
       opacity: 0.85;
     }
 
-    .topnav-mobile-actions {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      margin-left: auto;
+    .nav-switcher {
+      position: relative;
+      flex-shrink: 0;
     }
 
-    .topnav-mobile-toggle {
+    .nav-switcher-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -418,93 +415,138 @@
       border-radius: 999px;
       border: 1px solid #ccc;
       background: #fff;
-      color: #111;
+      color: #000;
       font-family: inherit;
       font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
       white-space: nowrap;
-      flex-shrink: 0;
     }
 
-    .topnav-mobile-drawer {
+    .nav-switcher-btn:hover,
+    .nav-switcher.is-open .nav-switcher-btn {
+      border-color: #006778;
+      color: #006778;
+    }
+
+    .nav-switcher-chevron {
+      width: 13px;
+      height: 13px;
+      transition: transform 0.18s ease;
+    }
+
+    .nav-switcher-btn[aria-expanded="true"] .nav-switcher-chevron {
+      transform: rotate(180deg);
+    }
+
+    .nav-switcher-menu {
       position: absolute;
-      left: 16px;
-      right: 16px;
+      left: 0;
       top: calc(100% + 8px);
-      max-width: 1120px;
-      margin: 0 auto;
+      width: 240px;
+      max-width: calc(100vw - 24px);
       max-height: calc(100vh - 72px);
       max-height: calc(100dvh - 72px);
       overflow-y: auto;
-      padding: 10px;
       background: #fff;
-      border: 1px solid #d8d8d8;
+      border: 1px solid #d6d6d6;
       border-radius: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.12);
+      padding: 6px;
       z-index: 60;
     }
 
-    .topnav-mobile-drawer[hidden] {
+    .nav-switcher-menu[hidden] {
       display: none;
     }
 
-    .mobile-drawer-label {
+    .nav-switcher-label {
+      padding: 4px 8px;
       font-size: 0.65rem;
       text-transform: uppercase;
       letter-spacing: 0.1em;
       color: #666;
-      padding: 4px 8px;
     }
 
-    .mobile-drawer-divider {
-      height: 1px;
-      background: #ececec;
-      margin: 6px 0;
-    }
-
-    .mobile-drawer-link {
+    .nav-switcher-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 7px 10px;
       border-radius: 8px;
       text-decoration: none;
-      color: #111;
-      font-size: 0.8rem;
+      color: #000;
+      font-size: 0.78rem;
+      transition: background-color 0.15s ease;
     }
 
-    .mobile-drawer-link:hover {
+    .nav-switcher-item:hover {
       background: #fff5f7;
     }
 
-    .mobile-drawer-link.is-project:hover {
-      background: #eef7f8;
-    }
-
-    .mobile-drawer-left {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+    .nav-switcher-item.is-current {
+      background: #fff5f7;
+      color: #dc143c;
       font-weight: bold;
     }
 
-    .mobile-drawer-left i,
-    .mobile-drawer-left svg {
-      width: 15px;
-      height: 15px;
-      color: #dc143c;
-      fill: currentColor;
+    .nav-switcher-path {
+      font-size: 0.7rem;
+      color: #666;
     }
 
-    .mobile-drawer-link.is-project .mobile-drawer-left i,
-    .mobile-drawer-link.is-project .mobile-drawer-left svg,
-    .mobile-drawer-link.is-project .mobile-drawer-left .icon-fuzzarchives {
+    .nav-switcher-item.is-current .nav-switcher-path {
+      color: #dc143c;
+    }
+
+    .nav-switcher-divider {
+      height: 1px;
+      background: #ececec;
+      margin: 6px 0;
+    }
+
+    .nav-switcher-resume {
+      color: #dc143c;
+      font-weight: bold;
+    }
+
+    .nav-switcher-left,
+    .nav-switcher-resume-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-switcher-icon {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #dc143c;
+      font-size: 0.88rem;
+    }
+
+    .nav-switcher-icon svg {
+      width: 15px;
+      height: 15px;
+      fill: currentColor;
+      display: block;
+    }
+
+    .nav-switcher-item.is-project:hover {
+      background: #e8f4f6;
+    }
+
+    .nav-switcher-item.is-project .nav-switcher-icon,
+    .nav-switcher-item.is-project .nav-switcher-path {
       color: #006778;
     }
 
-    .mobile-drawer-left .icon-fuzzarchives {
+    .nav-switcher-icon .icon-fuzzarchives {
       width: 15px;
       height: 16px;
       display: block;
@@ -519,13 +561,8 @@
       mask-position: 50% 22%;
     }
 
-    .mobile-drawer-path {
-      font-size: 0.72rem;
-      color: #777;
-    }
-
-    .mobile-drawer-link.is-project .mobile-drawer-path {
-      color: #006778;
+    .nav-switcher-mobile-sections {
+      display: none;
     }
 
     .main-wrap {
@@ -959,13 +996,16 @@
         gap: 12px;
       }
 
-      .topnav-links,
-      .topnav-cta-desktop {
+      .topnav-links {
         display: none;
       }
 
-      .topnav-mobile-actions {
-        display: flex;
+      .topnav-cta {
+        margin-left: auto;
+      }
+
+      .nav-switcher-mobile-sections {
+        display: block;
       }
 
       .main-wrap {
@@ -1049,30 +1089,17 @@
         display: none;
       }
 
-      .topnav-mobile-actions {
-        gap: 6px;
+      .nav-switcher-btn {
+        padding: 4px 9px;
+        font-size: 0.68rem;
+        gap: 4px;
       }
 
       .topnav-cta {
         padding: 5px 10px;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         letter-spacing: 0.05em;
         gap: 5px;
-      }
-
-      .topnav-mobile-toggle {
-        padding: 5px 10px;
-        font-size: 0.72rem;
-        letter-spacing: 0.05em;
-        gap: 5px;
-      }
-
-      .topnav-mobile-drawer {
-        left: 14px;
-        right: 14px;
-        top: calc(100% + 6px);
-        max-height: calc(100vh - 60px);
-        max-height: calc(100dvh - 60px);
       }
 
       .main-wrap {
@@ -1111,20 +1138,64 @@
         <span class="topnav-brand-dot" aria-hidden="true">&bull;</span>
         <img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">
       </a>
+      <div class="nav-switcher" data-nav-dropdown>
+        <button type="button" class="nav-switcher-btn" data-nav-dropdown-toggle aria-expanded="false" aria-controls="home-page-switcher">
+          <span>Home</span>
+          <svg class="nav-switcher-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <div id="home-page-switcher" class="nav-switcher-menu" data-nav-dropdown-menu hidden>
+          <div class="nav-switcher-label">Switch Page</div>
+          <a class="nav-switcher-item is-current" href="./" aria-current="page"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Home">
+            <span class="nav-switcher-left"><span class="nav-switcher-icon" aria-hidden="true"><i class="fa fa-home"></i></span><span>Home</span></span>
+            <span class="nav-switcher-path">Current</span>
+          </a>
+          <a class="nav-switcher-item" href="/production/"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher Production">
+            <span class="nav-switcher-left"><span class="nav-switcher-icon" aria-hidden="true"><i class="fa fa-microphone"></i></span><span>Production</span></span>
+          </a>
+          <a class="nav-switcher-item" href="/dj/"
+            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Switcher DJing">
+            <span class="nav-switcher-left"><span class="nav-switcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0zM4.9 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM14.6 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0zM16.5 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM10.6 7.5h0.9v6h-0.9zM12.5 7.5h0.9v6h-0.9zM10 15.4h4v1h-4z" /></svg></span><span>DJing</span></span>
+          </a>
+          <div class="nav-switcher-divider"></div>
+          <a class="nav-switcher-item nav-switcher-resume" href="resume.pdf" target="_blank" rel="noopener noreferrer"
+            data-analytics-event="resume_download" data-analytics-category="navigation" data-analytics-label="Switcher Resume PDF">
+            <span class="nav-switcher-resume-left"><span class="nav-switcher-icon" aria-hidden="true"><i class="fa fa-file-text-o"></i></span><span>R&eacute;sum&eacute;</span></span>
+            <span class="nav-switcher-path">PDF &nearr;</span>
+          </a>
+          <div class="nav-switcher-mobile-sections">
+            <div class="nav-switcher-divider"></div>
+            <div class="nav-switcher-label">Code Projects</div>
+            <a class="nav-switcher-item is-project" href="https://fuzzarchives.net" target="_blank" rel="noopener noreferrer"
+              data-analytics-event="fuzzarchives_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile FuzzArchives" data-analytics-status="live">
+              <span class="nav-switcher-left"><span class="nav-switcher-icon" aria-hidden="true"><span class="icon-fuzzarchives"></span></span><span>FuzzArchives</span></span>
+              <span class="nav-switcher-path">&nearr;</span>
+            </a>
+            <a class="nav-switcher-item is-project" href="/SpotKit/" target="_blank" rel="noopener noreferrer"
+              data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile SpotKit" data-analytics-status="live">
+              <span class="nav-switcher-left"><span class="nav-switcher-icon" aria-hidden="true"><i class="fa fa-music"></i></span><span>SpotKit</span></span>
+              <span class="nav-switcher-path">&nearr;</span>
+            </a>
+            <a class="nav-switcher-item is-project" href="https://rohanvarshney.github.io/beli-ranking-normalization/" target="_blank" rel="noopener noreferrer"
+              data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile Beli Ranking Normalization" data-analytics-status="live">
+              <span class="nav-switcher-left">
+                <span class="nav-switcher-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path fill-rule="evenodd" d="M2 18c2.6 0 4.2-.8 5.6-3.7C9 11.4 10.2 5 12 5s3 6.4 4.4 9.3C17.8 17.2 19.4 18 22 18v2H2v-2zm9.25-11h1.5v2h-1.5V7zm0 3.5h1.5v2h-1.5v-2zm0 3.5h1.5v2h-1.5v-2z" />
+                  </svg>
+                </span>
+                <span>Beli Normalization</span>
+              </span>
+              <span class="nav-switcher-path">&nearr;</span>
+            </a>
+          </div>
+        </div>
+      </div>
 
       <ul class="topnav-links">
-        <li>
-          <a href="./" class="active" aria-current="page"
-            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Home">Home</a>
-        </li>
-        <li>
-          <a href="/production/"
-            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Production">Production</a>
-        </li>
-        <li>
-          <a href="/dj/"
-            data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav DJing">DJing</a>
-        </li>
         <li class="nav-dropdown" data-nav-dropdown>
           <button type="button" class="nav-dropdown-trigger" data-nav-dropdown-toggle aria-expanded="false" aria-controls="home-projects-menu">
             <span>Projects</span>
@@ -1165,7 +1236,7 @@
         </li>
       </ul>
 
-      <a class="topnav-cta topnav-cta-desktop" href="resume.pdf" target="_blank" rel="noopener noreferrer"
+      <a class="topnav-cta" href="resume.pdf" target="_blank" rel="noopener noreferrer"
         data-analytics-event="resume_download" data-analytics-category="navigation" data-analytics-label="Nav Resume PDF">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -1176,64 +1247,6 @@
         </svg>
         <span>R&eacute;sum&eacute;</span>
         <span class="topnav-cta-arrow" aria-hidden="true">&nearr;</span>
-      </a>
-
-      <div class="topnav-mobile-actions">
-        <a class="topnav-cta" href="resume.pdf" target="_blank" rel="noopener noreferrer"
-          data-analytics-event="resume_download" data-analytics-category="navigation" data-analytics-label="Mobile Nav Resume PDF">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="8" y1="13" x2="16" y2="13" />
-            <line x1="8" y1="17" x2="13" y2="17" />
-          </svg>
-          <span>R&eacute;sum&eacute;</span>
-        </a>
-        <button type="button" class="topnav-mobile-toggle" data-mobile-nav-toggle aria-expanded="false" aria-controls="home-mobile-menu">
-          <i class="fa fa-bars" aria-hidden="true"></i>
-          <span>Pages</span>
-        </button>
-      </div>
-    </div>
-
-    <div id="home-mobile-menu" class="topnav-mobile-drawer" hidden>
-      <div class="mobile-drawer-label">Portfolio Pages</div>
-      <a class="mobile-drawer-link" href="/production/"
-        data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile Production">
-        <span class="mobile-drawer-left"><i class="fa fa-microphone" aria-hidden="true"></i> Production</span>
-        <span class="mobile-drawer-path">&rarr;</span>
-      </a>
-      <a class="mobile-drawer-link" href="/dj/"
-        data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile DJing">
-        <span class="mobile-drawer-left">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill-rule="evenodd" d="M3 5h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0zM4.9 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM14.6 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0zM16.5 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM10.6 7.5h0.9v6h-0.9zM12.5 7.5h0.9v6h-0.9zM10 15.4h4v1h-4z" />
-          </svg>
-          DJing
-        </span>
-        <span class="mobile-drawer-path">&rarr;</span>
-      </a>
-      <div class="mobile-drawer-divider"></div>
-      <div class="mobile-drawer-label">Code Projects</div>
-      <a class="mobile-drawer-link is-project" href="https://fuzzarchives.net" target="_blank" rel="noopener noreferrer"
-        data-analytics-event="fuzzarchives_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile FuzzArchives" data-analytics-status="live">
-        <span class="mobile-drawer-left"><span class="icon-fuzzarchives" aria-hidden="true"></span> FuzzArchives</span>
-        <span class="mobile-drawer-path">&nearr;</span>
-      </a>
-      <a class="mobile-drawer-link is-project" href="/SpotKit/" target="_blank" rel="noopener noreferrer"
-        data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile SpotKit" data-analytics-status="live">
-        <span class="mobile-drawer-left"><i class="fa fa-music" aria-hidden="true"></i> SpotKit</span>
-        <span class="mobile-drawer-path">&nearr;</span>
-      </a>
-      <a class="mobile-drawer-link is-project" href="https://rohanvarshney.github.io/beli-ranking-normalization/" target="_blank" rel="noopener noreferrer"
-        data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Mobile Beli Ranking Normalization" data-analytics-status="live">
-        <span class="mobile-drawer-left">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill-rule="evenodd" d="M2 18c2.6 0 4.2-.8 5.6-3.7C9 11.4 10.2 5 12 5s3 6.4 4.4 9.3C17.8 17.2 19.4 18 22 18v2H2v-2zm9.25-11h1.5v2h-1.5V7zm0 3.5h1.5v2h-1.5v-2zm0 3.5h1.5v2h-1.5v-2z" />
-          </svg>
-          Beli Normalization
-        </span>
-        <span class="mobile-drawer-path">&nearr;</span>
       </a>
     </div>
   </nav>
@@ -1447,8 +1460,6 @@
       }
 
       var dropdowns = document.querySelectorAll('[data-nav-dropdown]');
-      var mobileToggle = document.querySelector('[data-mobile-nav-toggle]');
-      var mobileMenu = document.getElementById('home-mobile-menu');
 
       function setDropdownOpen(dropdown, isOpen) {
         var trigger = dropdown.querySelector('[data-nav-dropdown-toggle]');
@@ -1459,14 +1470,6 @@
         trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         menu.hidden = !isOpen;
         dropdown.classList.toggle('is-open', isOpen);
-      }
-
-      function setMobileOpen(isOpen) {
-        if (!mobileToggle || !mobileMenu) {
-          return;
-        }
-        mobileToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        mobileMenu.hidden = !isOpen;
       }
 
       dropdowns.forEach(function (dropdown) {
@@ -1483,7 +1486,6 @@
               setDropdownOpen(other, false);
             }
           });
-          setMobileOpen(false);
           setDropdownOpen(dropdown, nextState);
         });
         menu.querySelectorAll('a[href]').forEach(function (link) {
@@ -1493,31 +1495,12 @@
         });
       });
 
-      if (mobileToggle && mobileMenu) {
-        mobileToggle.addEventListener('click', function (event) {
-          event.stopPropagation();
-          var nextState = mobileMenu.hidden;
-          dropdowns.forEach(function (dropdown) {
-            setDropdownOpen(dropdown, false);
-          });
-          setMobileOpen(nextState);
-        });
-        mobileMenu.querySelectorAll('a[href]').forEach(function (link) {
-          link.addEventListener('click', function () {
-            setMobileOpen(false);
-          });
-        });
-      }
-
       var onDocClick = function (event) {
         dropdowns.forEach(function (dropdown) {
           if (!dropdown.contains(event.target)) {
             setDropdownOpen(dropdown, false);
           }
         });
-        if (mobileToggle && mobileMenu && !mobileMenu.contains(event.target) && !mobileToggle.contains(event.target)) {
-          setMobileOpen(false);
-        }
       };
 
       var onDocKeydown = function (event) {
@@ -1534,12 +1517,6 @@
             }
           }
         });
-        if (mobileMenu && !mobileMenu.hidden) {
-          setMobileOpen(false);
-          if (mobileToggle) {
-            mobileToggle.focus();
-          }
-        }
       };
 
       document.addEventListener('click', onDocClick);
