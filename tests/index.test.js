@@ -5196,3 +5196,157 @@ test('assets/js/site-player.js SiteRouter intercepts internal links, preserves a
     assert.strictEqual(gtagCalls.length, 1, 'Sends GA4 page_view');
     assert.strictEqual(gtagCalls[0].name, 'page_view', 'Event name is page_view');
 });
+
+test('assets/js/site-player.js SiteRouter syncHeadMeta updates og:* and twitter:* tags on soft navigation', async () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    function makeMetaEl(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        return {
+            tagName: tag.toUpperCase(),
+            attributes: Object.keys(attrMap).map((name) => ({ name, value: attrMap[name] })),
+            children: [],
+            childNodes: [],
+            style: {},
+            parentNode: null,
+            classList: {
+                _set: new Set(),
+                add(c) { this._set.add(c); },
+                remove(c) { this._set.delete(c); },
+                contains(c) { return this._set.has(c); },
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            insertBefore(child, ref) {
+                child.parentNode = this;
+                const idx = this.children.indexOf(ref);
+                if (idx === -1) this.children.push(child);
+                else this.children.splice(idx, 0, child);
+                this.childNodes = this.children;
+                return child;
+            },
+            addEventListener() {},
+            querySelectorAll(sel) {
+                if (sel === 'meta[property^="og:"], meta[name^="twitter:"]') {
+                    return this.children.filter((c) => {
+                        if (c.tagName !== 'META') return false;
+                        const prop = c.getAttribute('property') || '';
+                        const name = c.getAttribute('name') || '';
+                        return prop.startsWith('og:') || name.startsWith('twitter:');
+                    });
+                }
+                return [];
+            },
+        };
+    }
+
+    const head = makeMetaEl('head');
+    const curDesc = makeMetaEl('meta', { name: 'description', content: 'Home description' });
+    const curCanon = makeMetaEl('link', { rel: 'canonical', href: 'https://rohanvarshney.github.io/' });
+    const curOgTitle = makeMetaEl('meta', { property: 'og:title', content: 'Rohan Varshney — Senior Software Engineer at Lyft | ROVA' });
+    const curOgUrl = makeMetaEl('meta', { property: 'og:url', content: 'https://rohanvarshney.github.io/' });
+    const curOgImage = makeMetaEl('meta', { property: 'og:image', content: 'https://rohanvarshney.github.io/assets/img/og-home.jpg' });
+    const curTwitterImage = makeMetaEl('meta', { name: 'twitter:image', content: 'https://rohanvarshney.github.io/assets/img/og-home.jpg' });
+    const staleOgVideo = makeMetaEl('meta', { property: 'og:video', content: 'https://rohanvarshney.github.io/stale.mp4' });
+    [curDesc, curCanon, curOgTitle, curOgUrl, curOgImage, curTwitterImage, staleOgVideo].forEach((el) => head.appendChild(el));
+
+    const body = makeMetaEl('body');
+    const playerBar = makeMetaEl('aside', { id: 'site-player-bar', 'data-site-player-root': 'true' });
+    body.appendChild(playerBar);
+
+    const mockDoc = {
+        readyState: 'loading',
+        title: 'Rohan Varshney — Senior Software Engineer at Lyft | ROVA',
+        head,
+        body,
+        documentElement: { style: { scrollBehavior: 'smooth' } },
+        createElement: (tag) => makeMetaEl(tag),
+        importNode: (node) => node,
+        getElementById: (id) => (id === 'site-player-bar' ? playerBar : null),
+        querySelector: (sel) => {
+            if (sel === 'meta[name="description"]') return curDesc;
+            if (sel === 'link[rel="canonical"]') return curCanon;
+            return null;
+        },
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+    };
+
+    const nextHead = makeMetaEl('head');
+    const nextDesc = makeMetaEl('meta', { name: 'description', content: 'Raas & Garba mixing portfolio' });
+    const nextCanon = makeMetaEl('link', { rel: 'canonical', href: 'https://rohanvarshney.github.io/raas/' });
+    const nextOgTitle = makeMetaEl('meta', { property: 'og:title', content: 'Raas All Stars XII - XV | Rohan Varshney (ROVA)' });
+    const nextOgUrl = makeMetaEl('meta', { property: 'og:url', content: 'https://rohanvarshney.github.io/raas/' });
+    const nextOgImage = makeMetaEl('meta', { property: 'og:image', content: 'https://rohanvarshney.github.io/assets/img/og-raas.jpg' });
+    const nextOgImageAlt = makeMetaEl('meta', { property: 'og:image:alt', content: 'Raas All Stars XII - XV mixing archive' });
+    const nextTwitterImage = makeMetaEl('meta', { name: 'twitter:image', content: 'https://rohanvarshney.github.io/assets/img/og-raas.jpg' });
+    [nextDesc, nextCanon, nextOgTitle, nextOgUrl, nextOgImage, nextOgImageAlt, nextTwitterImage].forEach((el) => nextHead.appendChild(el));
+
+    const nextBody = makeMetaEl('body');
+    nextBody.appendChild(makeMetaEl('main', { id: 'raas-main' }));
+
+    const nextDoc = {
+        title: 'Raas All Stars XII - XV | Rohan Varshney',
+        head: nextHead,
+        body: nextBody,
+        querySelector: (sel) => {
+            if (sel === 'meta[name="description"]') return nextDesc;
+            if (sel === 'link[rel="canonical"]') return nextCanon;
+            return null;
+        },
+        querySelectorAll: () => [],
+    };
+
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        location: new URL('https://rohanvarshney.github.io/'),
+        history: {
+            pushState(st, title, url) {
+                sandbox.location = new URL(url, 'https://rohanvarshney.github.io/');
+            },
+        },
+        fetch: async () => ({
+            ok: true,
+            headers: { get: () => 'text/html; charset=utf-8' },
+            text: async () => '<html></html>',
+        }),
+        DOMParser: class {
+            parseFromString() { return nextDoc; }
+        },
+        URL,
+        setTimeout,
+        clearTimeout,
+        scrollTo: () => {},
+    };
+    sandbox.window = sandbox;
+
+    vm.runInNewContext(sitePlayerJs, sandbox);
+    await sandbox.SiteRouter.navigate('https://rohanvarshney.github.io/raas/', { pushState: true });
+
+    assert.strictEqual(curDesc.getAttribute('content'), 'Raas & Garba mixing portfolio', 'Updates meta description');
+    assert.strictEqual(curCanon.getAttribute('href'), 'https://rohanvarshney.github.io/raas/', 'Updates canonical link');
+    assert.strictEqual(curOgTitle.getAttribute('content'), 'Raas All Stars XII - XV | Rohan Varshney (ROVA)', 'Updates og:title');
+    assert.strictEqual(curOgUrl.getAttribute('content'), 'https://rohanvarshney.github.io/raas/', 'Updates og:url');
+    assert.strictEqual(curOgImage.getAttribute('content'), 'https://rohanvarshney.github.io/assets/img/og-raas.jpg', 'Updates og:image');
+    assert.strictEqual(curTwitterImage.getAttribute('content'), 'https://rohanvarshney.github.io/assets/img/og-raas.jpg', 'Updates twitter:image');
+    assert.ok(!head.children.includes(staleOgVideo), 'Removes stale og:video tag not present on target page');
+
+    const addedAlt = head.children.find((el) => el.getAttribute('property') === 'og:image:alt');
+    assert.ok(addedAlt, 'Creates missing og:image:alt tag on target page');
+    assert.strictEqual(addedAlt.getAttribute('content'), 'Raas All Stars XII - XV mixing archive', 'Sets content on newly created og:image:alt tag');
+});

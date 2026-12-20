@@ -1443,6 +1443,57 @@
     if (nextCanon && curCanon) {
       curCanon.setAttribute('href', nextCanon.getAttribute('href') || targetHref);
     }
+
+    var socialSelector = 'meta[property^="og:"], meta[name^="twitter:"]';
+    var curRoot = document.head && typeof document.head.querySelectorAll === 'function' ? document.head : document;
+    var nextRoot = nextDoc.head && typeof nextDoc.head.querySelectorAll === 'function' ? nextDoc.head : nextDoc;
+    var existingMetas = Array.prototype.slice.call(curRoot.querySelectorAll(socialSelector));
+    var nextMetas = Array.prototype.slice.call(nextRoot.querySelectorAll(socialSelector));
+
+    var existingByKey = {};
+    var keptKeys = {};
+    existingMetas.forEach(function (metaEl) {
+      var prop = metaEl.getAttribute('property');
+      var name = metaEl.getAttribute('name');
+      var key = prop ? 'p:' + prop : (name ? 'n:' + name : '');
+      if (key && !existingByKey[key]) {
+        existingByKey[key] = metaEl;
+      }
+    });
+
+    nextMetas.forEach(function (nextMeta) {
+      var prop = nextMeta.getAttribute('property');
+      var name = nextMeta.getAttribute('name');
+      var key = prop ? 'p:' + prop : (name ? 'n:' + name : '');
+      if (!key) {
+        return;
+      }
+      var content = nextMeta.getAttribute('content') || '';
+      var existing = existingByKey[key];
+      if (existing) {
+        existing.setAttribute('content', content);
+        keptKeys[key] = true;
+      } else if (document.head && typeof document.createElement === 'function') {
+        var created = document.createElement('meta');
+        if (prop) {
+          created.setAttribute('property', prop);
+        } else {
+          created.setAttribute('name', name);
+        }
+        created.setAttribute('content', content);
+        document.head.appendChild(created);
+        keptKeys[key] = true;
+      }
+    });
+
+    existingMetas.forEach(function (metaEl) {
+      var prop = metaEl.getAttribute('property');
+      var name = metaEl.getAttribute('name');
+      var key = prop ? 'p:' + prop : (name ? 'n:' + name : '');
+      if (!keptKeys[key] && metaEl.parentNode) {
+        metaEl.parentNode.removeChild(metaEl);
+      }
+    });
   }
 
   function syncBodyAttributes(nextBody) {
