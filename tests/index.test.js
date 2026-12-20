@@ -75,6 +75,17 @@ test('index.html structure and content', () => {
         'Projects items appear in order under Projects section: FuzzArchives -> SpotKit -> Beli Ranking Normalization'
     );
 
+    const instagramIndex = htmlContent.indexOf('data-analytics-label="Instagram"');
+    const beliIndex = htmlContent.indexOf('data-analytics-label="Beli"');
+    const spotifyIndex = htmlContent.indexOf('data-analytics-label="Spotify"');
+    assert.ok(
+        instagramIndex > personalIndex &&
+        beliIndex > instagramIndex &&
+        spotifyIndex > beliIndex &&
+        spotifyIndex < portfolioIndex,
+        'Personal items appear in order: Instagram -> Beli -> Spotify'
+    );
+
     const djingIndex = htmlContent.indexOf('data-analytics-label="DJing"');
     const productionIndex = htmlContent.indexOf('data-analytics-label="Production"');
     const raasIndex = htmlContent.indexOf('data-analytics-label="Raas / Garba"');
