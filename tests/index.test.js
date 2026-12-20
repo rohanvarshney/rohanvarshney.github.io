@@ -813,13 +813,14 @@ test('production/index.html structure and content', () => {
         'Production hero lead uses updated copy'
     );
     assert.ok(
-        prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x?si=WoP-2OcWT6aess5ZswiUzA" target="_blank" rel="noopener noreferrer"\n            data-analytics-event="social_link_click" data-analytics-category="production" data-analytics-label="Hero Listen" data-analytics-status="live"'),
-        'Production Hero Listen button links to Spotify artist profile'
+        prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x?si=WoP-2OcWT6aess5ZswiUzA" target="_blank" rel="noopener noreferrer"\n            data-analytics-event="social_link_click" data-analytics-category="production" data-analytics-label="Hero Listen" data-analytics-status="live">\n            <i class="fa fa-spotify" aria-hidden="true"></i> Listen'),
+        'Production Hero Listen button links to Spotify artist profile with Spotify icon'
     );
     assert.ok(
-        prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x?si=WoP-2OcWT6aess5ZswiUzA" target="_blank" rel="noopener noreferrer"\n      data-analytics-event="social_link_click" data-analytics-category="production" data-analytics-label="Mobile Listen" data-analytics-status="live"'),
-        'Production Mobile Listen button links to Spotify artist profile'
+        prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x?si=WoP-2OcWT6aess5ZswiUzA" target="_blank" rel="noopener noreferrer"\n      data-analytics-event="social_link_click" data-analytics-category="production" data-analytics-label="Mobile Listen" data-analytics-status="live">\n      <i class="fa fa-spotify" aria-hidden="true"></i> Listen'),
+        'Production Mobile Listen button links to Spotify artist profile with Spotify icon'
     );
+    assert.ok(!prodContent.includes('fa-headphones'), 'Production Listen buttons no longer use headphones icon');
     assert.ok(!prodContent.includes('Start with the featured track.'), 'Removes static featured-track kicker copy');
     assert.ok(
         prodContent.includes('<span class="section-kicker">Press play on any track or browse by category.</span>'),
