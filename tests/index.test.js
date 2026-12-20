@@ -43,7 +43,7 @@ test('index.html structure and content', () => {
     
     // Sections and Taglines
     assert.ok(htmlContent.includes('Professional'), 'Has Professional section');
-    assert.ok(htmlContent.includes('Making data move faster to the right places.'), 'Has Professional tagline');
+    assert.ok(htmlContent.includes('Moving data faster to the right places.'), 'Has Professional tagline');
     assert.ok(htmlContent.includes('Personal'), 'Has Personal section');
     assert.ok(htmlContent.includes('Always exploring, always eating, always listening.'), 'Has Personal tagline');
     assert.ok(htmlContent.includes('Portfolio'), 'Has Portfolio section');
@@ -580,8 +580,8 @@ test('raas/index.html structure and content', () => {
     );
     assert.ok(
         raasContent.includes('class="footer-disclaimer"') &&
-        raasContent.includes('non-monetized') &&
-        raasContent.includes('not for download or distribution') &&
+        raasContent.includes('Non-commercial portfolio previews only') &&
+        raasContent.includes('no downloads or monetization') &&
         raasContent.includes('mailto:rohanvar@gmail.com?subject=Audio%20Removal%20Request'),
         'Raas footer includes non-monetized copyright & removal notice'
     );
@@ -690,9 +690,9 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('throwbacks'), 'Includes throwbacks');
     assert.ok(!djContent.includes('Desi house') && !djContent.includes('Desi House'), 'Removes Desi house references');
     assert.ok(!djContent.includes('Afrobeats') && !djContent.includes('Hip-Hop / Afro'), 'Removes Afrobeats references');
-    assert.ok(djContent.includes('years of production and practice'), 'Includes years of production and practice');
+    assert.ok(djContent.includes('built on years of production.'), 'Includes years of production');
     assert.ok(!djContent.includes('national-champion'), 'Removes national-champion reference');
-    assert.ok(djContent.includes('Based in Brooklyn, NYC'), 'Includes Based in Brooklyn, NYC');
+    assert.ok(djContent.includes('<i class="fa fa-map-marker" aria-hidden="true"></i>Brooklyn, NYC'), 'Includes Brooklyn, NYC');
     assert.ok(!djContent.includes('Travels nationwide'), 'Removes Travels nationwide');
     assert.ok(djContent.includes('Serato DJ Pro'), 'Includes Serato DJ Pro');
     assert.ok(!djContent.includes('Rekordbox'), 'Removes Rekordbox reference');
@@ -702,7 +702,10 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('</span> Now booking</div>'), 'Status chip reads Now booking');
     assert.ok(!djContent.includes('Now booking 2026'), 'Removes date range from status chip');
 
-    assert.ok(djContent.includes('when to drop the beat.'), 'Hero lead says drop the beat');
+    assert.ok(
+        djContent.includes('Open-format DJ blending <strong>Bollywood, house, hip-hop &amp; throwbacks</strong> into seamless,\n          high-energy sets &mdash; built on years of production.'),
+        'Hero lead uses concise copy'
+    );
     assert.ok(!djContent.includes('drop the dhol'), 'Removes drop the dhol from hero lead');
 
     const chipsMatch = djContent.match(/<div class="chips">([\s\S]*?)<\/div>/);
@@ -800,16 +803,15 @@ test('production/index.html structure and content', () => {
     assert.ok(!prodContent.includes('href="../raas/"') && !prodContent.includes('/raas/'), 'Does not link to Raas / Garba from Production page');
     assert.ok(
         prodContent.includes('class="footer-disclaimer"') &&
-        prodContent.includes('non-monetized') &&
-        prodContent.includes('not for download or distribution') &&
+        prodContent.includes('Non-commercial portfolio previews only') &&
+        prodContent.includes('no downloads or monetization') &&
         prodContent.includes('mailto:rohanvar@gmail.com?subject=Audio%20Removal%20Request'),
         'Production footer includes non-monetized copyright & removal notice'
     );
     assert.ok(prodContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
     assert.ok(prodContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
-    assert.ok(prodContent.includes('years of production and practice'), 'Production page highlights years of production and practice');
     assert.ok(
-        prodContent.includes('Originals, remixes, mashups &amp; custom edits. <strong>Crafted with headphones, built for speakers.</strong>'),
+        prodContent.includes('Originals, remixes, mashups &amp; edits &mdash; <strong>crafted with headphones, built for speakers.</strong>'),
         'Production hero lead uses updated copy'
     );
     assert.ok(
@@ -822,15 +824,12 @@ test('production/index.html structure and content', () => {
     );
     assert.ok(!prodContent.includes('fa-headphones'), 'Production Listen buttons no longer use headphones icon');
     assert.ok(!prodContent.includes('Start with the featured track.'), 'Removes static featured-track kicker copy');
-    assert.ok(
-        prodContent.includes('<span class="section-kicker">Press play on any track or browse by category.</span>'),
-        'Releases section uses evergreen kicker copy'
-    );
+    assert.ok(!prodContent.includes('Press play on any track or browse by category.'), 'Releases section omits redundant kicker copy');
     assert.ok(!prodContent.includes('Desi melodies over club-ready drums.'), 'Removes Desi melodies over club-ready drums sentence');
-    assert.ok(prodContent.includes('Official remixes for artists and musicians'), 'Remixes & Edits card targets artists and musicians');
-    assert.ok(prodContent.includes('Key-matched, tempo-locked mashups and transition segments'), 'Mashups for DJs card says transition segments');
+    assert.ok(prodContent.includes('Official remixes and DJ-friendly club/extended edits.'), 'Remixes & Edits card uses concise copy');
+    assert.ok(prodContent.includes('Key-matched mashups and transitions for live sets.'), 'Mashups for DJs card uses concise copy');
     assert.ok(
-        prodContent.includes('Show openers, mixtape intros, and custom soundtracks &amp; SFX for events, videos, and brands.'),
+        prodContent.includes('Show openers, mixtape intros, and custom SFX.'),
         'Intros & Sound Design card uses updated copy'
     );
     const budgetSelectMatch = prodContent.match(/<select id="c-budget" name="budget">([\s\S]*?)<\/select>/);
