@@ -6366,6 +6366,8 @@ test('portrait ambiance: 16 styles stay decoupled from audio while portrait tran
     assert.ok(htmlContent.includes('data-cassette-title'), 'Cassette SVG includes track title element');
     assert.match(htmlContent, /<text x="64" y="232"[^>]*>INDEX<\/text>/, 'Cassette INDEX label sits clear of reel housing');
     assert.match(htmlContent, /<text x="116" y="232" data-cassette-title\b/, 'Cassette track title sits clear of reel housing');
+    assert.ok(htmlContent.includes('https://fonts.googleapis.com/css2?family=Caveat'), 'index.html loads Caveat handwritten font for cassette title');
+    assert.match(htmlContent, /<text[^>]*data-cassette-title[^>]*font-family="'Caveat',[^"]*cursive"/, 'Cassette track title uses handwritten font stack');
     const labelClipMatch = htmlContent.match(/<g clip-path="url\(#cassette-label-clip\)">([\s\S]*?)<\/g>/);
     assert.ok(labelClipMatch, 'Cassette SVG includes label clip group');
     assert.strictEqual((labelClipMatch[1].match(/<line\b/g) || []).length, 1, 'Cassette INDEX section uses 1 horizontal divider for 2 rows');
