@@ -5792,6 +5792,132 @@ test('portrait ambiance drifting-motes renders prominent multi-color orbs, halos
     runMotesAtSize(340, 227, 32);
 });
 
+test('portrait ambiance phase-scope renders smooth overlapping waves without color shifts or popping dots', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runPhaseScopeAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const waveStrokes = [];
+        let arcCalls = 0;
+        let currentPoints = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() { currentPoints = []; },
+            closePath() {},
+            moveTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            lineTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            arc() { arcCalls += 1; currentPoints = null; },
+            arcTo() {},
+            fill() {},
+            stroke() {
+                if (currentPoints && currentPoints.length > 0) {
+                    waveStrokes.push({
+                        points: currentPoints,
+                        strokeStyle: ctx.strokeStyle,
+                        lineWidth: ctx.lineWidth,
+                    });
+                }
+            },
+            fillText() {},
+            createLinearGradient(x0, y0, x1, y1) {
+                const entry = { x0, y0, x1, y1, stops: [] };
+                return {
+                    addColorStop(offset, color) { entry.stops.push({ offset, color }); },
+                    _entry: entry,
+                };
+            },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.76 => floor(0.76 * 16) = 12 ('phase-scope')
+            Math: Object.create(Math, { random: { value: () => 0.76 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'phase-scope');
+
+        for (const dt of [0.016, 1.0, 2.0, 3.0, 4.0]) {
+            waveStrokes.length = 0;
+            arcCalls = 0;
+            ctrl.setStyleIndex(12);
+            ctrl.renderFrame(dt);
+
+            assert.strictEqual(arcCalls, 0, `Draws 0 popping dots on frame dt=${dt}`);
+            assert.strictEqual(waveStrokes.length, 4, `Strokes 4 wave paths on frame dt=${dt}`);
+
+            const frameColors = waveStrokes.map((s) => {
+                assert.strictEqual(s.lineWidth, 1.8, `Uses steady 1.8px lineWidth on frame dt=${dt}`);
+                const tip = s.strokeStyle._entry.stops[1].color;
+                const m = tip.match(/^rgba\(\s*(\d+,\s*\d+,\s*\d+),/);
+                return m[1].replace(/\s+/g, '');
+            });
+            assert.deepStrictEqual(
+                frameColors,
+                ['220,20,60', '0,103,120', '220,20,60', '0,103,120'],
+                `Keeps steady crimson and teal colors across frame dt=${dt}`
+            );
+        }
+
+        ctrl.destroy();
+    }
+
+    runPhaseScopeAtSize(400, 267, 64);
+    runPhaseScopeAtSize(340, 227, 32);
+});
+
 test('portrait ambiance: 16 styles stay decoupled from audio while portrait transforms into animated cassette tape on playback', () => {
     const htmlPath = path.join(__dirname, '..', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');

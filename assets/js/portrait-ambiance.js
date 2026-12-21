@@ -1170,12 +1170,6 @@
       var startX = x0 + r + 2;
       var endX = x0 + w - r - 2;
       var phaseDrift = t * 0.65;
-      var alignment = 0.5 + 0.5 * Math.cos(phaseDrift);
-      var lockBlend = Math.pow(alignment, 4);
-      var deckBColor =
-        Math.round(lerp(0, 56, lockBlend)) + ', ' +
-        Math.round(lerp(103, 92, lockBlend)) + ', ' +
-        Math.round(lerp(120, 218, lockBlend));
 
       ctx.save();
       ctx.lineCap = 'round';
@@ -1183,6 +1177,9 @@
         { yBase: y0 - baseOffset, dir: -1 },
         { yBase: y0 + h + baseOffset, dir: 1 }
       ];
+
+      var wAlpha = 0.68 * alpha;
+      var wWidth = 1.8;
 
       for (var e = 0; e < edges.length; e++) {
         var edge = edges[e];
@@ -1195,16 +1192,13 @@
             ampScale: 0.72
           },
           {
-            color: deckBColor,
+            color: PALETTE.teal,
             freq: 0.038,
             speed: 2.2,
             phase: phaseDrift,
             ampScale: 0.72
           }
         ];
-
-        var wAlpha = lerp(0.58, 0.76, lockBlend) * alpha;
-        var wWidth = lerp(1.55, 2.05, lockBlend);
 
         for (var d = 0; d < decks.length; d++) {
           var deck = decks[d];
@@ -1226,19 +1220,6 @@
           ctx.strokeStyle = waveGrad;
           ctx.lineWidth = wWidth;
           ctx.stroke();
-        }
-
-        // Smoothly faded phase-lock glow nodes
-        if (lockBlend > 0.02) {
-          var nodeAlpha = lockBlend * 0.68 * alpha;
-          var nodeRadius = lerp(1.0, 2.6, lockBlend);
-          for (var n = 1; n <= 3; n++) {
-            var nx = lerp(startX, endX, n / 4);
-            ctx.fillStyle = 'rgba(' + PALETTE.cobalt + ', ' + nodeAlpha.toFixed(4) + ')';
-            ctx.beginPath();
-            ctx.arc(nx, edge.yBase, nodeRadius, 0, Math.PI * 2);
-            ctx.fill();
-          }
         }
       }
       ctx.restore();
