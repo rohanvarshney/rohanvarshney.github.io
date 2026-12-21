@@ -116,6 +116,7 @@
   var analyserState = {
     analyser: null,
     analyserData: null,
+    analyserFreqData: null,
     audioCtx: null,
     analyserSourceAudio: null,
     analyserBlocked: false,
@@ -172,6 +173,7 @@
         analyser.smoothingTimeConstant = 0.65;
         analyserState.analyser = analyser;
         analyserState.analyserData = new Uint8Array(analyser.fftSize);
+        analyserState.analyserFreqData = new Uint8Array(analyser.frequencyBinCount || (analyser.fftSize >> 1));
       }
       if (
         analyserState.analyserSourceAudio !== audioEl &&
@@ -250,6 +252,120 @@
       0.1 * Math.sin(timeSec * 23.7 + 1.1) +
       0.08 * Math.cos(timeSec * 37.1 + 2.4);
     return Math.max(0.1, Math.min(1, baseEnvelope * ripple));
+  }
+
+  function sampleLiveAudioBands(bandCount, timeSec) {
+    if (!isCurrentlyPlaying()) {
+      return null;
+    }
+    var count = Math.max(4, Math.min(64, Math.round(bandCount || 24)));
+    var t = typeof timeSec === 'number' && isFinite(timeSec) ? timeSec : 0;
+    var progress =
+      audio && isFinite(audio.duration) && audio.duration > 0
+        ? Math.max(0, Math.min(1, (audio.currentTime || 0) / audio.duration))
+        : 0;
+
+    if (
+      analyserState.analyser &&
+      analyserState.analyserFreqData &&
+      !analyserState.analyserBlocked &&
+      analyserState.analyserSourceAudio === audio &&
+      typeof analyserState.analyser.getByteFrequencyData === 'function'
+    ) {
+      analyserState.analyser.getByteFrequencyData(analyserState.analyserFreqData);
+      var freqData = analyserState.analyserFreqData;
+      var maxByte = 0;
+      for (var k = 0; k < freqData.length; k++) {
+        if (freqData[k] > maxByte) {
+          maxByte = freqData[k];
+        }
+      }
+      if (maxByte > 2) {
+        var maxUsableBin = Math.max(2, Math.floor(freqData.length * 0.72));
+        var bands = [];
+        for (var b = 0; b < count; b++) {
+          var startBin = Math.max(1, Math.floor(1 + (b / count) * (maxUsableBin - 1)));
+          var endBin = Math.max(startBin + 1, Math.floor(1 + ((b + 1) / count) * (maxUsableBin - 1)));
+          var sum = 0;
+          var n = 0;
+          for (var idx = startBin; idx < endBin && idx < freqData.length; idx++) {
+            sum += freqData[idx];
+            n++;
+          }
+          var avg = n > 0 ? sum / (n * 255) : 0;
+          bands.push(Math.max(0.06, Math.min(1, avg * 1.15)));
+        }
+        var bassSum = 0;
+        var bassN = 0;
+        for (var bIdx = 1; bIdx <= 5 && bIdx < freqData.length; bIdx++) {
+          bassSum += freqData[bIdx];
+          bassN++;
+        }
+        var midSum = 0;
+        var midN = 0;
+        for (var mIdx = 6; mIdx <= 24 && mIdx < freqData.length; mIdx++) {
+          midSum += freqData[mIdx];
+          midN++;
+        }
+        var trebleSum = 0;
+        var trebleN = 0;
+        for (var tIdx = 25; tIdx <= 64 && tIdx < freqData.length; tIdx++) {
+          trebleSum += freqData[tIdx];
+          trebleN++;
+        }
+        var bass = Math.max(0.06, Math.min(1, bassN > 0 ? (bassSum / (bassN * 255)) * 1.15 : 0.2));
+        var mid = Math.max(0.06, Math.min(1, midN > 0 ? (midSum / (midN * 255)) * 1.2 : 0.2));
+        var treble = Math.max(0.06, Math.min(1, trebleN > 0 ? (trebleSum / (trebleN * 255)) * 1.25 : 0.15));
+        var level = Math.max(0.1, Math.min(1, bass * 0.45 + mid * 0.35 + treble * 0.2));
+        return { level: level, bass: bass, mid: mid, treble: treble, progress: progress, bands: bands };
+      }
+    }
+
+    var peaks = state.track ? parsePeaks(state.track.peaks) : null;
+    var baseEnvelope = 0.55;
+    if (peaks && peaks.length) {
+      var pos = progress * (peaks.length - 1);
+      var idx0 = Math.floor(pos);
+      var idx1 = Math.min(peaks.length - 1, idx0 + 1);
+      var frac = pos - idx0;
+      baseEnvelope = peaks[idx0] * (1 - frac) + peaks[idx1] * frac;
+    }
+
+    var fallbackBands = [];
+    for (var fb = 0; fb < count; fb++) {
+      var bandNorm = fb / (count - 1);
+      var tilt = 1.08 - bandNorm * 0.42;
+      var peakSample = baseEnvelope;
+      if (peaks && peaks.length) {
+        var pIdx = Math.min(peaks.length - 1, Math.max(0, Math.round((progress + (bandNorm - 0.5) * 0.08) * (peaks.length - 1))));
+        peakSample = baseEnvelope * 0.65 + peaks[pIdx] * 0.35;
+      }
+      var mod =
+        0.74 +
+        0.16 * Math.sin(t * 11.2 + fb * 0.55) +
+        0.10 * Math.cos(t * 19.4 - fb * 0.85);
+      fallbackBands.push(Math.max(0.08, Math.min(1, peakSample * tilt * mod)));
+    }
+    var bassEnd = Math.max(1, Math.floor(count * 0.25));
+    var midEnd = Math.max(bassEnd + 1, Math.floor(count * 0.65));
+    var fbBass = 0;
+    for (var bi = 0; bi < bassEnd; bi++) fbBass += fallbackBands[bi];
+    fbBass /= bassEnd;
+    var fbMid = 0;
+    for (var mi = bassEnd; mi < midEnd; mi++) fbMid += fallbackBands[mi];
+    fbMid /= Math.max(1, midEnd - bassEnd);
+    var fbTreble = 0;
+    for (var ti = midEnd; ti < count; ti++) fbTreble += fallbackBands[ti];
+    fbTreble /= Math.max(1, count - midEnd);
+    var fbLevel = Math.max(0.1, Math.min(1, fbBass * 0.45 + fbMid * 0.35 + fbTreble * 0.2));
+    return {
+      level: fbLevel,
+      bass: fbBass,
+      mid: fbMid,
+      treble: fbTreble,
+      progress: progress,
+      bands: fallbackBands,
+    };
   }
 
   function getTrackAnalyticsParams(extra) {
@@ -1247,6 +1363,7 @@
     updateQueue: updateQueue,
     setBaseTitle: setBaseTitle,
     sampleLiveAudioLevel: sampleLiveAudioLevel,
+    sampleLiveAudioBands: sampleLiveAudioBands,
     dismiss: dismiss,
   };
 

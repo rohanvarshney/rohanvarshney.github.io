@@ -4509,7 +4509,7 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     assert.strictEqual(stateHighlightLayer.children.length, 0, 'Clears #us-state-highlight-layer when closing popup');
 });
 
-test('portrait ambiance: index.html integration, 8 styles, random load selection, 5s auto-cycle, and no user slider/click controls', () => {
+test('portrait ambiance: index.html integration, 16 styles, random load selection, 5s auto-cycle, and no user slider/click controls', () => {
     const htmlPath = path.join(__dirname, '..', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
@@ -4643,17 +4643,17 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
         };
     }
 
-    // 1. Verify all 8 styles exist and random initial selection works
+    // 1. Verify all 16 styles exist and random initial selection works
     const boot0 = bootWithRandom(0.0);
-    assert.strictEqual(boot0.api.STYLES.length, 8, 'Exports all 8 ambiance styles');
+    assert.strictEqual(boot0.api.STYLES.length, 16, 'Exports all 16 ambiance styles');
     assert.strictEqual(boot0.api.SELECTOR_HIDE_DELAY_MS, undefined, 'Does not expose SELECTOR_HIDE_DELAY_MS');
     assert.strictEqual(boot0.host.getAttribute('data-ambiance-style'), boot0.api.STYLES[0].id);
 
-    const boot4 = bootWithRandom(0.5);
-    assert.strictEqual(boot4.host.getAttribute('data-ambiance-style'), boot4.api.STYLES[4].id);
+    const boot8 = bootWithRandom(0.5);
+    assert.strictEqual(boot8.host.getAttribute('data-ambiance-style'), boot8.api.STYLES[8].id);
 
-    const boot7 = bootWithRandom(0.99);
-    assert.strictEqual(boot7.host.getAttribute('data-ambiance-style'), boot7.api.STYLES[7].id);
+    const boot15 = bootWithRandom(0.99);
+    assert.strictEqual(boot15.host.getAttribute('data-ambiance-style'), boot15.api.STYLES[15].id);
 
     // 2. Verify clicking portrait image does nothing (no style change, no timer change, no analytics)
     const ctrl = boot0.api.init();
@@ -4669,8 +4669,8 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
     assert.strictEqual(ctrl.getTimerElapsed(), timerBeforeClick, 'Clicking portrait image does not alter timer');
     assert.strictEqual(boot0.analyticsCalls.length, 0, 'Clicking portrait image fires no analytics');
 
-    // 3. Verify rendering across all 8 styles executes without throwing
-    for (let i = 0; i < 8; i++) {
+    // 3. Verify rendering across all 16 styles executes without throwing
+    for (let i = 0; i < 16; i++) {
         ctrl.setStyleIndex(i);
         ctrl.renderFrame(0.016);
     }
@@ -4687,12 +4687,12 @@ test('portrait ambiance: index.html integration, 8 styles, random load selection
     timerCtrl.renderFrame(2.5);
     assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Style does not change before 5s');
 
-    // Advance past 5s -> wraps timer, switches to pure random style (index 6) without firing analytics
-    nextRand = 0.78; // floor(0.78 * 8) = 6
+    // Advance past 5s -> wraps timer, switches to pure random style (index 12) without firing analytics
+    nextRand = 0.78; // floor(0.78 * 16) = 12
     timerCtrl.renderFrame(2.6);
     assert.ok(timerCtrl.getTimerElapsed() < 0.25, `Timer wraps near 0 after 5s (got ${timerCtrl.getTimerElapsed()})`);
-    assert.strictEqual(timerCtrl.getActiveIndex(), 6, 'Auto-cycle switches to pure random style on 5s tick');
-    assert.strictEqual(timerBoot.host.getAttribute('data-ambiance-style'), timerBoot.api.STYLES[6].id);
+    assert.strictEqual(timerCtrl.getActiveIndex(), 12, 'Auto-cycle switches to pure random style on 5s tick');
+    assert.strictEqual(timerBoot.host.getAttribute('data-ambiance-style'), timerBoot.api.STYLES[12].id);
     assert.strictEqual(timerBoot.analyticsCalls.length, 0, 'Auto-cycle does not fire manual analytics event');
 
     const cancelledBeforeDestroy = timerBoot.cancelledRafIds.length;
@@ -4776,8 +4776,8 @@ test('portrait ambiance ambilight-bleed feathers within canvas bounds without re
                 addEventListener() {},
                 removeEventListener() {},
             },
-            // Math.random = 0.4 => floor(0.4 * 8) = 3 ('ambilight-bleed')
-            Math: Object.create(Math, { random: { value: () => 0.4 } }),
+            // Math.random = 0.2 => floor(0.2 * 16) = 3 ('ambilight-bleed')
+            Math: Object.create(Math, { random: { value: () => 0.2 } }),
         };
 
         vm.runInNewContext(jsContent, sandbox);
@@ -4883,8 +4883,8 @@ test('portrait ambiance terminal-dust renders legible semibold glyphs within can
                 addEventListener() {},
                 removeEventListener() {},
             },
-            // Math.random = 0.65 => floor(0.65 * 8) = 5 ('terminal-dust')
-            Math: Object.create(Math, { random: { value: () => 0.65 } }),
+            // Math.random = 0.35 => floor(0.35 * 16) = 5 ('terminal-dust')
+            Math: Object.create(Math, { random: { value: () => 0.35 } }),
         };
 
         vm.runInNewContext(jsContent, sandbox);
@@ -4914,6 +4914,279 @@ test('portrait ambiance terminal-dust renders legible semibold glyphs within can
 
     runTerminalDustAtSize(400, 267, 64);
     runTerminalDustAtSize(340, 227, 32);
+});
+
+test('portrait ambiance music production & DJing styles (8 new) render cleanly within bounds and react to live SitePlayer audio', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    const expectedNewIds = [
+        'spectrum-eq',
+        'vinyl-grooves',
+        'midi-roll',
+        'beatgrid-cues',
+        'phase-scope',
+        'vu-meters',
+        'dj-cue-pulses',
+        'harmonic-staves',
+    ];
+
+    function runAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const attrs = {};
+        let liveBandsPayload = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute(k, v) { attrs[k] = String(v); },
+            getAttribute(k) { return attrs[k]; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        canvas.getContext = () => ({
+            font: '',
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            textAlign: '',
+            textBaseline: '',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {},
+            closePath() {},
+            moveTo() {},
+            lineTo() {},
+            arc() {},
+            arcTo() {},
+            fill() {},
+            stroke() {},
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        });
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+            SitePlayer: {
+                sampleLiveAudioBands: () => liveBandsPayload,
+                getState: () => ({
+                    isPlaying: Boolean(liveBandsPayload),
+                    track: liveBandsPayload ? { url: 'https://rohanvarshney.github.io/assets/audio/mashups/western/move-like-i-do.mp3' } : null,
+                }),
+            },
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            Math: Object.create(Math, { random: { value: () => 0.5 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ids = winObj.PortraitAmbiance.STYLES.map((s) => s.id);
+        for (const id of expectedNewIds) {
+            assert.ok(ids.includes(id), `Includes new style ID: ${id}`);
+        }
+
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(host.getAttribute('data-ambiance-audio'), 'idle', 'Starts idle when SitePlayer is not playing');
+
+        // Render all 16 styles idle
+        for (let i = 0; i < 16; i++) {
+            ctrl.setStyleIndex(i);
+            ctrl.renderFrame(0.016);
+        }
+
+        // Activate live SitePlayer audio
+        liveBandsPayload = {
+            level: 0.84,
+            bass: 0.92,
+            mid: 0.78,
+            treble: 0.66,
+            progress: 0.42,
+            bands: Array.from({ length: 24 }, (_, idx) => Math.max(0.12, 0.92 - idx * 0.025)),
+        };
+
+        for (let i = 0; i < 16; i++) {
+            ctrl.setStyleIndex(i);
+            ctrl.renderFrame(0.016);
+        }
+
+        const audioSt = ctrl.getAudioState();
+        assert.strictEqual(host.getAttribute('data-ambiance-audio'), 'live', 'Switches data-ambiance-audio to live when SitePlayer is playing');
+        assert.strictEqual(audioSt.active, true, 'Reports active audio state');
+        assert.ok(audioSt.energy > 0.4, `Elevates smoothed audio energy (got ${audioSt.energy})`);
+        assert.ok(audioSt.bass > 0.4, `Elevates smoothed bass energy (got ${audioSt.bass})`);
+        assert.ok(audioSt.beatPulse > 0, `Triggers beatPulse on transient/track start (got ${audioSt.beatPulse})`);
+        assert.strictEqual(audioSt.progress, 0.42, 'Tracks playback progress from SitePlayer');
+
+        // Pause playback and confirm clean return to idle
+        liveBandsPayload = null;
+        ctrl.renderFrame(0.05);
+        assert.strictEqual(host.getAttribute('data-ambiance-audio'), 'idle', 'Returns data-ambiance-audio to idle when SitePlayer pauses');
+
+        ctrl.destroy();
+    }
+
+    runAtSize(400, 267, 64);
+    runAtSize(340, 227, 32);
+});
+
+test('SitePlayer.sampleLiveAudioBands returns multi-band energy when playing and null when paused', async () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    function makeNode(tagName, attrs = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        return {
+            tagName: tagName.toUpperCase(),
+            id: attrMap.id || '',
+            style: {},
+            hidden: false,
+            disabled: false,
+            textContent: '',
+            children: [],
+            childNodes: [],
+            className: attrMap.class || '',
+            classList: {
+                add() {},
+                remove() {},
+                toggle() { return false; },
+                contains() { return false; },
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+            },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+        };
+    }
+
+    class MockAudio {
+        constructor() {
+            this.src = '';
+            this.preload = '';
+            this.loop = false;
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 30;
+            this.duration = 120;
+            this._listeners = {};
+        }
+        addEventListener(type, fn) {
+            this._listeners[type] = this._listeners[type] || [];
+            this._listeners[type].push(fn);
+        }
+        emit(type) { (this._listeners[type] || []).forEach((fn) => fn()); }
+        play() {
+            this.paused = false;
+            this.ended = false;
+            this.emit('playing');
+            return Promise.resolve();
+        }
+        pause() {
+            this.paused = true;
+            this.emit('pause');
+        }
+    }
+
+    const body = makeNode('body');
+    const head = makeNode('head');
+    const sandbox = {
+        window: null,
+        document: {
+            readyState: 'complete',
+            title: 'Home | Rohan Varshney',
+            body,
+            head,
+            createElement: (tag) => makeNode(tag),
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            getElementById: () => null,
+            addEventListener() {},
+        },
+        navigator: {},
+        location: new URL('https://rohanvarshney.github.io/production/'),
+        history: { replaceState() {}, pushState() {} },
+        Audio: MockAudio,
+        URL,
+        Set,
+        Promise,
+        setTimeout,
+        clearTimeout,
+    };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(sitePlayerJs, sandbox);
+
+    assert.strictEqual(sandbox.SitePlayer.sampleLiveAudioBands(24, 1.0), null, 'Returns null when idle');
+
+    await sandbox.SitePlayer.playFromPage({
+        track: {
+            url: 'https://rohanvarshney.github.io/assets/audio/mashups/western/move-like-i-do.mp3',
+            title: 'Move Like I Do',
+            peaks: '30,50,70,90,60,40',
+        },
+        queue: [],
+        source: { pagePath: '/production/', pageLabel: 'Production', analyticsCategory: 'production' },
+    });
+
+    const bandsRes = sandbox.SitePlayer.sampleLiveAudioBands(24, 1.25);
+    assert.ok(bandsRes, 'Returns band data while playing');
+    assert.strictEqual(bandsRes.bands.length, 24, 'Returns requested 24 frequency bands');
+    assert.ok(bandsRes.level >= 0.1 && bandsRes.level <= 1, `Normalized level in [0.1, 1] (got ${bandsRes.level})`);
+    assert.ok(bandsRes.bass > 0 && bandsRes.mid > 0 && bandsRes.treble > 0, 'Populates bass, mid, and treble energies');
+    assert.ok(bandsRes.bands.every((v) => v >= 0 && v <= 1), 'All band values are normalized in [0, 1]');
+    assert.strictEqual(bandsRes.progress, 0.25, 'Computes playback progress from currentTime / duration');
+
+    sandbox.SitePlayer.pause();
+    assert.strictEqual(sandbox.SitePlayer.sampleLiveAudioBands(24, 1.5), null, 'Returns null again when paused');
 });
 
 test('index.html responsive layout, sticky portrait, and mobile spacing rules', () => {
