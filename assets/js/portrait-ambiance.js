@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var AUTO_CYCLE_SECONDS = 5;
+  var AUTO_CYCLE_SECONDS = 4;
 
   var STYLES = [
     { id: 'drifting-motes', label: 'Drifting ambient motes' },

@@ -4518,7 +4518,7 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     assert.strictEqual(stateHighlightLayer.children.length, 0, 'Clears #us-state-highlight-layer when closing popup');
 });
 
-test('portrait ambiance: index.html integration, 16 styles, random load selection, 5s auto-cycle, and no user slider/click controls', () => {
+test('portrait ambiance: index.html integration, 16 styles, random load selection, 4s auto-cycle, and no user slider/click controls', () => {
     const htmlPath = path.join(__dirname, '..', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
@@ -4685,22 +4685,22 @@ test('portrait ambiance: index.html integration, 16 styles, random load selectio
     }
     ctrl.destroy();
 
-    // 4. Verify 5-second random auto-cycle timer and clean destroy()
+    // 4. Verify 4-second random auto-cycle timer and clean destroy()
     let nextRand = 0.0;
     const timerBoot = bootWithRandom(() => nextRand);
     const timerCtrl = timerBoot.api.init();
-    assert.strictEqual(timerBoot.api.AUTO_CYCLE_SECONDS, 5, 'Exposes 5-second auto-cycle interval');
+    assert.strictEqual(timerBoot.api.AUTO_CYCLE_SECONDS, 4, 'Exposes 4-second auto-cycle interval');
     assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Starts on index 0');
 
-    // Advance 2.5 seconds -> active style unchanged
-    timerCtrl.renderFrame(2.5);
-    assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Style does not change before 5s');
+    // Advance 2.0 seconds -> active style unchanged
+    timerCtrl.renderFrame(2.0);
+    assert.strictEqual(timerCtrl.getActiveIndex(), 0, 'Style does not change before 4s');
 
-    // Advance past 5s -> wraps timer, switches to pure random style (index 12) without firing analytics
+    // Advance past 4s -> wraps timer, switches to pure random style (index 12) without firing analytics
     nextRand = 0.78; // floor(0.78 * 16) = 12
-    timerCtrl.renderFrame(2.6);
-    assert.ok(timerCtrl.getTimerElapsed() < 0.25, `Timer wraps near 0 after 5s (got ${timerCtrl.getTimerElapsed()})`);
-    assert.strictEqual(timerCtrl.getActiveIndex(), 12, 'Auto-cycle switches to pure random style on 5s tick');
+    timerCtrl.renderFrame(2.1);
+    assert.ok(timerCtrl.getTimerElapsed() < 0.25, `Timer wraps near 0 after 4s (got ${timerCtrl.getTimerElapsed()})`);
+    assert.strictEqual(timerCtrl.getActiveIndex(), 12, 'Auto-cycle switches to pure random style on 4s tick');
     assert.strictEqual(timerBoot.host.getAttribute('data-ambiance-style'), timerBoot.api.STYLES[12].id);
     assert.strictEqual(timerBoot.analyticsCalls.length, 0, 'Auto-cycle does not fire manual analytics event');
 
