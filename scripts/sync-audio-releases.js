@@ -54,6 +54,10 @@ const CURATED_TRACKS = {
     title: "Beggin' Medley",
     description: "Beggin' (Måneskin) × Beauty and a Beat (Justin Bieber) × Moves Like Jagger (Maroon 5)",
   },
+  'mashups/western/canyon-moon-train.mp3': {
+    title: 'Canyon Moon Train',
+    description: 'Canyon Moon (Harry Styles) × Stop This Train (John Mayer)',
+  },
   'mashups/western/cataclysmic_faint.mp3': {
     title: 'Cataclysmic Faint',
     description: 'The Catalyst × Faint (Linkin Park)',
@@ -128,6 +132,10 @@ const CURATED_TRACKS = {
   'mashups/desi/dekhe-dance.mp3': {
     title: 'Dekhe Dance',
     description: 'Khwab Dekhe (Monali Thakur & Pritam) × Dance (F1rstman feat. H-Dhami, Juggy D, Mumzy Stranger & Raxstar)',
+  },
+  'mashups/desi/pyaar-hota-aayi-nai.mp3': {
+    title: 'Pyaar Hota × Aayi Nai',
+    description: 'Pyaar Hota Kayi Baar Hai (Arijit Singh & Pritam) × Aayi Nai (Pawan Singh, Simran Choudhary, Divya Kumar & Sachin-Jigar)',
   },
 
   // Mashups — Raas
