@@ -704,8 +704,17 @@ test('dj/index.html structure and content', () => {
     assert.ok(!djContent.includes('national-champion'), 'Removes national-champion reference');
     assert.ok(djContent.includes('<i class="fa fa-map-marker" aria-hidden="true"></i>Brooklyn, NYC'), 'Includes Brooklyn, NYC');
     assert.ok(!djContent.includes('Travels nationwide'), 'Removes Travels nationwide');
-    assert.ok(djContent.includes('Serato DJ Pro'), 'Includes Serato DJ Pro');
+    assert.ok(djContent.includes('Serato DJ Pro'), 'Includes Serato DJ Pro in Tech Rider');
     assert.ok(!djContent.includes('Rekordbox'), 'Removes Rekordbox reference');
+
+    const djHeroMatch = djContent.match(/<header class="hero hero-dj">[\s\S]*?<\/header>/);
+    assert.ok(djHeroMatch, 'Matches DJ hero header block');
+    assert.ok(djHeroMatch[0].includes('Open-Format'), 'DJ hero meta-row uses Open-Format');
+    assert.ok(djHeroMatch[0].includes('ROVA LIVE SET'), 'DJ rig top bar uses ROVA LIVE SET');
+    assert.ok(djHeroMatch[0].includes('<span class="dj-deck-state">CUE</span>'), 'Deck B platter hub uses CUE');
+    assert.ok(djHeroMatch[0].includes('<span class="dj-deck-bpm">8A &middot; 126 BPM</span>'), 'Deck B metadata uses 8A · 126 BPM');
+    assert.ok(!/serato dj pro/i.test(djHeroMatch[0]), 'DJ hero omits Serato DJ Pro software jargon');
+    assert.ok(!djHeroMatch[0].includes('SYNC'), 'DJ hero omits SYNC label');
     assert.ok(djContent.includes('data-contact-email="rohanvar@gmail.com"'), 'Uses rohanvar@gmail.com as booking email');
     assert.ok(!djContent.includes('bookings@example.com'), 'Removes bookings@example.com placeholder');
 
