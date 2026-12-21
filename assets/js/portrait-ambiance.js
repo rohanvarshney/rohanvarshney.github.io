@@ -206,6 +206,7 @@
       isDestroyed: false,
       rafId: 0,
       lastTs: 0,
+      lastDt: 0.016,
       pointer: { active: false, x: 0, y: 0 },
       speedScale: 1
     };
@@ -320,24 +321,89 @@
     // 8: Perimeter Spectrum Equalizer
     var eqBarCount = 48;
     var eqPeaks = [];
+    var eqBarSpecs = [];
     for (var eqi = 0; eqi < eqBarCount; eqi++) {
       eqPeaks.push(0.15);
-    }
-
-    // 10: MIDI Piano Roll Drift
-    var midiNotes = [];
-    for (var mn = 0; mn < 30; mn++) {
-      var mCr = Math.random();
-      midiNotes.push({
-        side: mn % 2,
-        lane: mn % 6,
-        age: Math.random(),
-        duration: 3.2 + Math.random() * 2.8,
-        len: 10 + Math.random() * 12,
-        isAccent: mCr > 0.82,
-        color: mCr < 0.46 ? PALETTE.cobalt : mCr < 0.82 ? PALETTE.teal : PALETTE.crimson
+      var eqFrac = eqi / eqBarCount;
+      // Smoothly classify side along rounded rect: top (~0..0.28), right (~0.28..0.5), bottom (~0.5..0.78), left (~0.78..1)
+      var sideId = eqFrac < 0.28 ? 0 : eqFrac < 0.50 ? 1 : eqFrac < 0.78 ? 2 : 3;
+      var hashA = 0.5 + 0.5 * Math.sin(eqi * 2.39996 + 0.4);
+      var hashB = 0.5 + 0.5 * Math.cos(eqi * 1.61803 + 1.1);
+      var baseSpeed, travelDir, sidePhase, sideGain, transientPow;
+      if (sideId === 0) {
+        // Top: flowing mid-range crest
+        baseSpeed = 2.4;
+        travelDir = 1;
+        sidePhase = 0.0;
+        sideGain = 1.02;
+        transientPow = 1.35;
+      } else if (sideId === 1) {
+        // Right: snappy high-mid / hi-hat flutter
+        baseSpeed = 4.15;
+        travelDir = -1;
+        sidePhase = 1.4;
+        sideGain = 1.10;
+        transientPow = 1.55;
+      } else if (sideId === 2) {
+        // Bottom: counter-phase rolling groove
+        baseSpeed = 1.75;
+        travelDir = -1;
+        sidePhase = 2.7;
+        sideGain = 0.96;
+        transientPow = 1.30;
+      } else {
+        // Left: punchy bass / sub thump
+        baseSpeed = 1.25;
+        travelDir = 1;
+        sidePhase = 0.75;
+        sideGain = 1.16;
+        transientPow = 1.85;
+      }
+      eqBarSpecs.push({
+        side: sideId,
+        speed: baseSpeed * (0.78 + hashA * 0.54),
+        speedScale: 0.78 + hashA * 0.54,
+        travelDir: travelDir,
+        phase: sidePhase + hashB * 2.1,
+        ampScale: sideGain * (0.82 + hashB * 0.36),
+        transientPow: transientPow
       });
     }
+
+    // 10: MIDI Piano Roll Waterfall (choreographed 16-beat score, 5 columns per side)
+    var MIDI_LOOP_BEATS = 16;
+    var MIDI_COLS = 5;
+    var MIDI_SCROLL_BPS = 2.1;
+    var MIDI_WINDOW_BEATS = 9.0;
+    var midiNotes = [
+      // Left side (drifts upward): rising synth arpeggio + 2-note chord stabs
+      { side: 0, col: 0, beat: 0.0, dur: 1.4, color: PALETTE.cobalt, isAccent: false },
+      { side: 0, col: 0, beat: 6.0, dur: 1.2, color: PALETTE.crimson, isAccent: true },
+      { side: 0, col: 0, beat: 13.2, dur: 1.2, color: PALETTE.teal, isAccent: false },
+      { side: 0, col: 1, beat: 3.2, dur: 1.3, color: PALETTE.teal, isAccent: false },
+      { side: 0, col: 1, beat: 9.5, dur: 1.6, color: PALETTE.violet, isAccent: false },
+      { side: 0, col: 2, beat: 0.8, dur: 1.2, color: PALETTE.teal, isAccent: false },
+      { side: 0, col: 2, beat: 6.0, dur: 1.5, color: PALETTE.cobalt, isAccent: true },
+      { side: 0, col: 2, beat: 12.6, dur: 1.6, color: PALETTE.crimson, isAccent: true },
+      { side: 0, col: 3, beat: 4.4, dur: 1.8, color: PALETTE.violet, isAccent: false },
+      { side: 0, col: 3, beat: 11.2, dur: 1.4, color: PALETTE.cobalt, isAccent: false },
+      { side: 0, col: 4, beat: 1.8, dur: 1.6, color: PALETTE.crimson, isAccent: true },
+      { side: 0, col: 4, beat: 8.2, dur: 1.3, color: PALETTE.teal, isAccent: false },
+
+      // Right side (drifts downward): syncopated waterfall bass + open-fifth chord
+      { side: 1, col: 0, beat: 2.8, dur: 1.8, color: PALETTE.teal, isAccent: false },
+      { side: 1, col: 0, beat: 10.0, dur: 1.4, color: PALETTE.crimson, isAccent: true },
+      { side: 1, col: 1, beat: 0.5, dur: 1.6, color: PALETTE.cobalt, isAccent: false },
+      { side: 1, col: 1, beat: 7.2, dur: 1.3, color: PALETTE.violet, isAccent: false },
+      { side: 1, col: 1, beat: 13.2, dur: 1.2, color: PALETTE.teal, isAccent: false },
+      { side: 1, col: 2, beat: 5.5, dur: 1.6, color: PALETTE.crimson, isAccent: true },
+      { side: 1, col: 2, beat: 11.8, dur: 1.5, color: PALETTE.cobalt, isAccent: false },
+      { side: 1, col: 3, beat: 1.6, dur: 1.2, color: PALETTE.teal, isAccent: false },
+      { side: 1, col: 3, beat: 8.4, dur: 1.8, color: PALETTE.cobalt, isAccent: false },
+      { side: 1, col: 3, beat: 14.2, dur: 1.1, color: PALETTE.violet, isAccent: false },
+      { side: 1, col: 4, beat: 4.2, dur: 1.4, color: PALETTE.violet, isAccent: false },
+      { side: 1, col: 4, beat: 10.0, dur: 1.4, color: PALETTE.crimson, isAccent: true }
+    ];
 
     // 14: Crossfader & Cue-Point Pulses
     var cuePings = [
@@ -895,7 +961,8 @@
       var h = state.height;
       var r = state.radius;
       var t = state.time;
-      var maxBarLen = Math.max(12, Math.min(34, state.pad - 22));
+      var dt = clamp(state.lastDt || 0.016, 0.001, 0.1);
+      var maxBarLen = Math.max(14, Math.min(44, state.pad - 12));
       var baseOffset = 4;
 
       ctx.save();
@@ -904,37 +971,42 @@
       for (var i = 0; i < eqBarCount; i++) {
         var frac = i / eqBarCount;
         var pt = sampleRoundedRect(frac, x0, y0, w, h, r);
-        // Slow, calm ambient multi-band swell (~0.55 Hz)
-        var beat = 0.5 + 0.5 * Math.sin(t * 0.55 * Math.PI * 2 - i * 0.32);
-        var harmonic = 0.5 + 0.5 * Math.sin(t * 0.55 + i * 0.55);
-        var rawLevel = clamp(0.22 + beat * 0.30 + harmonic * 0.18, 0.16, 0.74);
+        var spec = eqBarSpecs[i];
+
+        // Multi-layered dynamic envelope with per-side speed, wave direction, and punch
+        var primary = 0.5 + 0.5 * Math.sin(t * spec.speed - spec.travelDir * i * 0.46 + spec.phase);
+        var harmonic = 0.5 + 0.5 * Math.sin(t * (spec.speed * 1.72) + spec.travelDir * i * 0.85 + spec.phase * 0.6);
+        var crest = 0.5 + 0.5 * Math.sin(t * (spec.speed * 0.48) - spec.travelDir * frac * Math.PI * 4 + spec.side * 1.5);
+        var shaped = Math.pow(clamp(primary * 0.52 + harmonic * 0.28 + crest * 0.20, 0, 1), spec.transientPow);
+        var rawLevel = clamp(0.06 + shaped * 0.92 * spec.ampScale, 0.06, 0.98);
 
         if (rawLevel >= eqPeaks[i]) {
           eqPeaks[i] = rawLevel;
         } else {
-          eqPeaks[i] = Math.max(rawLevel, eqPeaks[i] - 0.004);
+          eqPeaks[i] = Math.max(rawLevel, eqPeaks[i] - dt * (0.34 + 0.18 * spec.speedScale));
         }
 
-        var barLen = 3 + rawLevel * (maxBarLen - 3);
+        var barLen = 2.5 + rawLevel * (maxBarLen - 2.5);
         var ax = pt.px + pt.nx * baseOffset;
         var ay = pt.py + pt.ny * baseOffset;
         var bx = pt.px + pt.nx * (baseOffset + barLen);
         var by = pt.py + pt.ny * (baseOffset + barLen);
 
-        var barColor = rawLevel > 0.66 ? PALETTE.crimson : i % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
-        var barAlpha = clamp(0.34 + rawLevel * 0.38, 0, 0.72) * alpha;
+        var barColor = rawLevel > 0.68 ? PALETTE.crimson : i % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
+        var barAlpha = clamp(0.28 + rawLevel * 0.64, 0, 0.92) * alpha;
         ctx.strokeStyle = 'rgba(' + barColor + ', ' + barAlpha.toFixed(4) + ')';
-        ctx.lineWidth = 1.9;
+        ctx.lineWidth = 1.5 + rawLevel * 1.1;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx, by);
         ctx.stroke();
 
-        // Peak-hold cap
-        var peakDist = baseOffset + 3 + eqPeaks[i] * (maxBarLen - 3) + 2.5;
+        // Peak-hold cap clamped inside canvas padding
+        var peakDist = Math.min(state.pad - 5, baseOffset + 2.5 + eqPeaks[i] * (maxBarLen - 2.5) + 2.5);
         var px = pt.px + pt.nx * peakDist;
         var py = pt.py + pt.ny * peakDist;
-        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.62 * alpha).toFixed(4) + ')';
+        var peakAlpha = clamp(0.45 + eqPeaks[i] * 0.45, 0, 0.9) * alpha;
+        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + peakAlpha.toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(px, py, 1.35, 0, Math.PI * 2);
         ctx.fill();
@@ -1038,60 +1110,164 @@
       var y0 = state.pad;
       var w = state.width;
       var h = state.height;
+      var r = state.radius;
+
+      var innerGap = clamp(state.pad * 0.14, 4, 9);
+      var outerMargin = 5;
+      var availW = Math.max(14, state.pad - innerGap - outerMargin);
+      var colPitch = availW / MIDI_COLS;
+      var noteW = clamp(colPitch * 0.56, 2.2, 5.4);
+
+      var topY = y0 + Math.max(4, r * 0.35);
+      var botY = y0 + h - Math.max(4, r * 0.35);
+      var playheadY = y0 + h * 0.5;
       var totalW = w + state.pad * 2;
-      var lanes = 6;
-      var maxTravel = Math.max(16, state.pad - 10);
+
+      function getColCenterX(side, col) {
+        if (side === 0) {
+          return x0 - innerGap - (col + 0.5) * colPitch;
+        }
+        return x0 + w + innerGap + (col + 0.5) * colPitch;
+      }
 
       ctx.save();
-      // Faint piano-roll pitch lane hairlines on left & right
-      ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.14 * alpha).toFixed(4) + ')';
-      ctx.lineWidth = 1;
-      for (var l = 0; l < lanes; l++) {
-        var ly = y0 + ((l + 1) / (lanes + 1)) * h;
-        ctx.beginPath();
-        ctx.moveTo(Math.max(8, x0 - maxTravel), ly);
-        ctx.lineTo(x0 - 2, ly);
-        ctx.stroke();
 
-        ctx.beginPath();
-        ctx.moveTo(x0 + w + 2, ly);
-        ctx.lineTo(Math.min(totalW - 8, x0 + w + maxTravel), ly);
-        ctx.stroke();
+      // Vertical pitch-lane guides on both sides with smooth top/bottom fade
+      ctx.lineWidth = 1;
+      for (var side = 0; side < 2; side++) {
+        for (var col = 0; col < MIDI_COLS; col++) {
+          var lx = getColCenterX(side, col);
+          var midAlpha = (col === 2 ? 0.20 : 0.13) * alpha;
+          var laneGrad = ctx.createLinearGradient(lx, topY, lx, botY);
+          laneGrad.addColorStop(0, 'rgba(' + PALETTE.graphite + ', 0)');
+          laneGrad.addColorStop(0.16, 'rgba(' + PALETTE.graphite + ', ' + midAlpha.toFixed(4) + ')');
+          laneGrad.addColorStop(0.84, 'rgba(' + PALETTE.graphite + ', ' + midAlpha.toFixed(4) + ')');
+          laneGrad.addColorStop(1, 'rgba(' + PALETTE.graphite + ', 0)');
+          ctx.strokeStyle = laneGrad;
+          ctx.beginPath();
+          ctx.moveTo(lx, topY);
+          ctx.lineTo(lx, botY);
+          ctx.stroke();
+        }
       }
 
-      // Gliding MIDI note pills
-      ctx.lineCap = 'round';
+      var scrollBeat = (state.time * MIDI_SCROLL_BPS) % MIDI_LOOP_BEATS;
+      var sideHitEnergy = [0, 0];
+
+      // Quantized DAW note blocks gliding vertically across the 5 pitch columns
       for (var i = 0; i < midiNotes.length; i++) {
         var n = midiNotes[i];
-        var p = n.age;
-        var fade = Math.pow(Math.sin(p * Math.PI), 0.75);
-        var ny = y0 + ((n.lane + 1) / (lanes + 1)) * h;
-        var travel = 4 + p * Math.max(8, maxTravel - 8);
-        var noteLen = Math.min(n.len, Math.max(6, maxTravel * 0.45));
-        var noteAlpha = clamp(0.60 + (n.isAccent ? 0.18 : 0), 0, 0.95) * fade * alpha;
-
-        var ax, bx;
-        if (n.side === 0) {
-          ax = clamp(x0 - travel, 8, x0 - 3);
-          bx = clamp(ax - noteLen, 6, x0 - 3);
-        } else {
-          ax = clamp(x0 + w + travel, x0 + w + 3, totalW - 8);
-          bx = clamp(ax + noteLen, x0 + w + 3, totalW - 6);
+        var posBeat = ((scrollBeat - n.beat) % MIDI_LOOP_BEATS + MIDI_LOOP_BEATS) % MIDI_LOOP_BEATS;
+        if (posBeat <= 0 || (posBeat - n.dur) >= MIDI_WINDOW_BEATS) {
+          continue;
         }
 
-        ctx.strokeStyle = 'rgba(' + n.color + ', ' + noteAlpha.toFixed(4) + ')';
-        ctx.lineWidth = n.isAccent ? 4.2 : 3.2;
-        ctx.beginPath();
-        ctx.moveTo(ax, ny);
-        ctx.lineTo(bx, ny);
+        var fLead = clamp(posBeat / MIDI_WINDOW_BEATS, 0, 1);
+        var fTrail = clamp((posBeat - n.dur) / MIDI_WINDOW_BEATS, 0, 1);
+        var yLead = n.side === 0 ? lerp(botY, topY, fLead) : lerp(topY, botY, fLead);
+        var yTrail = n.side === 0 ? lerp(botY, topY, fTrail) : lerp(topY, botY, fTrail);
+
+        var yMin = Math.min(yLead, yTrail);
+        var yMax = Math.max(yLead, yTrail);
+        var bh = yMax - yMin;
+        if (bh < 2.5) continue;
+
+        var midFrac = (fLead + fTrail) * 0.5;
+        var edgeFade = Math.pow(Math.sin(clamp(midFrac, 0, 1) * Math.PI), 0.65);
+        var isHit = yMin <= playheadY && yMax >= playheadY;
+        var strikePulse = isHit ? clamp(1 - Math.abs(yLead - playheadY) / 18, 0, 1) : 0;
+
+        if (isHit) {
+          sideHitEnergy[n.side] = Math.max(sideHitEnergy[n.side], 0.45 + 0.55 * strikePulse);
+        }
+
+        var cx = getColCenterX(n.side, n.col);
+        var bx = cx - noteW * 0.5;
+        var noteR = Math.min(noteW * 0.48, bh * 0.45);
+        var baseAlpha = clamp((0.58 + (n.isAccent ? 0.18 : 0) + (isHit ? 0.22 : 0)) * edgeFade, 0, 0.96) * alpha;
+
+        // Soft bloom halo while crossing the playhead
+        if (isHit) {
+          var maxSafeBloom = Math.max(3, Math.min(cx - 1, totalW - cx - 1));
+          var bloomR = Math.min(maxSafeBloom, noteW * 1.8 + strikePulse * 3.5);
+          var bloomGrad = ctx.createRadialGradient(cx, playheadY, 1, cx, playheadY, bloomR);
+          bloomGrad.addColorStop(0, 'rgba(' + n.color + ', ' + (0.34 * alpha * (0.5 + 0.5 * strikePulse)).toFixed(4) + ')');
+          bloomGrad.addColorStop(1, 'rgba(' + n.color + ', 0)');
+          ctx.fillStyle = bloomGrad;
+          ctx.beginPath();
+          ctx.arc(cx, playheadY, bloomR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Rounded DAW note block with leading-edge velocity gradient
+        var blockGrad = ctx.createLinearGradient(cx, yTrail, cx, yLead);
+        blockGrad.addColorStop(0, 'rgba(' + n.color + ', ' + (baseAlpha * 0.48).toFixed(4) + ')');
+        blockGrad.addColorStop(1, 'rgba(' + n.color + ', ' + baseAlpha.toFixed(4) + ')');
+        ctx.fillStyle = blockGrad;
+        traceRoundedRectPath(ctx, bx, yMin, noteW, bh, noteR);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(' + n.color + ', ' + clamp(baseAlpha * 1.05, 0, 0.98).toFixed(4) + ')';
+        ctx.lineWidth = isHit ? 1.1 : 0.75;
+        traceRoundedRectPath(ctx, bx, yMin, noteW, bh, noteR);
         ctx.stroke();
 
-        // Velocity note-on cap dot
-        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + clamp(noteAlpha * (n.isAccent ? 0.96 : 0.62), 0, 0.96).toFixed(4) + ')';
+        // Bright leading-edge velocity cap
+        if (yLead > topY + 3 && yLead < botY - 3) {
+          ctx.fillStyle = 'rgba(255, 255, 255, ' + clamp(baseAlpha * 0.85, 0, 0.9).toFixed(4) + ')';
+          ctx.beginPath();
+          ctx.arc(cx, yLead, Math.max(1.0, noteW * 0.26), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Luminous playhead intersection spark + ring
+        if (isHit) {
+          ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + clamp(0.88 * alpha, 0, 0.96).toFixed(4) + ')';
+          ctx.beginPath();
+          ctx.arc(cx, playheadY, 1.8 + strikePulse * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (strikePulse > 0.05) {
+            ctx.strokeStyle = 'rgba(' + n.color + ', ' + (0.48 * strikePulse * alpha).toFixed(4) + ')';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(cx, playheadY, 3.2 + (1 - strikePulse) * 5.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Horizontal playhead line & inner anchor pip on each side
+      for (var ps = 0; ps < 2; ps++) {
+        var innerX = ps === 0 ? x0 - innerGap + 2 : x0 + w + innerGap - 2;
+        var outerX = ps === 0 ? x0 - innerGap - availW : x0 + w + innerGap + availW;
+        var hitBoost = sideHitEnergy[ps];
+        var lineAlpha = clamp((0.36 + hitBoost * 0.42), 0, 0.92) * alpha;
+
+        var phGrad = ctx.createLinearGradient(innerX, playheadY, outerX, playheadY);
+        phGrad.addColorStop(0, 'rgba(' + PALETTE.crimson + ', ' + lineAlpha.toFixed(4) + ')');
+        phGrad.addColorStop(0.7, 'rgba(' + PALETTE.crimson + ', ' + (lineAlpha * 0.55).toFixed(4) + ')');
+        phGrad.addColorStop(1, 'rgba(' + PALETTE.crimson + ', 0)');
+
+        ctx.strokeStyle = phGrad;
+        ctx.lineWidth = 1.1 + hitBoost * 0.6;
         ctx.beginPath();
-        ctx.arc(ax, ny, 1.5, 0, Math.PI * 2);
+        ctx.moveTo(innerX, playheadY);
+        ctx.lineTo(outerX, playheadY);
+        ctx.stroke();
+
+        // Inner diamond playhead marker
+        var pipSize = 2.4 + hitBoost * 0.8;
+        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + clamp(0.55 + hitBoost * 0.4, 0, 0.96) * alpha + ')';
+        ctx.beginPath();
+        ctx.moveTo(innerX, playheadY - pipSize);
+        ctx.lineTo(innerX + pipSize, playheadY);
+        ctx.lineTo(innerX, playheadY + pipSize);
+        ctx.lineTo(innerX - pipSize, playheadY);
+        ctx.closePath();
         ctx.fill();
       }
+
       ctx.restore();
     }
 
@@ -1470,10 +1646,6 @@
         dashes[l].age += dt / dashes[l].duration;
         if (dashes[l].age >= 1) dashes[l].age -= 1;
       }
-      for (var m = 0; m < midiNotes.length; m++) {
-        midiNotes[m].age += dt / midiNotes[m].duration;
-        if (midiNotes[m].age >= 1) midiNotes[m].age -= 1;
-      }
       for (var c = 0; c < cuePings.length; c++) {
         cuePings[c].age += dt * 0.45;
         if (cuePings[c].age >= 1) cuePings[c].age -= 1;
@@ -1486,6 +1658,7 @@
 
     function renderFrame(dt) {
       var scaledDt = dt * state.speedScale;
+      state.lastDt = scaledDt;
       state.time += scaledDt;
       syncCassettePlayback(scaledDt);
       stepParticles(scaledDt);

@@ -5918,6 +5918,365 @@ test('portrait ambiance phase-scope renders smooth overlapping waves without col
     runPhaseScopeAtSize(340, 227, 32);
 });
 
+test('portrait ambiance midi-roll renders vertical waterfall across 5 columns per side within bounds', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runMidiRollAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const paths = [];
+        const arcs = [];
+        let currentPoints = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() { currentPoints = []; },
+            closePath() {},
+            moveTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            lineTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            arc(x, y, r) {
+                arcs.push({ x, y, r });
+                currentPoints = null;
+            },
+            arcTo(x1, y1, x2, y2) {
+                if (currentPoints) {
+                    currentPoints.push({ x: x1, y: y1 });
+                    currentPoints.push({ x: x2, y: y2 });
+                }
+            },
+            fill() {
+                if (currentPoints && currentPoints.length > 0) {
+                    paths.push({ kind: 'fill', points: currentPoints });
+                }
+            },
+            stroke() {
+                if (currentPoints && currentPoints.length > 0) {
+                    paths.push({ kind: 'stroke', points: currentPoints });
+                }
+            },
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.65 => floor(0.65 * 16) = 10 ('midi-roll')
+            Math: Object.create(Math, { random: { value: () => 0.65 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'midi-roll');
+
+        const leftColsSeen = new Set();
+        const rightColsSeen = new Set();
+        let sawLeftPlayhead = false;
+        let sawRightPlayhead = false;
+        let sawLeftGuides = 0;
+        let sawRightGuides = 0;
+        const playheadY = pad + h * 0.5;
+
+        // Step through >16 beats (8s at 2.1 bps = 16.8 beats)
+        for (let step = 0; step < 34; step++) {
+            paths.length = 0;
+            arcs.length = 0;
+            ctrl.setStyleIndex(10);
+            ctrl.renderFrame(0.25);
+
+            for (const p of paths) {
+                for (const pt of p.points) {
+                    assert.ok(
+                        pt.x >= 0 && pt.x <= totalW && pt.y >= 0 && pt.y <= totalH,
+                        `Path point (${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                    );
+                }
+
+                // Vertical lane guides (2-point vertical strokes)
+                if (p.kind === 'stroke' && p.points.length === 2) {
+                    const [a, b] = p.points;
+                    if (Math.abs(a.x - b.x) < 0.01 && Math.abs(b.y - a.y) > h * 0.5) {
+                        if (a.x < pad) sawLeftGuides += 1;
+                        if (a.x > pad + w) sawRightGuides += 1;
+                    }
+                    if (Math.abs(a.y - playheadY) < 0.5 && Math.abs(b.y - playheadY) < 0.5) {
+                        if (a.x <= pad && b.x < pad) sawLeftPlayhead = true;
+                        if (a.x >= pad + w && b.x > pad + w) sawRightPlayhead = true;
+                    }
+                }
+
+                // Rounded note blocks (arcTo paths)
+                if (p.kind === 'fill' && p.points.length >= 8) {
+                    const xs = p.points.map((pt) => pt.x);
+                    const centerX = Math.round(Math.min(...xs) + Math.max(...xs)) / 2;
+                    if (centerX < pad) leftColsSeen.add(centerX);
+                    if (centerX > pad + w) rightColsSeen.add(centerX);
+                }
+            }
+
+            for (const a of arcs) {
+                assert.ok(
+                    a.x - a.r >= -1 && a.x + a.r <= totalW + 1 && a.y - a.r >= -1 && a.y + a.r <= totalH + 1,
+                    `Arc (${a.x.toFixed(1)}, ${a.y.toFixed(1)}, r=${a.r.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                );
+            }
+        }
+
+        assert.ok(sawLeftGuides >= 5, 'Renders 5 vertical lane guides on left side');
+        assert.ok(sawRightGuides >= 5, 'Renders 5 vertical lane guides on right side');
+        assert.ok(sawLeftPlayhead, 'Renders horizontal playhead on left side');
+        assert.ok(sawRightPlayhead, 'Renders horizontal playhead on right side');
+        assert.strictEqual(leftColsSeen.size, 5, `Notes appear across all 5 left columns (saw ${leftColsSeen.size})`);
+        assert.strictEqual(rightColsSeen.size, 5, `Notes appear across all 5 right columns (saw ${rightColsSeen.size})`);
+
+        // Verify upward drift on left and downward drift on right across a small delta
+        const getSideBlocks = () => paths
+            .filter((p) => p.kind === 'fill' && p.points.length >= 8)
+            .map((p) => {
+                const xs = p.points.map((pt) => pt.x);
+                const ys = p.points.map((pt) => pt.y);
+                return {
+                    cx: (Math.min(...xs) + Math.max(...xs)) * 0.5,
+                    cy: (Math.min(...ys) + Math.max(...ys)) * 0.5,
+                };
+            });
+
+        paths.length = 0;
+        ctrl.setStyleIndex(10);
+        ctrl.renderFrame(0.05);
+        const blocksA = getSideBlocks();
+
+        paths.length = 0;
+        ctrl.setStyleIndex(10);
+        ctrl.renderFrame(0.05);
+        const blocksB = getSideBlocks();
+
+        const leftA = blocksA.filter((b) => b.cx < pad);
+        const leftB = blocksB.filter((b) => b.cx < pad);
+        const rightA = blocksA.filter((b) => b.cx > pad + w);
+        const rightB = blocksB.filter((b) => b.cx > pad + w);
+
+        assert.ok(leftA.length > 0 && leftA.length === leftB.length, 'Left blocks present across consecutive frames');
+        assert.ok(rightA.length > 0 && rightA.length === rightB.length, 'Right blocks present across consecutive frames');
+
+        const leftDeltaY = leftB.reduce((acc, b, idx) => acc + (b.cy - leftA[idx].cy), 0) / leftB.length;
+        const rightDeltaY = rightB.reduce((acc, b, idx) => acc + (b.cy - rightA[idx].cy), 0) / rightB.length;
+        assert.ok(leftDeltaY < -0.5, `Left-side notes drift upward (avg dy=${leftDeltaY.toFixed(2)})`);
+        assert.ok(rightDeltaY > 0.5, `Right-side notes drift downward (avg dy=${rightDeltaY.toFixed(2)})`);
+
+        ctrl.destroy();
+    }
+
+    runMidiRollAtSize(400, 267, 64);
+    runMidiRollAtSize(340, 227, 32);
+});
+
+test('portrait ambiance spectrum-eq exhibits dynamic bar-length contrast and side speed variation', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runSpectrumEqAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const bars = [];
+        const arcs = [];
+        let currentPoints = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() { currentPoints = []; },
+            closePath() {},
+            moveTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            lineTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            arc(x, y, r) {
+                arcs.push({ x, y, r });
+                currentPoints = null;
+            },
+            arcTo() {},
+            fill() {},
+            stroke() {
+                if (currentPoints && currentPoints.length === 2) {
+                    const [a, b] = currentPoints;
+                    bars.push({
+                        ax: a.x,
+                        ay: a.y,
+                        bx: b.x,
+                        by: b.y,
+                        len: Math.hypot(b.x - a.x, b.y - a.y),
+                    });
+                }
+            },
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.51 => floor(0.51 * 16) = 8 ('spectrum-eq')
+            Math: Object.create(Math, { random: { value: () => 0.51 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'spectrum-eq');
+
+        let globalMin = Infinity;
+        let globalMax = 0;
+        const sideSpeedAccum = [0, 0, 0, 0];
+        const sideCount = [0, 0, 0, 0];
+        let prevLens = null;
+
+        for (let step = 0; step < 24; step++) {
+            bars.length = 0;
+            arcs.length = 0;
+            ctrl.setStyleIndex(8);
+            ctrl.renderFrame(0.08);
+
+            assert.strictEqual(bars.length, 48, `Draws 48 equalizer bars on step ${step}`);
+            assert.strictEqual(arcs.length, 48, `Draws 48 peak-hold caps on step ${step}`);
+
+            for (const b of bars) {
+                assert.ok(
+                    b.bx >= 0 && b.bx <= totalW && b.by >= 0 && b.by <= totalH,
+                    `Bar tip (${b.bx.toFixed(1)}, ${b.by.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                );
+                if (b.len < globalMin) globalMin = b.len;
+                if (b.len > globalMax) globalMax = b.len;
+            }
+            for (const a of arcs) {
+                assert.ok(
+                    a.x - a.r >= 0 && a.x + a.r <= totalW && a.y - a.r >= 0 && a.y + a.r <= totalH,
+                    `Peak cap (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                );
+            }
+
+            const curLens = bars.map((b) => b.len);
+            if (prevLens) {
+                for (let i = 0; i < 48; i++) {
+                    const frac = i / 48;
+                    const sideIdx = frac < 0.28 ? 0 : frac < 0.50 ? 1 : frac < 0.78 ? 2 : 3;
+                    sideSpeedAccum[sideIdx] += Math.abs(curLens[i] - prevLens[i]);
+                    sideCount[sideIdx] += 1;
+                }
+            }
+            prevLens = curLens;
+        }
+
+        const minRequiredSpan = pad >= 64 ? 14 : 7;
+        assert.ok(
+            globalMax - globalMin >= minRequiredSpan,
+            `Spectrum EQ bar-length span (${(globalMax - globalMin).toFixed(1)}px) >= ${minRequiredSpan}px`
+        );
+
+        const avgSideDelta = sideSpeedAccum.map((sum, idx) => sum / sideCount[idx]);
+        assert.ok(
+            avgSideDelta[1] > avgSideDelta[3] * 1.4,
+            `Right side flutter (${avgSideDelta[1].toFixed(2)}) moves faster than left side bass (${avgSideDelta[3].toFixed(2)})`
+        );
+
+        ctrl.destroy();
+    }
+
+    runSpectrumEqAtSize(400, 267, 64);
+    runSpectrumEqAtSize(340, 227, 32);
+});
+
 test('portrait ambiance: 16 styles stay decoupled from audio while portrait transforms into animated cassette tape on playback', () => {
     const htmlPath = path.join(__dirname, '..', 'index.html');
     const htmlContent = fs.readFileSync(htmlPath, 'utf8');
