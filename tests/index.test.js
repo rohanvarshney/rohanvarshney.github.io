@@ -6364,6 +6364,11 @@ test('portrait ambiance: 16 styles stay decoupled from audio while portrait tran
     assert.ok(htmlContent.includes('data-cassette-tape="left"'), 'Cassette SVG includes left tape pack');
     assert.ok(htmlContent.includes('data-cassette-tape="right"'), 'Cassette SVG includes right tape pack');
     assert.ok(htmlContent.includes('data-cassette-title'), 'Cassette SVG includes track title element');
+    assert.match(htmlContent, /<text x="64" y="232"[^>]*>INDEX<\/text>/, 'Cassette INDEX label sits clear of reel housing');
+    assert.match(htmlContent, /<text x="116" y="232" data-cassette-title\b/, 'Cassette track title sits clear of reel housing');
+    const labelClipMatch = htmlContent.match(/<g clip-path="url\(#cassette-label-clip\)">([\s\S]*?)<\/g>/);
+    assert.ok(labelClipMatch, 'Cassette SVG includes label clip group');
+    assert.strictEqual((labelClipMatch[1].match(/<line\b/g) || []).length, 1, 'Cassette INDEX section uses 1 horizontal divider for 2 rows');
     assert.ok(htmlContent.includes('.image-wrapper.is-cassette-playing .portrait-cassette'), 'CSS transitions cassette visibility');
     assert.ok(htmlContent.includes('.image-wrapper.is-cassette-playing .profile-image'), 'CSS fades portrait image when cassette is active');
 
