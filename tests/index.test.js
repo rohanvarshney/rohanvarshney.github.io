@@ -5121,13 +5121,28 @@ test('portrait ambiance terminal-dust renders legible semibold glyphs within can
         ctrl.renderFrame(0.016);
         ctrl.destroy();
 
-        assert.strictEqual(drawnGlyphs.length, 46, `Renders 46 glyphs per frame (${w}x${h}, pad=${pad})`);
+        assert.strictEqual(drawnGlyphs.length, 52, `Renders 52 glyphs/tokens per frame (${w}x${h}, pad=${pad})`);
 
         let maxAlpha = 0;
+        let primaryCount = 0;
+        let codeTokenCount = 0;
+        const renderedTexts = [];
         for (const g of drawnGlyphs) {
             const fontMatch = g.font.match(/^600\s+([0-9.]+)px\s+/);
             assert.ok(fontMatch, `Uses 600 semibold font weight: ${g.font}`);
-            assert.ok(parseFloat(fontMatch[1]) >= 13, `Uses >= 13px font size: ${g.font}`);
+            const fontSize = parseFloat(fontMatch[1]);
+            renderedTexts.push(g.text);
+
+            if (g.text.length === 1) {
+                primaryCount += 1;
+                assert.ok(fontSize >= 13, `Primary glyph uses >= 13px font size: ${g.font}`);
+            } else {
+                codeTokenCount += 1;
+                assert.ok(fontSize >= 8 && fontSize <= 11, `Code token "${g.text}" uses smaller 8-11px font size: ${g.font}`);
+                const estHalfW = g.text.length * fontSize * 0.32;
+                assert.ok(g.x - estHalfW >= 0 && g.x + estHalfW <= totalW, `Code token "${g.text}" stays horizontally within [0, ${totalW}]`);
+            }
+
             assert.ok(g.x >= 0 && g.x <= totalW, `Glyph x=${g.x} stays within [0, ${totalW}]`);
             assert.ok(g.y >= 0 && g.y <= totalH, `Glyph y=${g.y} stays within [0, ${totalH}]`);
 
@@ -5135,6 +5150,11 @@ test('portrait ambiance terminal-dust renders legible semibold glyphs within can
             assert.ok(alphaMatch, `Uses rgba fillStyle: ${g.fillStyle}`);
             maxAlpha = Math.max(maxAlpha, parseFloat(alphaMatch[1]));
         }
+        assert.strictEqual(primaryCount, 34, 'Renders 34 primary single-char glyphs');
+        assert.strictEqual(codeTokenCount, 18, 'Renders 18 smaller multi-char code tokens');
+        assert.ok(renderedTexts.some((t) => /^[01]{4,5}$/.test(t)), 'Includes Matrix-style binary strings');
+        assert.ok(renderedTexts.includes('<T>'), 'Includes <T> code tag');
+        assert.ok(renderedTexts.includes('https://'), 'Includes https:// URL token');
         assert.ok(maxAlpha >= 0.45, `Peak rendered alpha (${maxAlpha}) is >= 0.45 for clear legibility`);
     }
 
@@ -5889,6 +5909,7 @@ test('portrait ambiance phase-scope renders smooth overlapping waves without col
         const ctrl = winObj.PortraitAmbiance.init();
         assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'phase-scope');
 
+        const maxSpans = [0, 0, 0, 0];
         for (const dt of [0.016, 1.0, 2.0, 3.0, 4.0]) {
             waveStrokes.length = 0;
             arcCalls = 0;
@@ -5898,8 +5919,23 @@ test('portrait ambiance phase-scope renders smooth overlapping waves without col
             assert.strictEqual(arcCalls, 0, `Draws 0 popping dots on frame dt=${dt}`);
             assert.strictEqual(waveStrokes.length, 4, `Strokes 4 wave paths on frame dt=${dt}`);
 
-            const frameColors = waveStrokes.map((s) => {
+            const frameColors = waveStrokes.map((s, idx) => {
                 assert.strictEqual(s.lineWidth, 1.8, `Uses steady 1.8px lineWidth on frame dt=${dt}`);
+                const ys = s.points.map((pt) => pt.y);
+                for (const pt of s.points) {
+                    assert.ok(
+                        pt.x >= 0 && pt.x <= totalW && pt.y >= 0 && pt.y <= totalH,
+                        `Wave ${idx} point (${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                    );
+                    if (idx < 2) {
+                        assert.ok(pt.y < pad, `Top wave ${idx} stays above portrait (${pt.y.toFixed(1)} < ${pad})`);
+                    } else {
+                        assert.ok(pt.y > pad + h, `Bottom wave ${idx} stays below portrait (${pt.y.toFixed(1)} > ${pad + h})`);
+                    }
+                }
+                const span = Math.max(...ys) - Math.min(...ys);
+                if (span > maxSpans[idx]) maxSpans[idx] = span;
+
                 const tip = s.strokeStyle._entry.stops[1].color;
                 const m = tip.match(/^rgba\(\s*(\d+,\s*\d+,\s*\d+),/);
                 return m[1].replace(/\s+/g, '');
@@ -5910,6 +5946,43 @@ test('portrait ambiance phase-scope renders smooth overlapping waves without col
                 `Keeps steady crimson and teal colors across frame dt=${dt}`
             );
         }
+
+        assert.ok(
+            maxSpans[0] >= maxSpans[1] * 1.45,
+            `Top crimson carrier span (${maxSpans[0].toFixed(1)}px) >= 1.45x top teal ripple (${maxSpans[1].toFixed(1)}px)`
+        );
+        assert.ok(
+            maxSpans[3] >= maxSpans[2] * 1.45,
+            `Bottom teal carrier span (${maxSpans[3].toFixed(1)}px) >= 1.45x bottom crimson ripple (${maxSpans[2].toFixed(1)}px)`
+        );
+
+        // Verify speed contrast across short consecutive steps
+        let prevYs = null;
+        const velAccum = [0, 0, 0, 0];
+        for (let step = 0; step < 12; step++) {
+            waveStrokes.length = 0;
+            ctrl.setStyleIndex(12);
+            ctrl.renderFrame(0.08);
+            const curYs = waveStrokes.map((s) => s.points.map((pt) => pt.y));
+            if (prevYs) {
+                for (let idx = 0; idx < 4; idx++) {
+                    let sumDelta = 0;
+                    for (let p = 0; p < curYs[idx].length; p++) {
+                        sumDelta += Math.abs(curYs[idx][p] - prevYs[idx][p]);
+                    }
+                    velAccum[idx] += sumDelta / curYs[idx].length;
+                }
+            }
+            prevYs = curYs;
+        }
+        assert.ok(
+            velAccum[1] > velAccum[0],
+            `Top teal ripple velocity (${velAccum[1].toFixed(2)}) exceeds top crimson carrier (${velAccum[0].toFixed(2)})`
+        );
+        assert.ok(
+            velAccum[2] > velAccum[3],
+            `Bottom crimson ripple velocity (${velAccum[2].toFixed(2)}) exceeds bottom teal carrier (${velAccum[3].toFixed(2)})`
+        );
 
         ctrl.destroy();
     }

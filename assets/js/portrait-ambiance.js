@@ -277,18 +277,69 @@
     // 5: Terminal Monospace Dust
     var glyphs = ['+', '\u00d7', '\u00b0', ':', '/', '>'];
     var terminalPool = [];
-    for (var tg = 0; tg < 46; tg++) {
+    for (var tg = 0; tg < 34; tg++) {
       var cr = Math.random();
       terminalPool.push({
-        t: Math.random(),
+        t: ((tg / 34) + (Math.random() - 0.5) * 0.03 + 1) % 1,
         age: Math.random(),
         duration: 4.0 + Math.random() * 3.0,
         dist: 28 + Math.random() * 22,
         glyph: glyphs[tg % glyphs.length],
+        isCode: false,
+        kind: 'glyph',
         fontSize: 13 + Math.random() * 3.5,
         peakAlpha: 0.60 + Math.random() * 0.26,
         drift: (Math.random() - 0.5) * 8,
         color: cr < 0.35 ? PALETTE.cobalt : cr < 0.70 ? PALETTE.teal : cr < 0.88 ? PALETTE.graphite : PALETTE.crimson
+      });
+    }
+
+    var codeSpecs = [
+      { text: '01011', kind: 'binary', color: PALETTE.green },
+      { text: '<T>', kind: 'tag', color: PALETTE.cobalt },
+      { text: 'https://', kind: 'url', color: PALETTE.teal },
+      { text: '1010', kind: 'binary', color: PALETTE.teal },
+      { text: '</>', kind: 'tag', color: PALETTE.crimson },
+      { text: '00110', kind: 'binary', color: PALETTE.green },
+      { text: '<K,V>', kind: 'tag', color: PALETTE.violet },
+      { text: 'wss://', kind: 'url', color: PALETTE.cobalt },
+      { text: '1101', kind: 'binary', color: PALETTE.teal },
+      { text: '<T>', kind: 'tag', color: PALETTE.cobalt },
+      { text: 'https://', kind: 'url', color: PALETTE.teal },
+      { text: '10011', kind: 'binary', color: PALETTE.green },
+      { text: '<div/>', kind: 'tag', color: PALETTE.teal },
+      { text: '://', kind: 'url', color: PALETTE.graphite },
+      { text: '0110', kind: 'binary', color: PALETTE.green },
+      { text: '<T>', kind: 'tag', color: PALETTE.violet },
+      { text: 'http://', kind: 'url', color: PALETTE.cobalt },
+      { text: '</>', kind: 'tag', color: PALETTE.crimson }
+    ];
+    var longIdx = 0;
+    var shortIdx = 0;
+    for (var cs = 0; cs < codeSpecs.length; cs++) {
+      var spec = codeSpecs[cs];
+      var codeT;
+      if (spec.text.length > 4) {
+        var edgeBase = longIdx % 2 === 0 ? 0.05 : 0.55;
+        var slot = Math.floor(longIdx / 2);
+        codeT = edgeBase + ((slot * 0.042 + Math.random() * 0.015) % 0.19);
+        longIdx += 1;
+      } else {
+        codeT = ((shortIdx / 9) + 0.03 + (Math.random() - 0.5) * 0.03 + 1) % 1;
+        shortIdx += 1;
+      }
+      terminalPool.push({
+        t: codeT,
+        age: Math.random(),
+        duration: 4.4 + Math.random() * 3.0,
+        dist: 24 + Math.random() * 20,
+        glyph: spec.text,
+        isCode: true,
+        kind: spec.kind,
+        fontSize: 8.5 + Math.random() * 1.8,
+        peakAlpha: 0.54 + Math.random() * 0.24,
+        drift: (Math.random() - 0.5) * 6,
+        color: spec.color
       });
     }
 
@@ -780,6 +831,8 @@
       var w = state.width;
       var h = state.height;
       var r = state.radius;
+      var totalW = w + state.pad * 2;
+      var totalH = h + state.pad * 2;
 
       ctx.save();
       ctx.textAlign = 'center';
@@ -792,12 +845,20 @@
         var pt = sampleRoundedRect(item.t, x0, y0, w, h, r);
         var maxTravel = Math.max(16, state.pad - 10);
         var travel = 6 + p * Math.min(item.dist, Math.max(8, maxTravel - 6));
-        var px = clamp(pt.px + pt.nx * travel + pt.tx * item.drift * p, 10, w + state.pad * 2 - 10);
-        var py = clamp(pt.py + pt.ny * travel + pt.ty * item.drift * p, 10, h + state.pad * 2 - 10);
+        var halfW = item.isCode ? Math.max(10, item.glyph.length * item.fontSize * 0.32 + 3) : 10;
+        var px = clamp(pt.px + pt.nx * travel + pt.tx * item.drift * p, halfW, totalW - halfW);
+        var py = clamp(pt.py + pt.ny * travel + pt.ty * item.drift * p, 10, totalH - 10);
+
+        var displayText = item.glyph;
+        if (item.kind === 'binary') {
+          var flipIdx = Math.floor(state.time * 2.2 + i) % item.glyph.length;
+          var flippedBit = item.glyph.charAt(flipIdx) === '0' ? '1' : '0';
+          displayText = item.glyph.slice(0, flipIdx) + flippedBit + item.glyph.slice(flipIdx + 1);
+        }
 
         ctx.font = '600 ' + item.fontSize.toFixed(1) + "px 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
         ctx.fillStyle = 'rgba(' + item.color + ', ' + (clamp(item.peakAlpha * fade, 0, 0.96) * alpha).toFixed(4) + ')';
-        ctx.fillText(item.glyph, px, py);
+        ctx.fillText(displayText, px, py);
       }
 
       ctx.restore();
@@ -1340,18 +1401,35 @@
       var h = state.height;
       var r = state.radius;
       var t = state.time;
-      var amp = Math.min(18, state.pad * 0.36);
-      var baseOffset = Math.min(14, state.pad * 0.4);
+      var baseOffset = Math.min(22, state.pad * 0.44);
+      var maxWaveAmp = Math.max(8, Math.min(baseOffset - 3, state.pad - baseOffset - 4));
       var steps = 48;
       var startX = x0 + r + 2;
       var endX = x0 + w - r - 2;
-      var phaseDrift = t * 0.65;
 
       ctx.save();
       ctx.lineCap = 'round';
       var edges = [
-        { yBase: y0 - baseOffset, dir: -1 },
-        { yBase: y0 + h + baseOffset, dir: 1 }
+        {
+          yBase: y0 - baseOffset,
+          dir: -1,
+          decks: [
+            // Tall, slower sweeping carrier
+            { color: PALETTE.crimson, freq: 0.024, speed: 1.45, phase: 0, ampScale: 0.96, breathSpeed: 0.7 },
+            // Compact, faster nimble ripple
+            { color: PALETTE.teal, freq: 0.048, speed: 3.35, phase: 0.9, ampScale: 0.50, breathSpeed: 1.25 }
+          ]
+        },
+        {
+          yBase: y0 + h + baseOffset,
+          dir: 1,
+          decks: [
+            // Compact, faster counter-wave
+            { color: PALETTE.crimson, freq: 0.044, speed: -2.95, phase: 1.7, ampScale: 0.54, breathSpeed: 1.15 },
+            // Tall, slower sweeping carrier
+            { color: PALETTE.teal, freq: 0.026, speed: -1.65, phase: 0.4, ampScale: 0.94, breathSpeed: 0.8 }
+          ]
+        }
       ];
 
       var wAlpha = 0.68 * alpha;
@@ -1359,32 +1437,18 @@
 
       for (var e = 0; e < edges.length; e++) {
         var edge = edges[e];
-        var decks = [
-          {
-            color: PALETTE.crimson,
-            freq: 0.036,
-            speed: 2.2,
-            phase: 0,
-            ampScale: 0.72
-          },
-          {
-            color: PALETTE.teal,
-            freq: 0.038,
-            speed: 2.2,
-            phase: phaseDrift,
-            ampScale: 0.72
-          }
-        ];
+        var decks = edge.decks;
 
         for (var d = 0; d < decks.length; d++) {
           var deck = decks[d];
+          var breath = 0.88 + 0.12 * Math.sin(t * deck.breathSpeed + deck.phase);
           ctx.beginPath();
           for (var s = 0; s <= steps; s++) {
             var frac = s / steps;
             var sx = lerp(startX, endX, frac);
             var taper = Math.sin(frac * Math.PI);
-            var wave = Math.sin(sx * deck.freq + t * deck.speed + deck.phase) * amp * deck.ampScale * taper;
-            var sy = edge.yBase + edge.dir * wave * 0.55;
+            var wave = Math.sin(sx * deck.freq + t * deck.speed + deck.phase) * maxWaveAmp * deck.ampScale * breath * taper;
+            var sy = edge.yBase + edge.dir * wave;
             if (s === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
           }
