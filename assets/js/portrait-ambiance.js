@@ -244,7 +244,7 @@
         duration: 4.2 + Math.random() * 3.8,
         dist: 34 + Math.random() * 24,
         size: 1.25 + Math.random() * 1.45,
-        peakAlpha: 0.32 + Math.random() * 0.22,
+        peakAlpha: 0.44 + Math.random() * 0.26,
         swayAmp: 3 + Math.random() * 5,
         swayFreq: 1.4 + Math.random() * 1.8,
         phase: Math.random() * Math.PI * 2,
@@ -264,7 +264,7 @@
         sway: 3 + Math.random() * 5,
         phase: Math.random() * Math.PI * 2,
         size: 1.05 + Math.random() * 1.0,
-        peakAlpha: 0.32 + Math.random() * 0.22,
+        peakAlpha: 0.46 + Math.random() * 0.26,
         color: Math.random() < 0.65 ? PALETTE.cobalt : PALETTE.teal
       });
     }
@@ -281,7 +281,7 @@
         dist: 28 + Math.random() * 22,
         glyph: glyphs[tg % glyphs.length],
         fontSize: 13 + Math.random() * 3.5,
-        peakAlpha: 0.52 + Math.random() * 0.26,
+        peakAlpha: 0.60 + Math.random() * 0.26,
         drift: (Math.random() - 0.5) * 8,
         color: cr < 0.35 ? PALETTE.cobalt : cr < 0.70 ? PALETTE.teal : cr < 0.88 ? PALETTE.graphite : PALETTE.crimson
       });
@@ -299,7 +299,7 @@
         duration: 3.0 + Math.random() * 2.4,
         dist: 32 + Math.random() * 24,
         length: 6 + Math.random() * 8,
-        peakAlpha: 0.30 + Math.random() * 0.18,
+        peakAlpha: 0.46 + Math.random() * 0.24,
         color: dr < 0.48 ? PALETTE.cobalt : dr < 0.84 ? PALETTE.teal : dr < 0.93 ? PALETTE.graphite : PALETTE.crimson
       });
     }
@@ -493,7 +493,7 @@
           }
         }
 
-        ctx.fillStyle = 'rgba(' + m.color + ', ' + (clamp(m.peakAlpha * fade * audioBoost, 0, 0.92) * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + m.color + ', ' + (clamp(m.peakAlpha * fade * audioBoost, 0, 0.96) * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(px, py, m.size * (audio.active ? (1 + audio.beatPulse * 0.25) : 1), 0, Math.PI * 2);
         ctx.fill();
@@ -509,8 +509,8 @@
 
       // Two layered organic waves hugging the top edge
       var layers = [
-        { ampA: 4.5, ampB: 2.5, freqA: 0.022, freqB: 0.041, speedA: 0.55, speedB: -0.4, base: 7, fillAlpha: 0.14, lineAlpha: 0.36, color: PALETTE.cobalt },
-        { ampA: 3.5, ampB: 2.2, freqA: 0.028, freqB: 0.052, speedA: -0.45, speedB: 0.5, base: 11, fillAlpha: 0.11, lineAlpha: 0.28, color: PALETTE.teal }
+        { ampA: 4.5, ampB: 2.5, freqA: 0.022, freqB: 0.041, speedA: 0.55, speedB: -0.4, base: 7, fillAlpha: 0.22, lineAlpha: 0.52, color: PALETTE.cobalt },
+        { ampA: 3.5, ampB: 2.2, freqA: 0.028, freqB: 0.052, speedA: -0.45, speedB: 0.5, base: 11, fillAlpha: 0.17, lineAlpha: 0.42, color: PALETTE.teal }
       ];
 
       for (var l = 0; l < layers.length; l++) {
@@ -537,7 +537,7 @@
 
         var grad = ctx.createLinearGradient(0, y0 - 22, 0, y0 + 2);
         grad.addColorStop(0, 'rgba(' + lay.color + ', 0)');
-        grad.addColorStop(1, 'rgba(' + lay.color + ', ' + (clamp(lay.fillAlpha * (audio.active ? (1 + audio.energy * 0.45) : 1), 0, 0.4) * alpha).toFixed(4) + ')');
+        grad.addColorStop(1, 'rgba(' + lay.color + ', ' + (clamp(lay.fillAlpha * (audio.active ? (1 + audio.energy * 0.45) : 1), 0, 0.55) * alpha).toFixed(4) + ')');
         ctx.fillStyle = grad;
         ctx.fill();
 
@@ -554,7 +554,7 @@
           if (s2 === 0) ctx.moveTo(sx2, sy2);
           else ctx.lineTo(sx2, sy2);
         }
-        ctx.strokeStyle = 'rgba(' + lay.color + ', ' + (clamp(lay.lineAlpha * (audio.active ? (1 + audio.energy * 0.4) : 1), 0, 0.75) * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + lay.color + ', ' + (clamp(lay.lineAlpha * (audio.active ? (1 + audio.energy * 0.4) : 1), 0, 0.9) * alpha).toFixed(4) + ')';
         ctx.lineWidth = 1.25;
         ctx.stroke();
       }
@@ -567,7 +567,7 @@
         var px = x0 + wd.xFrac * w + Math.sin(t * 1.1 + wd.phase) * wd.sway * p;
         var py = y0 - 4 - p * wd.rise;
 
-        ctx.fillStyle = 'rgba(' + wd.color + ', ' + (wd.peakAlpha * fade * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + wd.color + ', ' + (clamp(wd.peakAlpha * fade, 0, 0.92) * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(px, py, wd.size, 0, Math.PI * 2);
         ctx.fill();
@@ -589,11 +589,11 @@
       for (var i = 0; i < count; i++) {
         var phase = ((state.time / period) + i / count) % 1;
         var expand = phase * Math.min(52, state.pad - 4);
-        var contourAlpha = Math.sin(phase * Math.PI) * (audio.active ? (0.36 + audio.energy * 0.24 + audio.beatPulse * 0.14) : 0.40) * alpha;
+        var contourAlpha = Math.sin(phase * Math.PI) * clamp(audio.active ? (0.52 + audio.energy * 0.28 + audio.beatPulse * 0.16) : 0.56, 0, 0.94) * alpha;
         var color = i % 3 === 0 ? PALETTE.cobalt : i % 3 === 1 ? PALETTE.teal : PALETTE.crimson;
 
         ctx.strokeStyle = 'rgba(' + color + ', ' + contourAlpha.toFixed(4) + ')';
-        ctx.shadowColor = 'rgba(' + color + ', ' + (contourAlpha * 0.6).toFixed(4) + ')';
+        ctx.shadowColor = 'rgba(' + color + ', ' + (contourAlpha * 0.7).toFixed(4) + ')';
         ctx.shadowBlur = 4;
         traceRoundedRectPath(ctx, x0 - expand, y0 - expand, w + expand * 2, h + expand * 2, r + expand);
         ctx.stroke();
@@ -618,11 +618,11 @@
       var radialSway = state.pad * 0.16;
 
       var blobs = [
-        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 11, phase: 0.0, peak: 0.40, color: PALETTE.green },
-        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 13, phase: 1.4, peak: 0.44, color: PALETTE.cobalt },
-        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 10, phase: 2.7, peak: 0.38, color: PALETTE.cobalt },
-        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h - edgeInsetY, dx: radialSway, dy: radialSway, radScale: 1.9, period: 14, phase: 4.1, peak: 0.34, color: PALETTE.terracotta },
-        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 12, phase: 5.2, peak: 0.34, color: PALETTE.teal }
+        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 11, phase: 0.0, peak: 0.54, color: PALETTE.green },
+        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 13, phase: 1.4, peak: 0.58, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 10, phase: 2.7, peak: 0.52, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h - edgeInsetY, dx: radialSway, dy: radialSway, radScale: 1.9, period: 14, phase: 4.1, peak: 0.48, color: PALETTE.terracotta },
+        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 12, phase: 5.2, peak: 0.48, color: PALETTE.teal }
       ];
 
       for (var i = 0; i < blobs.length; i++) {
@@ -633,7 +633,7 @@
         var maxSafeRadius = Math.max(24, Math.min(cx, cy, totalW - cx, totalH - cy) - 2);
         var radius = Math.min(state.pad * b.radScale, maxSafeRadius);
         var breath = 0.86 + 0.14 * Math.sin(angle * 1.3) + (audio.active ? audio.bass * 0.22 + audio.beatPulse * 0.12 : 0);
-        var peak = clamp(b.peak * breath, 0, 0.72) * alpha;
+        var peak = clamp(b.peak * breath, 0, 0.86) * alpha;
 
         var grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
         grad.addColorStop(0, 'rgba(' + b.color + ', ' + peak.toFixed(4) + ')');
@@ -673,12 +673,12 @@
           var d = roundedRectSDF(gx, gy, cx, cy, hw, hh, r);
           if (d < 3 || d > maxDist) continue;
 
-          var falloff = Math.pow(1 - (d - 3) / (maxDist - 3), 1.6);
+          var falloff = Math.pow(1 - (d - 3) / (maxDist - 3), 1.25);
           var ang = Math.atan2(gy - cy, gx - cx);
           var wave = 0.5 + 0.5 * Math.sin(d * 0.14 - t * 1.4 + ang * 2);
           var dotBoost = audio.active ? (audio.energy * 0.45 + audio.beatPulse * 0.35) : 0;
-          var dotRadius = 0.75 + falloff * (0.8 + wave * 0.8 + dotBoost * 0.7);
-          var dotAlpha = clamp(0.06 + falloff * (0.20 + wave * 0.20 + dotBoost * 0.18), 0, 0.78) * alpha;
+          var dotRadius = 0.95 + falloff * (1.05 + wave * 0.95 + dotBoost * 0.75);
+          var dotAlpha = clamp(0.14 + falloff * (0.38 + wave * 0.32 + dotBoost * 0.22), 0, 0.92) * alpha;
 
           var color = wave > 0.84 ? PALETTE.crimson : wave > 0.45 ? PALETTE.teal : PALETTE.cobalt;
           ctx.fillStyle = 'rgba(' + color + ', ' + dotAlpha.toFixed(4) + ')';
@@ -712,7 +712,7 @@
 
         ctx.font = '600 ' + item.fontSize.toFixed(1) + "px 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
         var termBoost = audio.active ? (1 + audio.treble * 0.28 + audio.beatPulse * 0.15) : 1;
-        ctx.fillStyle = 'rgba(' + item.color + ', ' + (clamp(item.peakAlpha * fade * termBoost, 0, 0.94) * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + item.color + ', ' + (clamp(item.peakAlpha * fade * termBoost, 0, 0.96) * alpha).toFixed(4) + ')';
         ctx.fillText(item.glyph, px, py);
       }
 
@@ -728,7 +728,7 @@
       var r = state.radius + offset;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.09 * alpha).toFixed(4) + ')';
+      ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.14 * alpha).toFixed(4) + ')';
       ctx.lineWidth = 1;
       traceRoundedRectPath(ctx, x0, y0, w, h, r);
       ctx.stroke();
@@ -752,7 +752,7 @@
           var f1 = (s + 1) / segs;
           var p0 = sampleRoundedRect(comet.pos - f0 * tailSpan, x0, y0, w, h, r);
           var p1 = sampleRoundedRect(comet.pos - f1 * tailSpan, x0, y0, w, h, r);
-          var segAlpha = clamp(Math.pow(1 - f0, 1.8) * (audio.active ? (0.58 + audio.energy * 0.28 + audio.beatPulse * 0.14) : 0.62), 0, 0.95) * alpha;
+          var segAlpha = clamp(Math.pow(1 - f0, 1.6) * (audio.active ? (0.72 + audio.energy * 0.22 + audio.beatPulse * 0.12) : 0.78), 0, 0.96) * alpha;
           var segWidth = lerp(audio.active ? (2.6 + audio.beatPulse * 0.9) : 2.6, 0.65, f0);
           var useColor = f0 < 0.5 ? comet.colorA : comet.colorB;
 
@@ -766,12 +766,12 @@
 
         // Soft head dot & micro-halo
         var headPt = sampleRoundedRect(comet.pos, x0, y0, w, h, r);
-        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.21 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.30 * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(headPt.px, headPt.py, 6.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.66 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.84 * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(headPt.px, headPt.py, 1.9, 0, Math.PI * 2);
         ctx.fill();
@@ -823,7 +823,7 @@
           by = ay;
         }
 
-        ctx.strokeStyle = 'rgba(' + d.color + ', ' + (clamp(d.peakAlpha * fade * (audio.active ? (1 + audio.energy * 0.45) : 1), 0, 0.85) * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + d.color + ', ' + (clamp(d.peakAlpha * fade * (audio.active ? (1 + audio.energy * 0.45) : 1), 0, 0.94) * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx, by);
@@ -873,7 +873,7 @@
         var by = pt.py + pt.ny * (baseOffset + barLen);
 
         var barColor = rawLevel > 0.72 ? PALETTE.crimson : i % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
-        var barAlpha = clamp(0.32 + rawLevel * 0.46, 0, 0.84) * alpha;
+        var barAlpha = clamp(0.44 + rawLevel * 0.48, 0, 0.94) * alpha;
         ctx.strokeStyle = 'rgba(' + barColor + ', ' + barAlpha.toFixed(4) + ')';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
@@ -885,7 +885,7 @@
         var peakDist = baseOffset + 3 + eqPeaks[i] * (maxBarLen - 3) + 2.5;
         var px = pt.px + pt.nx * peakDist;
         var py = pt.py + pt.ny * peakDist;
-        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.68 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.84 * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(px, py, 1.35, 0, Math.PI * 2);
         ctx.fill();
@@ -919,7 +919,7 @@
           var frac = g / (grooveCount - 1);
           var gr = lerp(innerR + 4, outerR, frac);
           var gColor = g % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
-          var gAlpha = clamp((0.26 - frac * 0.08) + (audio.active ? audio.bass * 0.14 : 0), 0.10, 0.50) * alpha;
+          var gAlpha = clamp((0.38 - frac * 0.10) + (audio.active ? audio.bass * 0.18 : 0), 0.18, 0.68) * alpha;
           ctx.strokeStyle = 'rgba(' + gColor + ', ' + gAlpha.toFixed(4) + ')';
           ctx.lineWidth = g === grooveCount - 1 ? 1.5 : 1.0;
           ctx.beginPath();
@@ -938,7 +938,7 @@
           var edgeFade = Math.sin(dFrac * Math.PI);
           var dx = side.cx + Math.cos(ang) * dotR;
           var dy = cy + Math.sin(ang) * dotR;
-          ctx.fillStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.45 * edgeFade * alpha).toFixed(4) + ')';
+          ctx.fillStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.62 * edgeFade * alpha).toFixed(4) + ')';
           ctx.beginPath();
           ctx.arc(dx, dy, 1.35, 0, Math.PI * 2);
           ctx.fill();
@@ -950,7 +950,7 @@
         var cueFade = Math.sin(cueFrac * Math.PI);
         var cIn = innerR + 4;
         var cOut = outerR;
-        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (clamp(0.65 + audio.beatPulse * 0.25, 0, 0.9) * cueFade * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (clamp(0.78 + audio.beatPulse * 0.18, 0, 0.96) * cueFade * alpha).toFixed(4) + ')';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.moveTo(side.cx + Math.cos(cueAng) * cIn, cy + Math.sin(cueAng) * cIn);
@@ -971,7 +971,7 @@
 
       ctx.save();
       // Faint piano-roll pitch lane hairlines on left & right
-      ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.08 * alpha).toFixed(4) + ')';
+      ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.14 * alpha).toFixed(4) + ')';
       ctx.lineWidth = 1;
       for (var l = 0; l < lanes; l++) {
         var ly = y0 + ((l + 1) / (lanes + 1)) * h;
@@ -996,7 +996,7 @@
         var travel = 4 + p * Math.max(8, maxTravel - 8);
         var noteLen = Math.min(n.len, Math.max(6, maxTravel * 0.45));
         var boost = audio.active ? (1 + (n.isAccent ? audio.beatPulse * 0.4 : audio.mid * 0.35)) : 1;
-        var noteAlpha = clamp((0.46 + (n.isAccent ? 0.16 : 0)) * fade * boost, 0, 0.9) * alpha;
+        var noteAlpha = clamp((0.60 + (n.isAccent ? 0.18 : 0)) * fade * boost, 0, 0.95) * alpha;
 
         var ax, bx;
         if (n.side === 0) {
@@ -1015,7 +1015,7 @@
         ctx.stroke();
 
         // Velocity note-on cap dot
-        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (noteAlpha * (n.isAccent ? 0.9 : 0.45)).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + clamp(noteAlpha * (n.isAccent ? 0.96 : 0.62), 0, 0.96).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(ax, ny, 1.5, 0, Math.PI * 2);
         ctx.fill();
@@ -1047,7 +1047,7 @@
         }
         tickLen = Math.min(tickLen, Math.max(8, state.pad - 10));
         var tickColor = isDownbeat ? PALETTE.crimson : isBeat ? PALETTE.teal : PALETTE.graphite;
-        var tickAlpha = (isDownbeat ? 0.62 : isBeat ? 0.44 : 0.24) * alpha;
+        var tickAlpha = (isDownbeat ? 0.78 : isBeat ? 0.58 : 0.36) * alpha;
 
         ctx.strokeStyle = 'rgba(' + tickColor + ', ' + tickAlpha.toFixed(4) + ')';
         ctx.lineWidth = isDownbeat ? 2.0 : isBeat ? 1.4 : 1.0;
@@ -1060,7 +1060,7 @@
       // Hot-cue diamonds gliding across the top edge + center playhead marker
       var playheadX = x0 + w * 0.5;
       var cueTrackY = y0 - Math.min(20, state.pad * 0.52);
-      ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.45 * alpha).toFixed(4) + ')';
+      ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.62 * alpha).toFixed(4) + ')';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(playheadX, y0 - 3);
@@ -1074,7 +1074,7 @@
         var distCenter = Math.abs(cueU - 0.5);
         var centerGlow = distCenter < 0.08 ? (1 - distCenter / 0.08) : 0;
         var cSize = 3.2 + centerGlow * 1.8 + (audio.active ? audio.beatPulse * 1.2 : 0);
-        var cAlpha = clamp(0.45 + centerGlow * 0.4, 0, 0.9) * Math.sin(cueU * Math.PI) * alpha;
+        var cAlpha = clamp(0.60 + centerGlow * 0.35, 0, 0.96) * Math.sin(cueU * Math.PI) * alpha;
 
         ctx.fillStyle = 'rgba(' + cueColors[c] + ', ' + cAlpha.toFixed(4) + ')';
         ctx.beginPath();
@@ -1141,7 +1141,7 @@
             if (s === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
           }
-          var wAlpha = clamp((isLocked ? 0.58 : 0.44) + (audio.active ? audio.beatPulse * 0.22 : 0), 0, 0.85) * alpha;
+          var wAlpha = clamp((isLocked ? 0.74 : 0.58) + (audio.active ? audio.beatPulse * 0.22 : 0), 0, 0.95) * alpha;
           ctx.strokeStyle = 'rgba(' + deck.color + ', ' + wAlpha.toFixed(4) + ')';
           ctx.lineWidth = isLocked ? 2.0 : 1.5;
           ctx.stroke();
@@ -1149,7 +1149,7 @@
 
         // Phase-lock glow nodes
         if (isLocked || (audio.active && audio.beatPulse > 0.35)) {
-          var nodeAlpha = clamp((isLocked ? 0.55 : 0.35) + audio.beatPulse * 0.3, 0, 0.85) * alpha;
+          var nodeAlpha = clamp((isLocked ? 0.72 : 0.50) + audio.beatPulse * 0.26, 0, 0.95) * alpha;
           for (var n = 1; n <= 3; n++) {
             var nx = lerp(startX, endX, n / 4);
             ctx.fillStyle = 'rgba(' + PALETTE.cobalt + ', ' + nodeAlpha.toFixed(4) + ')';
@@ -1182,7 +1182,7 @@
       for (var c = 0; c < corners.length; c++) {
         var corner = corners[c];
         // Outer scale arc
-        ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.20 * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.30 * alpha).toFixed(4) + ')';
         ctx.lineWidth = 1.0;
         ctx.beginPath();
         ctx.arc(corner.cx, corner.cy, arcR, corner.a0, corner.a1);
@@ -1196,7 +1196,7 @@
           var isPeakZone = tk >= 6;
           var tColor = isPeakZone ? PALETTE.crimson : tk >= 3 ? PALETTE.teal : PALETTE.graphite;
           var tLen = tk % 2 === 0 ? 5.5 : 3.2;
-          ctx.strokeStyle = 'rgba(' + tColor + ', ' + ((isPeakZone ? 0.55 : 0.34) * alpha).toFixed(4) + ')';
+          ctx.strokeStyle = 'rgba(' + tColor + ', ' + ((isPeakZone ? 0.72 : 0.48) * alpha).toFixed(4) + ')';
           ctx.lineWidth = isPeakZone ? 1.4 : 1.0;
           ctx.beginPath();
           ctx.moveTo(corner.cx + Math.cos(ta) * (arcR - tLen), corner.cy + Math.sin(ta) * (arcR - tLen));
@@ -1208,7 +1208,7 @@
         var clampedVal = clamp(corner.val, 0.05, 0.98);
         var needleAng = lerp(corner.a0 + 0.1, corner.a1 - 0.1, clampedVal);
         var nColor = clampedVal > 0.72 ? PALETTE.crimson : PALETTE.cobalt;
-        ctx.strokeStyle = 'rgba(' + nColor + ', ' + (0.76 * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + nColor + ', ' + (0.88 * alpha).toFixed(4) + ')';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(corner.cx + Math.cos(needleAng) * (r + 2), corner.cy + Math.sin(needleAng) * (r + 2));
@@ -1246,7 +1246,7 @@
       for (var tr = 0; tr < tracks.length; tr++) {
         var trk = tracks[tr];
         // Slider track
-        ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.20 * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.30 * alpha).toFixed(4) + ')';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(leftX, trk.y);
@@ -1262,19 +1262,19 @@
 
         // Glowing fader pip + trail
         var pipX = lerp(leftX, rightX, clamp(trk.frac, 0.02, 0.98));
-        ctx.strokeStyle = 'rgba(' + trk.color + ', ' + (0.42 * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + trk.color + ', ' + (0.58 * alpha).toFixed(4) + ')';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(midX, trk.y);
         ctx.lineTo(pipX, trk.y);
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(' + trk.color + ', ' + (0.22 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + trk.color + ', ' + (0.32 * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(pipX, trk.y, 7 + audio.beatPulse * 2, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(' + trk.color + ', ' + (0.85 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + trk.color + ', ' + (0.94 * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(pipX, trk.y, 3.0, 0, Math.PI * 2);
         ctx.fill();
@@ -1293,8 +1293,8 @@
         var cpt = cornerPts[cp];
         var pAge = ping.age;
         var ringR = clamp(4 + pAge * maxRingR, 4, Math.min(cpt.x - 2, cpt.y - 2, totalW - cpt.x - 2, totalH - cpt.y - 2));
-        var ringAlpha = Math.sin(pAge * Math.PI) * (audio.active ? (0.42 + audio.beatPulse * 0.35) : 0.44) * alpha;
-        ctx.strokeStyle = 'rgba(' + ping.color + ', ' + clamp(ringAlpha, 0, 0.85).toFixed(4) + ')';
+        var ringAlpha = Math.sin(pAge * Math.PI) * (audio.active ? (0.58 + audio.beatPulse * 0.34) : 0.60) * alpha;
+        ctx.strokeStyle = 'rgba(' + ping.color + ', ' + clamp(ringAlpha, 0, 0.94).toFixed(4) + ')';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(cpt.x, cpt.y, ringR, 0, Math.PI * 2);
@@ -1338,7 +1338,7 @@
             if (s === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
           }
-          var lineAlpha = (0.14 + (lineIdx === 2 ? 0.06 : 0) + (audio.active ? audio.energy * 0.08 : 0)) * alpha;
+          var lineAlpha = clamp(0.24 + (lineIdx === 2 ? 0.08 : 0) + (audio.active ? audio.energy * 0.12 : 0), 0, 0.55) * alpha;
           ctx.strokeStyle = 'rgba(' + PALETTE.teal + ', ' + lineAlpha.toFixed(4) + ')';
           ctx.lineWidth = 0.9;
           ctx.stroke();
@@ -1351,7 +1351,7 @@
         var nx = lerp(startX, endX, sn.u);
         var ny = sampleStaffY(sn.edge, sn.lineIdx, sn.u);
         var edgeFade = Math.sin(sn.u * Math.PI);
-        var nAlpha = clamp((0.52 + (sn.isAccent ? 0.16 : 0)) * edgeFade * (audio.active ? (1 + audio.beatPulse * 0.28) : 1), 0, 0.9) * alpha;
+        var nAlpha = clamp((0.68 + (sn.isAccent ? 0.18 : 0)) * edgeFade * (audio.active ? (1 + audio.beatPulse * 0.25) : 1), 0, 0.95) * alpha;
         var noteR = 2.6 + (audio.active && sn.isAccent ? audio.beatPulse * 0.9 : 0);
 
         ctx.fillStyle = 'rgba(' + sn.color + ', ' + nAlpha.toFixed(4) + ')';
@@ -1361,7 +1361,7 @@
 
         // Subtle stem tick
         var stemDir = sn.edge === 0 ? -1 : 1;
-        ctx.strokeStyle = 'rgba(' + sn.color + ', ' + (nAlpha * 0.8).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + sn.color + ', ' + (nAlpha * 0.85).toFixed(4) + ')';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(nx + noteR * 0.75, ny);

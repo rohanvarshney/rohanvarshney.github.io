@@ -4925,6 +4925,113 @@ test('portrait ambiance terminal-dust renders legible semibold glyphs within can
     runTerminalDustAtSize(340, 227, 32);
 });
 
+test('portrait ambiance halftone-aura renders clearly visible dots within canvas bounds', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runHalftoneAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const drawnDots = [];
+        let pendingArc = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() { pendingArc = null; },
+            closePath() {},
+            moveTo() {},
+            lineTo() {},
+            arc(x, y, radius) { pendingArc = { x, y, radius }; },
+            arcTo() {},
+            fill() {
+                if (pendingArc) {
+                    drawnDots.push({ ...pendingArc, fillStyle: ctx.fillStyle });
+                }
+            },
+            stroke() {},
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.28 => floor(0.28 * 16) = 4 ('halftone-aura')
+            Math: Object.create(Math, { random: { value: () => 0.28 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'halftone-aura');
+
+        drawnDots.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.destroy();
+
+        assert.ok(drawnDots.length > 50, `Renders halftone dot matrix (${drawnDots.length} dots at ${w}x${h}, pad=${pad})`);
+
+        let maxAlpha = 0;
+        let maxRadius = 0;
+        for (const d of drawnDots) {
+            assert.ok(d.x >= 0 && d.x <= totalW, `Dot x=${d.x} stays within [0, ${totalW}]`);
+            assert.ok(d.y >= 0 && d.y <= totalH, `Dot y=${d.y} stays within [0, ${totalH}]`);
+            const alphaMatch = d.fillStyle.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/);
+            assert.ok(alphaMatch, `Uses rgba fillStyle: ${d.fillStyle}`);
+            maxAlpha = Math.max(maxAlpha, parseFloat(alphaMatch[1]));
+            maxRadius = Math.max(maxRadius, d.radius);
+        }
+        assert.ok(maxAlpha >= 0.55, `Peak dot alpha (${maxAlpha}) is >= 0.55 for clear visibility`);
+        assert.ok(maxRadius >= 1.8, `Max dot radius (${maxRadius}) is >= 1.8px for clear visibility`);
+    }
+
+    runHalftoneAtSize(400, 267, 64);
+    runHalftoneAtSize(340, 227, 32);
+});
+
 test('portrait ambiance music production & DJing styles (8 new) render cleanly within bounds and react to live SitePlayer audio', () => {
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
     const jsContent = fs.readFileSync(jsPath, 'utf8');
