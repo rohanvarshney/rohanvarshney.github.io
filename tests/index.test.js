@@ -7857,3 +7857,488 @@ test('SiteRouter soft navigation from Home to Production avoids double-mounting 
     vm.runInNewContext(ambianceJs, ambianceSandbox);
     assert.strictEqual(hostLookups, 0, 'portrait-ambiance.js skips auto-init when __siteRouterSuppressAutoMount is true');
 });
+
+test('Production Continue mode advances from zerena (disco time) across Originals filter switch, soft-nav re-mount, and featured toggle', () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            contains(cls) { return set.has(cls); },
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (set.has(cls)) { set.delete(cls); return false; }
+                    set.add(cls); return true;
+                }
+                if (force) set.add(cls); else set.delete(cls);
+                return Boolean(force);
+            },
+        };
+    }
+
+    function makeEl(tag, { attrs = {}, classes = [], textContent = '', hidden = false } = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        const node = {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            attributes: [],
+            children: [],
+            childNodes: [],
+            style: {},
+            hidden,
+            disabled: false,
+            parentNode: null,
+            classList: makeClassList(classes),
+            _text: textContent,
+            get textContent() { return this._text; },
+            set textContent(v) {
+                this._text = String(v);
+                if (v === '') {
+                    this.children = [];
+                    this.childNodes = [];
+                }
+            },
+            set innerHTML(html) {
+                this._innerHTML = html;
+                this._byAttr = {
+                    '[data-sp-progress]': makeEl('div', { attrs: { 'data-sp-progress': '', role: 'slider' } }),
+                    '[data-sp-progress-fill]': makeEl('div', { attrs: { 'data-sp-progress-fill': '' } }),
+                    '[data-sp-prev]': makeEl('button', { attrs: { 'data-sp-prev': '' } }),
+                    '[data-sp-play]': (() => {
+                        const btn = makeEl('button', { attrs: { 'data-sp-play': '' } });
+                        btn.appendChild(makeEl('i', { attrs: { class: 'fa fa-play' } }));
+                        return btn;
+                    })(),
+                    '[data-sp-next]': makeEl('button', { attrs: { 'data-sp-next': '' } }),
+                    '[data-sp-cover]': makeEl('div', { attrs: { 'data-sp-cover': '' } }),
+                    '[data-sp-title]': makeEl('span', { attrs: { 'data-sp-title': '' } }),
+                    '[data-sp-source]': makeEl('a', { attrs: { 'data-sp-source': '', href: '/' } }),
+                    '[data-sp-meta]': makeEl('div', { attrs: { 'data-sp-meta': '' } }),
+                    '[data-sp-time]': makeEl('span', { attrs: { 'data-sp-time': '' } }),
+                    '[data-sp-close]': makeEl('button', { attrs: { 'data-sp-close': '' } }),
+                };
+                this._modeButtons = [
+                    makeEl('button', { attrs: { 'data-sp-mode': 'loop', 'aria-pressed': 'false' } }),
+                    makeEl('button', { attrs: { 'data-sp-mode': 'continue', 'aria-pressed': 'true' } }),
+                ];
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) {
+                attrMap[k] = String(v);
+                if (k === 'id') this.id = String(v);
+            },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+            },
+            trigger(type, ev = {}) {
+                (listeners[type] || []).forEach((fn) => fn(ev));
+            },
+            getBoundingClientRect() { return { left: 0, width: 200 }; },
+            querySelector(sel) {
+                if (this._byAttr && this._byAttr[sel]) return this._byAttr[sel];
+                if (sel === 'i') return this.children.find((c) => c.tagName === 'I') || null;
+                return null;
+            },
+            querySelectorAll(sel) {
+                if (sel === '[data-sp-mode]') return this._modeButtons || [];
+                if (sel === 'span') return this.children;
+                return [];
+            },
+        };
+        return node;
+    }
+
+    const audioInstances = [];
+    class MockAudio {
+        constructor() {
+            this.src = '';
+            this.preload = '';
+            this.loop = false;
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 0;
+            this.duration = 114;
+            this.playbackRate = 1;
+            this._listeners = {};
+            audioInstances.push(this);
+        }
+        load() {}
+        addEventListener(type, fn) {
+            this._listeners[type] = this._listeners[type] || [];
+            this._listeners[type].push(fn);
+        }
+        emit(type) {
+            (this._listeners[type] || []).forEach((fn) => fn({}));
+        }
+        play() {
+            this.paused = false;
+            this.ended = false;
+            this.emit('playing');
+            return Promise.resolve();
+        }
+        pause() {
+            this.paused = true;
+            this.emit('pause');
+        }
+    }
+
+    function buildProductionDom(doc) {
+        const spotifyEmbedRow = makeEl('li', { attrs: { 'data-category': 'original' }, classes: ['release', 'release-embed'] });
+        function makeReleaseRow({ file, title, meta, duration, category, active = false }) {
+            const row = makeEl('li', {
+                attrs: {
+                    'data-category': category,
+                    'data-audio-file': file,
+                    'data-track-duration': duration,
+                    'data-seed': '23',
+                },
+                classes: active ? ['release', 'is-active'] : ['release'],
+            });
+            const titleDiv = makeEl('div', { textContent: title });
+            const metaDiv = makeEl('div', { textContent: meta });
+            const coverDiv = makeEl('div', { textContent: category === 'mix' ? 'MIX' : 'MASHUP' });
+            const btn = makeEl('button', { attrs: { 'data-release-play': '' } });
+            btn.closest = (sel) => (sel === '.release' ? row : null);
+            row.querySelector = (sel) => {
+                if (sel === '.release-title') return titleDiv;
+                if (sel === '.release-meta') return metaDiv;
+                if (sel === '.cover') return coverDiv;
+                return null;
+            };
+            return { row, btn };
+        }
+
+        const mashupRow = makeReleaseRow({
+            file: 'mashups/western/move-like-i-do.mp3',
+            title: 'Move Like I Do',
+            meta: 'Mashup',
+            duration: '2:52',
+            category: 'mashup',
+            active: true,
+        });
+        const ghoomarRow = makeReleaseRow({
+            file: 'remixes/ghoomaremix.mp3',
+            title: 'Ghoomar (ROVA Remix)',
+            meta: 'Remix',
+            duration: '2:07',
+            category: 'mix',
+        });
+        const zerenaRow = makeReleaseRow({
+            file: 'performances/zerena-time-to-disco.mp3',
+            title: 'zerena (disco time)',
+            meta: 'Performance Mix',
+            duration: '1:54',
+            category: 'mix',
+        });
+
+        const allRows = [spotifyEmbedRow, mashupRow.row, ghoomarRow.row, zerenaRow.row];
+        const playableRows = [mashupRow.row, ghoomarRow.row, zerenaRow.row];
+        const releaseList = makeEl('ul', { attrs: { id: 'release-list', 'data-scroll-categories': 'original mashup' } });
+        releaseList.querySelector = (sel) => (sel === '.release.is-active' ? allRows.find((r) => r.classList.contains('is-active')) || null : null);
+        releaseList.querySelectorAll = (sel) => {
+            if (sel === '[data-release-play]') return [mashupRow.btn, ghoomarRow.btn, zerenaRow.btn];
+            if (sel === '.release.is-active') return allRows.filter((r) => r.classList.contains('is-active'));
+            if (sel === '.release[data-audio-file], .release[data-audio-src]') return playableRows;
+            return [];
+        };
+
+        const playBtn = makeEl('button', { attrs: { 'data-play-toggle': '' } });
+        const loopBtn = makeEl('button', { attrs: { 'data-playback-mode': 'loop', 'aria-pressed': 'true' } });
+        const continueBtn = makeEl('button', { attrs: { 'data-playback-mode': 'continue', 'aria-pressed': 'false' } });
+        const wave = makeEl('div', { attrs: { 'data-waveform': '', 'data-bars': '10', 'data-progress': '0' } });
+        const titleEl = makeEl('h3', { attrs: { 'data-player-title': '' }, textContent: 'Move Like I Do' });
+        const metaEl = makeEl('div', { attrs: { 'data-player-meta': '' }, textContent: 'Mashup' });
+        const timeEl = makeEl('span', { attrs: { 'data-player-time': '' }, textContent: '0:00 / 2:52' });
+        const player = makeEl('article', {
+            attrs: {
+                'data-audio-player': '',
+                'data-audio-base': '../assets/audio/',
+                'data-audio-file': 'mashups/western/move-like-i-do.mp3',
+                'data-track-title': 'Move Like I Do',
+                'data-track-duration': '2:52',
+                'data-track-list': '#release-list',
+            },
+        });
+        player.querySelector = (sel) => {
+            if (sel === '[data-play-toggle]') return playBtn;
+            if (sel === '[data-waveform]') return wave;
+            if (sel === '[data-player-title]') return titleEl;
+            if (sel === '[data-player-meta]') return metaEl;
+            if (sel === '[data-player-time]') return timeEl;
+            return null;
+        };
+        player.querySelectorAll = (sel) => (sel === '[data-playback-mode]' ? [loopBtn, continueBtn] : []);
+
+        const chipOrig = makeEl('button', { attrs: { 'data-filter': 'original', 'aria-pressed': 'true' }, textContent: 'Originals' });
+        const chipMix = makeEl('button', { attrs: { 'data-filter': 'mix', 'aria-pressed': 'false' }, textContent: 'Mixes & Edits' });
+        const chipMashup = makeEl('button', { attrs: { 'data-filter': 'mashup', 'aria-pressed': 'false' }, textContent: 'Mashups' });
+        const filterGroup = makeEl('div', {
+            attrs: { 'data-filter-group': '#release-list', 'data-filter-empty': '#release-empty' },
+        });
+        filterGroup.querySelectorAll = (sel) => (sel === '[data-filter]' ? [chipOrig, chipMix, chipMashup] : []);
+
+        doc._currentDom = {
+            player, releaseList, allRows, playableRows, playBtn, loopBtn, continueBtn,
+            chipOrig, chipMix, chipMashup, filterGroup, zerenaRow, ghoomarRow, mashupRow,
+        };
+    }
+
+    const body = makeEl('body');
+    const head = makeEl('head');
+    const mockDoc = {
+        readyState: 'loading',
+        title: 'ROVA Production | Rohan Varshney',
+        body,
+        head,
+        documentElement: { style: {} },
+        createElement: (tag) => makeEl(tag),
+        createDocumentFragment: () => ({ _isFragment: true, children: [], appendChild(c) { this.children.push(c); } }),
+        getElementById: (id) => body.children.find((c) => c.id === id) || null,
+        querySelector: (sel) => {
+            if (sel === '#release-list') return mockDoc._currentDom.releaseList;
+            return null;
+        },
+        querySelectorAll: (sel) => {
+            const d = mockDoc._currentDom;
+            if (sel === '[data-waveform]') return [d.player.querySelector('[data-waveform]')];
+            if (sel === '[data-audio-player]') return [d.player];
+            if (sel === '[data-filter-group]') return [d.filterGroup];
+            if (sel === '[data-subfilter-group]') return [];
+            if (sel === '#release-list [data-category]') return d.allRows;
+            return [];
+        },
+        addEventListener: () => {},
+    };
+    buildProductionDom(mockDoc);
+
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        location: new URL('https://rohanvarshney.github.io/production/'),
+        Audio: MockAudio,
+        URL,
+        setTimeout,
+        clearTimeout,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    };
+    sandbox.window = sandbox;
+
+    vm.runInNewContext(sitePlayerJs, sandbox);
+    vm.runInNewContext(portfolioJs, sandbox);
+
+    // 1. Mount /production/ (defaults to Originals with 0 playable rows)
+    sandbox.PortfolioPage.mount();
+    let d = mockDoc._currentDom;
+    assert.strictEqual(d.zerenaRow.row.hidden, true, 'Originals filter hides mix tracks on initial load');
+
+    // Switch to Mixes & Edits and play zerena (disco time) -> auto-switches to Continue with 2-track queue
+    d.chipMix.trigger('click');
+    assert.strictEqual(d.zerenaRow.row.hidden, false, 'Mixes & Edits shows zerena');
+    d.zerenaRow.btn.trigger('click');
+
+    let spState = sandbox.SitePlayer.getState();
+    assert.strictEqual(spState.track.title, 'zerena (disco time)');
+    assert.strictEqual(spState.playbackMode, 'continue');
+    assert.strictEqual(spState.queue.length, 2, 'Queue has both Mixes & Edits tracks');
+    assert.strictEqual(spState.queueIndex, 1, 'zerena is index 1 in Mixes & Edits queue');
+
+    // 2. Click Originals (0 playable rows) while zerena is playing -> queue MUST NOT be wiped
+    d.chipOrig.trigger('click');
+    spState = sandbox.SitePlayer.getState();
+    assert.strictEqual(spState.queue.length, 2, 'Switching to Originals preserves 2-track Mixes & Edits queue');
+
+    // 3. Simulate navigating away to Home and returning to /production/ (re-mount)
+    sandbox.PortfolioPage.unmount();
+    buildProductionDom(mockDoc);
+    sandbox.PortfolioPage.mount();
+    d = mockDoc._currentDom;
+
+    assert.strictEqual(d.chipMix.getAttribute('aria-pressed'), 'true', 'Re-mounting selects playing track category (Mixes & Edits)');
+    assert.strictEqual(d.chipOrig.getAttribute('aria-pressed'), 'false', 'Originals is not selected when Mixes & Edits track is active');
+    spState = sandbox.SitePlayer.getState();
+    assert.strictEqual(spState.queue.length, 2, 'Re-mount preserves 2-track queue');
+
+    // 4. End zerena -> Continue advances to Ghoomar (ROVA Remix)
+    const audio = audioInstances[0];
+    audio.currentTime = 114;
+    audio.paused = true;
+    audio.ended = true;
+    audio.emit('ended');
+
+    spState = sandbox.SitePlayer.getState();
+    assert.strictEqual(spState.track.title, 'Ghoomar (ROVA Remix)', 'Continue advances from zerena to Ghoomar (ROVA Remix)');
+    assert.strictEqual(sandbox.SitePlayer.isPlaying(), true, 'Next track starts playing automatically');
+
+    // 5. Fresh mount on Originals: toggling Continue ON from featured player upgrades 1-track fallback to playable queue
+    sandbox.SitePlayer.dismiss();
+    sandbox.PortfolioPage.unmount();
+    buildProductionDom(mockDoc);
+    sandbox.PortfolioPage.mount();
+    d = mockDoc._currentDom;
+
+    d.playBtn.trigger('click');
+    assert.strictEqual(sandbox.SitePlayer.getState().queue.length, 1, 'Featured Loop starts with 1-track fallback queue');
+    d.continueBtn.trigger('click');
+    spState = sandbox.SitePlayer.getState();
+    assert.strictEqual(spState.playbackMode, 'continue', 'Continue toggled ON');
+    assert.ok(spState.queue.length > 1, 'Toggling Continue on from Originals upgrades queue to playable tracks');
+});
+
+test('SitePlayer handles Safari pause-at-end fallback, resets ended UI to 0:00 in off mode, and ignores empty updateQueue', async () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    function makeNode(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        return {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            children: [],
+            childNodes: [],
+            style: {},
+            hidden: false,
+            disabled: false,
+            parentNode: null,
+            classList: {
+                _s: new Set(),
+                add(...c) { c.forEach((x) => this._s.add(x)); },
+                remove(...c) { c.forEach((x) => this._s.delete(x)); },
+                toggle(c, f) { if (f === undefined) { if (this._s.has(c)) { this._s.delete(c); return false; } this._s.add(c); return true; } if (f) this._s.add(c); else this._s.delete(c); return Boolean(f); },
+                contains(c) { return this._s.has(c); },
+            },
+            _text: '',
+            get textContent() { return this._text; },
+            set textContent(v) { this._text = String(v); },
+            set innerHTML(html) {
+                this._byAttr = {
+                    '[data-sp-progress]': makeNode('div', { 'data-sp-progress': '' }),
+                    '[data-sp-progress-fill]': makeNode('div', { 'data-sp-progress-fill': '' }),
+                    '[data-sp-prev]': makeNode('button', { 'data-sp-prev': '' }),
+                    '[data-sp-play]': makeNode('button', { 'data-sp-play': '' }),
+                    '[data-sp-next]': makeNode('button', { 'data-sp-next': '' }),
+                    '[data-sp-cover]': makeNode('div', { 'data-sp-cover': '' }),
+                    '[data-sp-title]': makeNode('span', { 'data-sp-title': '' }),
+                    '[data-sp-source]': makeNode('a', { 'data-sp-source': '' }),
+                    '[data-sp-meta]': makeNode('div', { 'data-sp-meta': '' }),
+                    '[data-sp-time]': makeNode('span', { 'data-sp-time': '' }),
+                    '[data-sp-close]': makeNode('button', { 'data-sp-close': '' }),
+                };
+                this._modeButtons = [
+                    makeNode('button', { 'data-sp-mode': 'loop', 'aria-pressed': 'false' }),
+                    makeNode('button', { 'data-sp-mode': 'continue', 'aria-pressed': 'true' }),
+                ];
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); if (k === 'id') this.id = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+            removeChild(child) { this.children = this.children.filter((c) => c !== child); },
+            addEventListener(type, fn) { listeners[type] = listeners[type] || []; listeners[type].push(fn); },
+            querySelector(sel) { return this._byAttr ? this._byAttr[sel] || null : null; },
+            querySelectorAll(sel) { return sel === '[data-sp-mode]' ? this._modeButtons || [] : []; },
+        };
+    }
+
+    const audioInstances = [];
+    class MockAudio {
+        constructor() {
+            this.src = '';
+            this.preload = '';
+            this.loop = false;
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 0;
+            this.duration = 114;
+            this._listeners = {};
+            audioInstances.push(this);
+        }
+        load() {}
+        addEventListener(type, fn) { this._listeners[type] = this._listeners[type] || []; this._listeners[type].push(fn); }
+        emit(type) { (this._listeners[type] || []).forEach((fn) => fn()); }
+        play() { this.paused = false; this.ended = false; this.emit('playing'); return Promise.resolve(); }
+        pause() { this.paused = true; this.emit('pause'); }
+    }
+
+    const body = makeNode('body');
+    const mockDoc = {
+        readyState: 'loading',
+        title: 'ROVA Production',
+        body,
+        head: makeNode('head'),
+        documentElement: { style: {} },
+        createElement: (tag) => makeNode(tag),
+        getElementById: (id) => body.children.find((c) => c.id === id) || null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+    };
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        Audio: MockAudio,
+        URL,
+        setTimeout,
+        clearTimeout,
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(sitePlayerJs, sandbox);
+
+    const queue = [
+        { url: 'https://example.com/a.mp3', trackFile: 'a.mp3', title: 'Track A', durationLabel: '1:54' },
+        { url: 'https://example.com/b.mp3', trackFile: 'b.mp3', title: 'Track B', durationLabel: '2:07' },
+    ];
+    sandbox.SitePlayer.playFromPage({
+        source: { pagePath: '/production/', pageLabel: 'Production', sectionHash: '#releases' },
+        track: queue[0],
+        queue,
+        queueIndex: 0,
+        playbackMode: 'continue',
+    });
+
+    // updateQueue([]) must not wipe an active queue
+    sandbox.SitePlayer.updateQueue([], 'a.mp3');
+    assert.strictEqual(sandbox.SitePlayer.getState().queue.length, 2, 'Ignores empty updateQueue([])');
+
+    // Safari WebKit pause-at-end without ended event triggers Continue fallback
+    const audio = audioInstances[0];
+    audio.currentTime = 114;
+    audio.paused = true;
+    audio.ended = true;
+    audio.emit('pause');
+
+    await new Promise((r) => setTimeout(r, 180));
+    assert.strictEqual(sandbox.SitePlayer.getState().track.title, 'Track B', 'Pause-at-end fallback advances to Track B');
+
+    // In 'off' mode, ended resets bar time & progress to 0:00 / 0%
+    sandbox.SitePlayer.setPlaybackMode('off', 'continue', 'mini_player');
+    audio.currentTime = 114;
+    audio.paused = true;
+    audio.ended = true;
+    audio.emit('ended');
+
+    const bar = mockDoc.getElementById('site-player-bar');
+    assert.strictEqual(bar.querySelector('[data-sp-time]').textContent, '0:00 / 1:54', 'Resets mini-player time to 0:00 on ended in off mode');
+    assert.strictEqual(bar.querySelector('[data-sp-progress-fill]').style.width, '0.00%', 'Resets mini-player progress fill to 0% on ended in off mode');
+});

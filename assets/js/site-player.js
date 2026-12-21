@@ -101,6 +101,8 @@
     baseDocTitle: typeof document !== 'undefined' ? document.title : '',
     didSetDocTitle: false,
     hasStartedTrack: false,
+    userPaused: false,
+    handledEnded: false,
     loopCount: 0,
     loadedUrl: '',
     pendingSeekRatio: null,
@@ -113,6 +115,14 @@
   };
 
   var audio = null;
+  var endedFallbackTimer = null;
+
+  function clearEndedFallbackTimer() {
+    if (endedFallbackTimer !== null) {
+      clearTimeout(endedFallbackTimer);
+      endedFallbackTimer = null;
+    }
+  }
   var analyserState = {
     analyser: null,
     analyserData: null,
@@ -579,7 +589,7 @@
     var currentTime = 0;
     var duration = NaN;
     if (audio && state.track && state.loadedUrl === state.track.url) {
-      currentTime = audio.currentTime || 0;
+      currentTime = audio.ended ? 0 : (audio.currentTime || 0);
       duration = audio.duration;
     }
     var progressRatio =
@@ -886,7 +896,9 @@
       }
     });
 
-    var currentSec = audio && state.loadedUrl === state.track.url ? (audio.currentTime || 0) : 0;
+    var currentSec = audio && state.loadedUrl === state.track.url
+      ? (audio.ended ? 0 : (audio.currentTime || 0))
+      : 0;
     var durSec = audio && state.loadedUrl === state.track.url ? audio.duration : NaN;
     syncProgressUi(currentSec, durSec);
   }
@@ -943,35 +955,12 @@
       state.isLoading = false;
       syncAll();
     });
-    audio.addEventListener('playing', function () {
-      state.isLoading = false;
-      syncAll();
-    });
-    audio.addEventListener('pause', function () {
-      state.isLoading = false;
-      syncAll();
-    });
-    audio.addEventListener('loadedmetadata', function () {
-      if (state.pendingResumeTime !== null && isFinite(audio.duration) && audio.duration > 0) {
-        audio.currentTime = Math.min(state.pendingResumeTime, audio.duration);
-        state.pendingResumeTime = null;
-      } else if (state.pendingSeekRatio !== null && isFinite(audio.duration) && audio.duration > 0) {
-        audio.currentTime = state.pendingSeekRatio * audio.duration;
-        state.pendingSeekRatio = null;
+    function handleTrackEnded() {
+      if (state.handledEnded) {
+        return;
       }
-      if (isFinite(audio.duration) && audio.duration > 0 && state.track) {
-        state.track.durationLabel = formatTime(audio.duration);
-      }
-      syncProgressUi(audio.currentTime || 0, audio.duration);
-      updateMediaSessionMetadata();
-      updateMediaSessionPosition();
-    });
-    audio.addEventListener('timeupdate', function () {
-      if (isFinite(audio.duration) && audio.duration > 0) {
-        syncProgressUi(audio.currentTime, audio.duration);
-      }
-    });
-    audio.addEventListener('ended', function () {
+      state.handledEnded = true;
+      clearEndedFallbackTimer();
       state.isLoading = false;
       var completeExtra = { loop_count: state.loopCount, percent_played: 100 };
       if (isFinite(audio.duration) && audio.duration > 0) {
@@ -981,6 +970,8 @@
 
       if (state.playbackMode === 'loop') {
         state.loopCount += 1;
+        state.handledEnded = false;
+        state.userPaused = false;
         audio.currentTime = 0;
         syncProgressUi(0, audio.duration);
         state.hasStartedTrack = true;
@@ -1016,7 +1007,64 @@
       state.loopCount = 0;
       syncProgressUi(0, audio.duration);
       syncAll();
+    }
+
+    audio.addEventListener('playing', function () {
+      state.isLoading = false;
+      state.userPaused = false;
+      state.handledEnded = false;
+      clearEndedFallbackTimer();
+      syncAll();
     });
+    audio.addEventListener('pause', function () {
+      state.isLoading = false;
+      syncAll();
+      if (
+        !state.userPaused &&
+        !state.handledEnded &&
+        state.hasStartedTrack &&
+        state.track &&
+        state.loadedUrl === state.track.url &&
+        (audio.ended || (isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.05))
+      ) {
+        clearEndedFallbackTimer();
+        endedFallbackTimer = setTimeout(function () {
+          endedFallbackTimer = null;
+          if (
+            !state.userPaused &&
+            !state.handledEnded &&
+            state.hasStartedTrack &&
+            state.track &&
+            state.loadedUrl === state.track.url &&
+            audio.paused &&
+            (audio.ended || (isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.05))
+          ) {
+            handleTrackEnded();
+          }
+        }, 120);
+      }
+    });
+    audio.addEventListener('loadedmetadata', function () {
+      if (state.pendingResumeTime !== null && isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = Math.min(state.pendingResumeTime, audio.duration);
+        state.pendingResumeTime = null;
+      } else if (state.pendingSeekRatio !== null && isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = state.pendingSeekRatio * audio.duration;
+        state.pendingSeekRatio = null;
+      }
+      if (isFinite(audio.duration) && audio.duration > 0 && state.track) {
+        state.track.durationLabel = formatTime(audio.duration);
+      }
+      syncProgressUi(audio.currentTime || 0, audio.duration);
+      updateMediaSessionMetadata();
+      updateMediaSessionPosition();
+    });
+    audio.addEventListener('timeupdate', function () {
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        syncProgressUi(audio.currentTime, audio.duration);
+      }
+    });
+    audio.addEventListener('ended', handleTrackEnded);
     audio.addEventListener('error', function () {
       var currentUrl = state.track ? state.track.url : '';
       if (!state.retriedExpiredUrl && audio.currentTime > 0 && currentUrl) {
@@ -1061,6 +1109,8 @@
     if (!audio || audio.paused) {
       return;
     }
+    state.userPaused = true;
+    clearEndedFallbackTimer();
     track(
       getAudioEventPrefix() + '_pause',
       getTrackAnalyticsParams({
@@ -1088,6 +1138,9 @@
       state.retriedExpiredUrl = false;
       state.isLoading = true;
       instance.src = currentUrl;
+      if (typeof instance.load === 'function') {
+        instance.load();
+      }
       syncAll();
     }
     instance.loop = false;
@@ -1096,6 +1149,9 @@
       state.loopCount = 0;
     }
     state.hasStartedTrack = true;
+    state.userPaused = false;
+    state.handledEnded = false;
+    clearEndedFallbackTimer();
     var playEvt = (state.source && state.source.playEventName) || 'production_audio_play';
     track(
       isResume ? getAudioEventPrefix() + '_resume' : playEvt,
@@ -1162,8 +1218,10 @@
       return false;
     }
     if (audio && !audio.paused) {
+      state.userPaused = true;
       audio.pause();
     }
+    clearEndedFallbackTimer();
     state.track = Object.assign({}, nextTrack);
     state.queueIndex = nextIndex;
     state.loadedUrl = '';
@@ -1171,6 +1229,8 @@
     state.pendingResumeTime = null;
     state.retriedExpiredUrl = false;
     state.hasStartedTrack = false;
+    state.userPaused = false;
+    state.handledEnded = false;
     state.loopCount = 0;
     state.isLoading = false;
     startCurrentTrack(stepSource || 'mini_player_next');
@@ -1182,6 +1242,8 @@
     if (!state.track) {
       return;
     }
+    state.handledEnded = false;
+    clearEndedFallbackTimer();
     if (audio && state.loadedUrl === state.track.url && isFinite(audio.duration) && audio.duration > 0) {
       var fromSeconds = Math.round(audio.currentTime || 0);
       audio.currentTime = clamped * audio.duration;
@@ -1273,14 +1335,15 @@
   }
 
   function updateQueue(queue, currentTrackFile) {
-    if (!Array.isArray(queue)) {
+    if (!Array.isArray(queue) || !queue.length) {
       return;
     }
     state.queue = queue.slice();
     var idx = -1;
     var matchFile = currentTrackFile || (state.track && state.track.trackFile) || '';
+    var matchUrl = (state.track && state.track.url) || '';
     for (var i = 0; i < state.queue.length; i++) {
-      if (state.queue[i].trackFile === matchFile) {
+      if ((matchFile && state.queue[i].trackFile === matchFile) || (matchUrl && state.queue[i].url === matchUrl)) {
         idx = i;
         break;
       }
@@ -1290,6 +1353,7 @@
   }
 
   function dismiss() {
+    clearEndedFallbackTimer();
     if (audio && !audio.paused) {
       pauseWithTracking('mini_player_close');
     }
@@ -1297,6 +1361,8 @@
     state.isActive = false;
     state.isLoading = false;
     state.hasStartedTrack = false;
+    state.userPaused = false;
+    state.handledEnded = false;
     state.loopCount = 0;
     state.pendingSeekRatio = null;
     state.pendingResumeTime = null;

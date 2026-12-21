@@ -116,6 +116,16 @@
   color: var(--ink, #000);
 }
 
+.site-player-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.site-player-btn:disabled:hover {
+  background: transparent;
+  color: var(--text, #333);
+}
+
 .site-player-btn:focus-visible {
   outline: 2px solid var(--red, #dc143c);
   outline-offset: 2px;
