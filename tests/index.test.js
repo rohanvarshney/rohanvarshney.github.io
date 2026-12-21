@@ -901,8 +901,8 @@ test('production/index.html structure and content', () => {
     assert.ok(featuredPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00 / 2:52</span>'), 'Featured player time span is intact');
     assert.ok(!featuredPlayerMatch[0].includes('<li') && !featuredPlayerMatch[0].includes('AUDIO-RELEASES:'), 'Featured player contains no list items or sync markers');
     assert.ok(!featuredPlayerMatch[0].includes('data-category='), 'Featured player has no data-category so category filters never hide it');
-    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="false"'), 'Production player includes Loop toggle defaulting to off');
-    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="true"'), 'Production player includes Continue toggle defaulting to on');
+    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="true"'), 'Production player includes Loop toggle defaulting to on');
+    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="false"'), 'Production player includes Continue toggle defaulting to off');
     assert.strictEqual((prodContent.match(/<!-- AUDIO-RELEASES:START -->/g) || []).length, 1, 'Has exactly one AUDIO-RELEASES:START marker');
     assert.strictEqual((prodContent.match(/<!-- AUDIO-RELEASES:END -->/g) || []).length, 1, 'Has exactly one AUDIO-RELEASES:END marker');
     assert.ok(
@@ -3380,6 +3380,221 @@ test('assets/js/portfolio.js playback mode toggles loop, continue within visible
     assert.strictEqual(audio.playCalls, playCallsBeforeOff, 'Off mode stops cleanly after toggling Continue off');
 });
 
+test('assets/js/portfolio.js featured player defaults to loop on 1-song view and auto-switches to continue when clicking multi-song list row unless manually overridden', () => {
+    const portfolioPath = path.join(__dirname, '..', 'assets', 'js', 'portfolio.js');
+    const portfolioJs = fs.readFileSync(portfolioPath, 'utf8');
+
+    function runFeaturedLoopScenario({ overrideModeFirst }) {
+        function createMockClassList(initial = []) {
+            const set = new Set(initial);
+            return {
+                add(c) { set.add(c); },
+                remove(c) { set.delete(c); },
+                toggle(c, force) {
+                    if (force === undefined) {
+                        if (set.has(c)) { set.delete(c); return false; }
+                        set.add(c); return true;
+                    }
+                    if (force) set.add(c); else set.delete(c);
+                    return Boolean(force);
+                },
+                contains(c) { return set.has(c); },
+            };
+        }
+
+        function createMockElement(tag, { attrs = {}, classes = [], textContent = '' } = {}) {
+            const attrMap = Object.assign({}, attrs);
+            const listeners = {};
+            const children = [];
+            let _text = textContent;
+            return {
+                tagName: tag.toUpperCase(),
+                style: {},
+                hidden: false,
+                children,
+                classList: createMockClassList(classes),
+                get textContent() { return _text; },
+                set textContent(val) {
+                    _text = String(val);
+                    if (val === '') children.length = 0;
+                },
+                getAttribute(name) {
+                    return Object.prototype.hasOwnProperty.call(attrMap, name) ? attrMap[name] : null;
+                },
+                setAttribute(name, val) {
+                    attrMap[name] = String(val);
+                },
+                removeAttribute(name) {
+                    delete attrMap[name];
+                },
+                appendChild(child) {
+                    if (child && child._isFragment) {
+                        child.children.forEach((c) => children.push(c));
+                    } else {
+                        children.push(child);
+                    }
+                    return child;
+                },
+                addEventListener(type, fn) {
+                    listeners[type] = listeners[type] || [];
+                    listeners[type].push(fn);
+                },
+                trigger(type, eventObj) {
+                    (listeners[type] || []).forEach((fn) => fn(eventObj || {}));
+                },
+                querySelectorAll(selector) {
+                    if (selector === 'span') return children;
+                    return [];
+                },
+                querySelector() {
+                    return null;
+                },
+            };
+        }
+
+        function makeRow({ file, title, hidden = false }) {
+            const row = createMockElement('li', {
+                attrs: { 'data-audio-file': file, 'data-track-duration': '2:00', 'data-seed': '11' },
+                classes: ['release'],
+            });
+            row.hidden = hidden;
+            const rowTitle = createMockElement('div', { textContent: title });
+            const rowBtn = createMockElement('button', { attrs: { 'data-release-play': '' } });
+            rowBtn.closest = (sel) => (sel === '.release' ? row : null);
+            row.querySelector = (sel) => {
+                if (sel === '.release-title') return rowTitle;
+                return null;
+            };
+            return { row, rowBtn };
+        }
+
+        // Start with only hidden playable rows (like Originals view on Production)
+        const row1 = makeRow({ file: 'mashups/western/a.mp3', title: 'Track A', hidden: true });
+        const row2 = makeRow({ file: 'mashups/western/b.mp3', title: 'Track B', hidden: true });
+
+        const releaseList = createMockElement('ul', { attrs: { id: 'release-list' } });
+        releaseList.querySelector = () => null;
+        releaseList.querySelectorAll = (sel) => {
+            if (sel === '[data-release-play]') return [row1.rowBtn, row2.rowBtn];
+            if (sel === '.release.is-active') return [row1.row, row2.row].filter((r) => r.classList.contains('is-active'));
+            if (sel === '.release[data-audio-file], .release[data-audio-src]') return [row1.row, row2.row];
+            return [];
+        };
+
+        const playBtn = createMockElement('button', { attrs: { 'data-play-toggle': '' } });
+        const loopBtn = createMockElement('button', { attrs: { 'data-playback-mode': 'loop', 'aria-pressed': 'true' } });
+        const continueBtn = createMockElement('button', { attrs: { 'data-playback-mode': 'continue', 'aria-pressed': 'false' } });
+        const wave = createMockElement('div', { attrs: { 'data-waveform': '', 'data-bars': '10', 'data-progress': '0' } });
+        const titleEl = createMockElement('h3', { attrs: { 'data-player-title': '' }, textContent: 'Move Like I Do' });
+        const timeEl = createMockElement('span', { attrs: { 'data-player-time': '' }, textContent: '0:00 / 2:52' });
+
+        const player = createMockElement('article', {
+            attrs: {
+                'data-audio-player': '',
+                'data-audio-base': '../assets/audio/',
+                'data-audio-file': 'mashups/western/move-like-i-do.mp3',
+                'data-track-title': 'Move Like I Do',
+                'data-track-duration': '2:52',
+                'data-track-list': '#release-list',
+            },
+        });
+        player.querySelector = (sel) => {
+            if (sel === '[data-play-toggle]') return playBtn;
+            if (sel === '[data-waveform]') return wave;
+            if (sel === '[data-player-title]') return titleEl;
+            if (sel === '[data-player-time]') return timeEl;
+            return null;
+        };
+        player.querySelectorAll = (sel) => {
+            if (sel === '[data-playback-mode]') return [loopBtn, continueBtn];
+            return [];
+        };
+
+        const playCalls = [];
+        let playerState = { isActive: false, isPlaying: false, playbackMode: 'loop' };
+        let domReadyHandler = null;
+
+        const sandbox = {
+            location: { href: 'https://rohanvarshney.github.io/production/' },
+            isSecureContext: true,
+            SitePlayer: {
+                attachPagePlayer() {},
+                detachPagePlayer() {},
+                getState: () => playerState,
+                setPlaybackMode(mode) { playerState.playbackMode = mode; },
+                playFromPage(payload) {
+                    playCalls.push(payload);
+                    playerState = {
+                        isActive: true,
+                        isPlaying: true,
+                        source: payload.source,
+                        track: payload.track,
+                        playbackMode: payload.playbackMode,
+                    };
+                },
+            },
+            document: {
+                title: 'ROVA Production',
+                body: { getAttribute() { return ''; } },
+                addEventListener(type, fn) {
+                    if (type === 'DOMContentLoaded') domReadyHandler = fn;
+                },
+                querySelector(sel) {
+                    if (sel === '#release-list') return releaseList;
+                    return null;
+                },
+                querySelectorAll(sel) {
+                    if (sel === '[data-waveform]') return [wave];
+                    if (sel === '[data-audio-player]') return [player];
+                    return [];
+                },
+                getElementById() { return null; },
+                createDocumentFragment() {
+                    return { _isFragment: true, children: [], appendChild(c) { this.children.push(c); } };
+                },
+                createElement(tag) {
+                    return createMockElement(tag);
+                },
+            },
+            setTimeout() { return 1; },
+            clearTimeout() {},
+        };
+        sandbox.window = sandbox;
+
+        vm.createContext(sandbox);
+        vm.runInContext(portfolioJs, sandbox);
+        domReadyHandler();
+
+        // 1. Playing featured track with 1-song fallback queue uses Loop
+        playBtn.trigger('click');
+        assert.strictEqual(playCalls[0].queue.length, 1, 'Featured track has 1-song queue when list rows are hidden');
+        assert.strictEqual(playCalls[0].playbackMode, 'loop', 'Featured track defaults to loop');
+        assert.strictEqual(loopBtn.getAttribute('aria-pressed'), 'true', 'Loop button stays pressed');
+
+        if (overrideModeFirst) {
+            // Explicitly toggle Loop off and back on so user intent is recorded
+            loopBtn.trigger('click');
+            loopBtn.trigger('click');
+        }
+
+        // 2. Reveal multi-song list and click a list row
+        row1.row.hidden = false;
+        row2.row.hidden = false;
+        row1.rowBtn.trigger('click');
+        return { lastCall: playCalls[playCalls.length - 1], loopBtn, continueBtn };
+    }
+
+    const autoRes = runFeaturedLoopScenario({ overrideModeFirst: false });
+    assert.strictEqual(autoRes.lastCall.queue.length, 2, 'Revealed list provides multi-song queue');
+    assert.strictEqual(autoRes.lastCall.playbackMode, 'continue', 'Auto-switches to continue when clicking into multi-song list');
+    assert.strictEqual(autoRes.continueBtn.getAttribute('aria-pressed'), 'true', 'Continue button becomes pressed');
+    assert.strictEqual(autoRes.loopBtn.getAttribute('aria-pressed'), 'false', 'Loop button becomes unpressed');
+
+    const manualRes = runFeaturedLoopScenario({ overrideModeFirst: true });
+    assert.strictEqual(manualRes.lastCall.playbackMode, 'loop', 'Preserves manual Loop choice when clicking list row');
+    assert.strictEqual(manualRes.loopBtn.getAttribute('aria-pressed'), 'true', 'Loop button stays pressed after manual override');
+});
+
 test('assets/js/portfolio.js tracks full audio player lifecycle, loop/continue auto-plays, pauses, seeks, errors, and filter clicks', async () => {
     const portfolioPath = path.join(__dirname, '..', 'assets', 'js', 'portfolio.js');
     const portfolioJs = fs.readFileSync(portfolioPath, 'utf8');
@@ -5468,9 +5683,131 @@ test('portrait ambiance data-flow-dashes renders dense multi-color gradient stre
     runDataFlowAtSize(340, 227, 32);
 });
 
-test('portrait ambiance music production & DJing styles (8 new) render cleanly within bounds and react to live SitePlayer audio', () => {
+test('portrait ambiance drifting-motes renders prominent multi-color orbs, halos, and bokeh rings within bounds', () => {
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
     const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runMotesAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const filledCircles = [];
+        const strokedRings = [];
+        let pendingArc = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() { pendingArc = null; },
+            closePath() {},
+            moveTo() {},
+            lineTo() {},
+            arc(cx, cy, r) { pendingArc = { cx, cy, r }; },
+            arcTo() {},
+            fill() {
+                if (pendingArc) filledCircles.push({ ...pendingArc, color: ctx.fillStyle });
+            },
+            stroke() {
+                if (pendingArc) strokedRings.push({ ...pendingArc, color: ctx.strokeStyle });
+            },
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.02 => floor(0.02 * 16) = 0 ('drifting-motes')
+            Math: Object.create(Math, { random: { value: () => 0.02 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'drifting-motes');
+
+        filledCircles.length = 0;
+        strokedRings.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.destroy();
+
+        assert.ok(filledCircles.length >= 78, `Renders >= 78 filled orbs & halos (got ${filledCircles.length} at ${w}x${h}, pad=${pad})`);
+        assert.ok(strokedRings.length >= 10, `Renders >= 10 stroked bokeh rings (got ${strokedRings.length} at ${w}x${h}, pad=${pad})`);
+
+        const distinctColors = new Set();
+        for (const c of [...filledCircles, ...strokedRings]) {
+            assert.ok(c.cx >= 0 && c.cx <= totalW, `Mote x=${c.cx} stays within [0, ${totalW}]`);
+            assert.ok(c.cy >= 0 && c.cy <= totalH, `Mote y=${c.cy} stays within [0, ${totalH}]`);
+            const rgbMatch = c.color.match(/^rgba\(\s*(\d+,\s*\d+,\s*\d+),/);
+            assert.ok(rgbMatch, `Valid rgba color: ${c.color}`);
+            distinctColors.add(rgbMatch[1].replace(/\s+/g, ''));
+        }
+        assert.ok(distinctColors.size >= 6, `Uses at least 6 distinct colors (got ${distinctColors.size})`);
+    }
+
+    runMotesAtSize(400, 267, 64);
+    runMotesAtSize(340, 227, 32);
+});
+
+test('portrait ambiance: 16 styles stay decoupled from audio while portrait transforms into animated cassette tape on playback', () => {
+    const htmlPath = path.join(__dirname, '..', 'index.html');
+    const htmlContent = fs.readFileSync(htmlPath, 'utf8');
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    assert.ok(htmlContent.includes('class="portrait-cassette"'), 'index.html includes .portrait-cassette');
+    assert.ok(htmlContent.includes('data-portrait-cassette'), 'index.html includes data-portrait-cassette');
+    assert.ok(htmlContent.includes('viewBox="0 0 600 400"'), 'Cassette SVG uses 3:2 viewBox matching portrait');
+    assert.ok(htmlContent.includes('data-cassette-reel="left"'), 'Cassette SVG includes left reel');
+    assert.ok(htmlContent.includes('data-cassette-reel="right"'), 'Cassette SVG includes right reel');
+    assert.ok(htmlContent.includes('data-cassette-tape="left"'), 'Cassette SVG includes left tape pack');
+    assert.ok(htmlContent.includes('data-cassette-tape="right"'), 'Cassette SVG includes right tape pack');
+    assert.ok(htmlContent.includes('data-cassette-title'), 'Cassette SVG includes track title element');
+    assert.ok(htmlContent.includes('.image-wrapper.is-cassette-playing .portrait-cassette'), 'CSS transitions cassette visibility');
+    assert.ok(htmlContent.includes('.image-wrapper.is-cassette-playing .profile-image'), 'CSS fades portrait image when cassette is active');
 
     const expectedNewIds = [
         'spectrum-eq',
@@ -5487,22 +5824,55 @@ test('portrait ambiance music production & DJing styles (8 new) render cleanly w
         const totalW = w + pad * 2;
         const totalH = h + pad * 2;
         const attrs = {};
-        let liveBandsPayload = null;
+        let liveBandCalls = 0;
+        let liveLevelCalls = 0;
+        let playerState = {
+            isPlaying: false,
+            currentTime: 0,
+            duration: 0,
+            track: null,
+        };
 
-        const makeEl = (rect) => ({
-            style: {},
-            classList: { add() {}, remove() {}, contains() { return false; } },
-            setAttribute(k, v) { attrs[k] = String(v); },
-            getAttribute(k) { return attrs[k]; },
-            addEventListener() {},
-            removeEventListener() {},
-            getBoundingClientRect: () => rect,
-        });
+        const makeEl = (rect) => {
+            const elAttrs = {};
+            const classSet = new Set();
+            return {
+                style: {},
+                textContent: '',
+                classList: {
+                    add(c) { classSet.add(c); },
+                    remove(c) { classSet.delete(c); },
+                    contains(c) { return classSet.has(c); },
+                },
+                setAttribute(k, v) {
+                    elAttrs[k] = String(v);
+                    if (rect && rect._isHost) attrs[k] = String(v);
+                },
+                getAttribute(k) { return elAttrs[k]; },
+                addEventListener() {},
+                removeEventListener() {},
+                getBoundingClientRect: () => rect,
+            };
+        };
 
-        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const host = makeEl({ left: 0, top: 0, width: w, height: h, _isHost: true });
         const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
         const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
         const image = makeEl({ left: 0, top: 0, width: w, height: h });
+        const leftReel = makeEl();
+        const rightReel = makeEl();
+        const leftTape = makeEl();
+        const rightTape = makeEl();
+        const titleEl = makeEl();
+
+        wrapper.querySelector = (sel) => {
+            if (sel === '[data-cassette-reel="left"]') return leftReel;
+            if (sel === '[data-cassette-reel="right"]') return rightReel;
+            if (sel === '[data-cassette-tape="left"]') return leftTape;
+            if (sel === '[data-cassette-tape="right"]') return rightTape;
+            if (sel === '[data-cassette-title]') return titleEl;
+            return null;
+        };
 
         canvas.getContext = () => ({
             font: '',
@@ -5544,11 +5914,9 @@ test('portrait ambiance music production & DJing styles (8 new) render cleanly w
             requestAnimationFrame: () => 1,
             cancelAnimationFrame() {},
             SitePlayer: {
-                sampleLiveAudioBands: () => liveBandsPayload,
-                getState: () => ({
-                    isPlaying: Boolean(liveBandsPayload),
-                    track: liveBandsPayload ? { url: 'https://rohanvarshney.github.io/assets/audio/mashups/western/move-like-i-do.mp3' } : null,
-                }),
+                sampleLiveAudioBands: () => { liveBandCalls += 1; return null; },
+                sampleLiveAudioLevel: () => { liveLevelCalls += 1; return null; },
+                getState: () => playerState,
             },
         };
         winObj.window = winObj;
@@ -5572,7 +5940,8 @@ test('portrait ambiance music production & DJing styles (8 new) render cleanly w
         }
 
         const ctrl = winObj.PortraitAmbiance.init();
-        assert.strictEqual(host.getAttribute('data-ambiance-audio'), 'idle', 'Starts idle when SitePlayer is not playing');
+        assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Starts without cassette class when paused');
+        assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Starts idle when SitePlayer is not playing');
 
         // Render all 16 styles idle
         for (let i = 0; i < 16; i++) {
@@ -5580,33 +5949,51 @@ test('portrait ambiance music production & DJing styles (8 new) render cleanly w
             ctrl.renderFrame(0.016);
         }
 
-        // Activate live SitePlayer audio
-        liveBandsPayload = {
-            level: 0.84,
-            bass: 0.92,
-            mid: 0.78,
-            treble: 0.66,
-            progress: 0.42,
-            bands: Array.from({ length: 24 }, (_, idx) => Math.max(0.12, 0.92 - idx * 0.025)),
+        // Activate live SitePlayer playback
+        playerState = {
+            isPlaying: true,
+            currentTime: 42,
+            duration: 100,
+            track: {
+                title: 'Move Like I Do',
+                url: 'https://rohanvarshney.github.io/assets/audio/mashups/western/move-like-i-do.mp3',
+            },
         };
 
-        for (let i = 0; i < 16; i++) {
-            ctrl.setStyleIndex(i);
-            ctrl.renderFrame(0.016);
-        }
-
-        const audioSt = ctrl.getAudioState();
-        assert.strictEqual(host.getAttribute('data-ambiance-audio'), 'live', 'Switches data-ambiance-audio to live when SitePlayer is playing');
-        assert.strictEqual(audioSt.active, true, 'Reports active audio state');
-        assert.ok(audioSt.energy > 0.4, `Elevates smoothed audio energy (got ${audioSt.energy})`);
-        assert.ok(audioSt.bass > 0.4, `Elevates smoothed bass energy (got ${audioSt.bass})`);
-        assert.ok(audioSt.beatPulse > 0, `Triggers beatPulse on transient/track start (got ${audioSt.beatPulse})`);
-        assert.strictEqual(audioSt.progress, 0.42, 'Tracks playback progress from SitePlayer');
-
-        // Pause playback and confirm clean return to idle
-        liveBandsPayload = null;
         ctrl.renderFrame(0.05);
-        assert.strictEqual(host.getAttribute('data-ambiance-audio'), 'idle', 'Returns data-ambiance-audio to idle when SitePlayer pauses');
+        const firstCassette = ctrl.getCassetteState();
+        assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), true, 'Adds is-cassette-playing when music plays');
+        assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'playing', 'Sets data-portrait-cassette to playing');
+        assert.strictEqual(titleEl.textContent, 'Move Like I Do', 'Writes active track title onto cassette label');
+        assert.strictEqual(leftTape.getAttribute('r'), '88.9', 'Shrinks left tape spool based on 42% progress');
+        assert.strictEqual(rightTape.getAttribute('r'), '83.1', 'Grows right tape spool based on 42% progress');
+
+        const firstLeftTransform = leftReel.getAttribute('transform');
+        const firstRightTransform = rightReel.getAttribute('transform');
+        assert.ok(firstLeftTransform && firstLeftTransform.startsWith('rotate('), 'Rotates left cassette wheel');
+        assert.ok(firstRightTransform && firstRightTransform.startsWith('rotate('), 'Rotates right cassette wheel');
+
+        // Render another frame and confirm both wheels keep spinning
+        ctrl.renderFrame(0.1);
+        const secondCassette = ctrl.getCassetteState();
+        assert.notStrictEqual(secondCassette.leftAngle, firstCassette.leftAngle, 'Left wheel angle advances while playing');
+        assert.notStrictEqual(secondCassette.rightAngle, firstCassette.rightAngle, 'Right wheel angle advances while playing');
+        assert.notStrictEqual(leftReel.getAttribute('transform'), firstLeftTransform, 'Left wheel transform updates');
+        assert.notStrictEqual(rightReel.getAttribute('transform'), firstRightTransform, 'Right wheel transform updates');
+
+        // Background ambiance remains decoupled from live audio sampling
+        assert.strictEqual(liveBandCalls, 0, 'Backgrounds do not sample live audio bands');
+        assert.strictEqual(liveLevelCalls, 0, 'Backgrounds do not sample live audio level');
+
+        // Pause playback and confirm clean return to portrait + stationary wheels
+        const pausedLeftAngle = secondCassette.leftAngle;
+        const pausedRightAngle = secondCassette.rightAngle;
+        playerState = { isPlaying: false, currentTime: 42, duration: 100, track: playerState.track };
+        ctrl.renderFrame(0.05);
+        assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Removes is-cassette-playing when paused');
+        assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Returns data-portrait-cassette to idle when paused');
+        assert.strictEqual(ctrl.getCassetteState().leftAngle, pausedLeftAngle, 'Left wheel stops spinning when paused');
+        assert.strictEqual(ctrl.getCassetteState().rightAngle, pausedRightAngle, 'Right wheel stops spinning when paused');
 
         ctrl.destroy();
     }

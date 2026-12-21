@@ -679,6 +679,7 @@
       : [];
 
     var playbackMode = 'off';
+    var hasUserSetPlaybackMode = false;
     modeButtons.forEach(function (btn) {
       var mode = btn.getAttribute('data-playback-mode');
       if (btn.getAttribute('aria-pressed') === 'true' && (mode === 'loop' || mode === 'continue')) {
@@ -938,7 +939,10 @@
           syncButtonStates(false, false);
           return;
         }
-        playbackMode = st.playbackMode || playbackMode;
+        if (st.playbackMode && st.playbackMode !== playbackMode) {
+          hasUserSetPlaybackMode = true;
+          playbackMode = st.playbackMode;
+        }
         syncModeButtons(playbackMode);
         applyTrackMetadataToDom(st.track);
         setWaveformProgress(wave, st.progressRatio || 0);
@@ -967,6 +971,10 @@
       if (idx === -1 && targetTrack.url) {
         queue.unshift(targetTrack);
         idx = 0;
+      }
+      if (playSource === 'track_list_row' && !hasUserSetPlaybackMode && playbackMode === 'loop' && queue.length > 1) {
+        playbackMode = 'continue';
+        syncModeButtons(playbackMode);
       }
       applyTrackMetadataToDom(targetTrack);
       var payload = {
@@ -1048,6 +1056,7 @@
           return;
         }
         var nextMode = playbackMode === mode ? 'off' : mode;
+        hasUserSetPlaybackMode = true;
         playbackMode = nextMode;
         syncModeButtons(playbackMode);
         var st = sitePlayer.getState();
@@ -1100,6 +1109,7 @@
         ? Array.prototype.slice.call(player.querySelectorAll('[data-playback-mode]'))
         : [];
       var playbackMode = 'off';
+      var hasUserSetPlaybackMode = false;
       modeButtons.forEach(function (btn) {
         var mode = btn.getAttribute('data-playback-mode');
         if (btn.getAttribute('aria-pressed') === 'true' && (mode === 'loop' || mode === 'continue')) {
@@ -1826,6 +1836,10 @@
           if (!row) {
             return;
           }
+          if (!hasUserSetPlaybackMode && playbackMode === 'loop' && getVisiblePlayableRows().length > 1) {
+            playbackMode = 'continue';
+            syncPlaybackMode();
+          }
           if (row === activeRow) {
             togglePlay('track_list_row');
           } else {
@@ -1841,6 +1855,7 @@
             return;
           }
           var previousMode = playbackMode;
+          hasUserSetPlaybackMode = true;
           playbackMode = playbackMode === mode ? 'off' : mode;
           syncPlaybackMode();
           track(

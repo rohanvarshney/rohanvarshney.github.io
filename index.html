@@ -646,6 +646,43 @@
       z-index: 1;
       object-fit: cover;
       display: block;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .portrait-cassette {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      border-radius: 16px;
+      overflow: hidden;
+      opacity: 0;
+      transform: scale(0.97);
+      pointer-events: none;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .portrait-cassette svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .image-wrapper.is-cassette-playing .profile-image {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+
+    .image-wrapper.is-cassette-playing .portrait-cassette {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .profile-image,
+      .portrait-cassette {
+        transition-duration: 0.01ms;
+      }
     }
 
     .divider {
@@ -1259,6 +1296,133 @@
           <div class="image-background"></div>
           <canvas class="ambiance-canvas" data-ambiance-canvas aria-hidden="true"></canvas>
           <img src="./assets/img/faces/rohan.jpg" alt="Rohan Varshney" class="profile-image" width="1200" height="800" fetchpriority="high" decoding="async">
+          <div class="portrait-cassette" data-portrait-cassette aria-hidden="true">
+            <svg viewBox="0 0 600 400" width="100%" height="100%" preserveAspectRatio="none" role="presentation">
+              <defs>
+                <linearGradient id="cassette-shell-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3a3c40" />
+                  <stop offset="52%" stop-color="#2e3034" />
+                  <stop offset="100%" stop-color="#222427" />
+                </linearGradient>
+                <linearGradient id="cassette-bridge-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#25272b" />
+                  <stop offset="100%" stop-color="#191b1e" />
+                </linearGradient>
+                <linearGradient id="cassette-trapezoid-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#35373b" />
+                  <stop offset="100%" stop-color="#24262a" />
+                </linearGradient>
+                <clipPath id="cassette-label-clip">
+                  <rect x="44" y="34" width="512" height="236" rx="14" ry="14" />
+                </clipPath>
+                <clipPath id="cassette-window-clip">
+                  <rect x="242" y="128" width="116" height="60" rx="10" ry="10" />
+                </clipPath>
+              </defs>
+
+              <!-- Molded dark charcoal shell -->
+              <rect x="0" y="0" width="600" height="400" rx="16" ry="16" fill="url(#cassette-shell-grad)" />
+              <rect x="2" y="2" width="596" height="396" rx="14" ry="14" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.5" />
+
+              <!-- 4 Corner Philips screws -->
+              <g>
+                <circle cx="26" cy="24" r="9" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
+                <path d="M22.5 20.5 L29.5 27.5 M29.5 20.5 L22.5 27.5" stroke="#222427" stroke-width="2.1" stroke-linecap="round" />
+                <circle cx="574" cy="24" r="9" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
+                <path d="M570.5 20.5 L577.5 27.5 M577.5 20.5 L570.5 27.5" stroke="#222427" stroke-width="2.1" stroke-linecap="round" />
+                <circle cx="26" cy="374" r="9" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
+                <path d="M22.5 370.5 L29.5 377.5 M29.5 370.5 L22.5 377.5" stroke="#222427" stroke-width="2.1" stroke-linecap="round" />
+                <circle cx="574" cy="374" r="9" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
+                <path d="M570.5 370.5 L577.5 377.5 M577.5 370.5 L570.5 377.5" stroke="#222427" stroke-width="2.1" stroke-linecap="round" />
+              </g>
+
+              <!-- Vintage cream label -->
+              <rect x="44" y="34" width="512" height="236" rx="14" ry="14" fill="#fcf0da" stroke="#1a1b1e" stroke-width="1.5" />
+              <g clip-path="url(#cassette-label-clip)">
+                <!-- 4 retro horizontal stripes -->
+                <rect x="44" y="122" width="512" height="19" fill="#e63946" />
+                <rect x="44" y="141" width="512" height="19" fill="#f4a626" />
+                <rect x="44" y="160" width="512" height="19" fill="#7bc950" />
+                <rect x="44" y="179" width="512" height="19" fill="#1cb5ac" />
+
+                <!-- SIDE A & Mixtape header -->
+                <text x="64" y="62" fill="#232220" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="11" font-weight="700" letter-spacing="1.2">SIDE</text>
+                <text x="64" y="96" fill="#232220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="38" font-weight="800">A</text>
+                <text x="534" y="66" text-anchor="end" fill="#6f6659" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="2">ROVA MIXTAPE</text>
+
+                <!-- Index & live track title -->
+                <text x="64" y="218" fill="#464139" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="700" letter-spacing="1.4">INDEX</text>
+                <text x="116" y="218" data-cassette-title fill="#1d1e20" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700">NOW PLAYING</text>
+                <line x1="64" y1="228" x2="536" y2="228" stroke="#6f6659" stroke-width="1.2" opacity="0.6" />
+                <line x1="64" y1="250" x2="536" y2="250" stroke="#6f6659" stroke-width="1.2" opacity="0.6" />
+              </g>
+
+              <!-- Recessed dark central reel housing -->
+              <rect x="118" y="108" width="364" height="100" rx="22" ry="22" fill="url(#cassette-bridge-grad)" stroke="#121316" stroke-width="2" />
+              <rect x="122" y="112" width="356" height="92" rx="19" ry="19" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
+
+              <!-- Smoky transparent tape window + animated tape packs -->
+              <rect x="242" y="128" width="116" height="60" rx="10" ry="10" fill="#8f959c" stroke="#111215" stroke-width="2" />
+              <g clip-path="url(#cassette-window-clip)">
+                <rect x="242" y="128" width="116" height="60" fill="#8b9097" />
+                <circle data-cassette-tape="left" cx="184" cy="158" r="92" fill="#462819" stroke="#2c170d" stroke-width="2" />
+                <circle data-cassette-tape="right" cx="416" cy="158" r="80" fill="#462819" stroke="#2c170d" stroke-width="2" />
+                <!-- Window measurement ticks -->
+                <line x1="274" y1="128" x2="274" y2="136" stroke="rgba(255,255,255,0.35)" stroke-width="1.2" />
+                <line x1="300" y1="128" x2="300" y2="138" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" />
+                <line x1="326" y1="128" x2="326" y2="136" stroke="rgba(255,255,255,0.35)" stroke-width="1.2" />
+                <rect x="242" y="128" width="116" height="16" fill="rgba(255,255,255,0.12)" />
+              </g>
+
+              <!-- Left spinning toothed reel -->
+              <g data-cassette-reel="left" transform="rotate(0 184 158)">
+                <circle cx="184" cy="158" r="35" fill="#d9dce0" stroke="#141518" stroke-width="2.5" />
+                <circle cx="184" cy="158" r="27" fill="#232529" stroke="#6d7178" stroke-width="1.5" />
+                <!-- 6 inward sprocket teeth -->
+                <rect x="181.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(0 184 158)" />
+                <rect x="181.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(60 184 158)" />
+                <rect x="181.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(120 184 158)" />
+                <rect x="181.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(180 184 158)" />
+                <rect x="181.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(240 184 158)" />
+                <rect x="181.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(300 184 158)" />
+                <!-- 3 flange marker dots for unmistakable spin -->
+                <circle cx="184" cy="127" r="2" fill="#3b3e44" transform="rotate(30 184 158)" />
+                <circle cx="184" cy="127" r="2" fill="#3b3e44" transform="rotate(150 184 158)" />
+                <circle cx="184" cy="127" r="2" fill="#3b3e44" transform="rotate(270 184 158)" />
+                <circle cx="184" cy="158" r="14" fill="#18191c" stroke="#7c8087" stroke-width="1.5" />
+              </g>
+
+              <!-- Right spinning toothed reel -->
+              <g data-cassette-reel="right" transform="rotate(18 416 158)">
+                <circle cx="416" cy="158" r="35" fill="#d9dce0" stroke="#141518" stroke-width="2.5" />
+                <circle cx="416" cy="158" r="27" fill="#232529" stroke="#6d7178" stroke-width="1.5" />
+                <!-- 6 inward sprocket teeth -->
+                <rect x="413.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(0 416 158)" />
+                <rect x="413.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(60 416 158)" />
+                <rect x="413.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(120 416 158)" />
+                <rect x="413.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(180 416 158)" />
+                <rect x="413.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(240 416 158)" />
+                <rect x="413.5" y="131" width="5" height="9" rx="1.2" fill="#e5e7eb" transform="rotate(300 416 158)" />
+                <!-- 3 flange marker dots for unmistakable spin -->
+                <circle cx="416" cy="127" r="2" fill="#3b3e44" transform="rotate(30 416 158)" />
+                <circle cx="416" cy="127" r="2" fill="#3b3e44" transform="rotate(150 416 158)" />
+                <circle cx="416" cy="127" r="2" fill="#3b3e44" transform="rotate(270 416 158)" />
+                <circle cx="416" cy="158" r="14" fill="#18191c" stroke="#7c8087" stroke-width="1.5" />
+              </g>
+
+              <!-- Bottom trapezoid deck -->
+              <polygon points="88,400 116,304 484,304 512,400" fill="url(#cassette-trapezoid-grad)" stroke="#151619" stroke-width="2" />
+              <line x1="118" y1="306" x2="482" y2="306" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" />
+              <!-- Center trapezoid screw -->
+              <circle cx="300" cy="322" r="9" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
+              <path d="M296.5 318.5 L303.5 325.5 M303.5 318.5 L296.5 325.5" stroke="#222427" stroke-width="2.1" stroke-linecap="round" />
+              <!-- Guide/capstan holes & alignment pins -->
+              <circle cx="176" cy="364" r="11" fill="#151618" stroke="#53565c" stroke-width="2" />
+              <circle cx="424" cy="364" r="11" fill="#151618" stroke="#53565c" stroke-width="2" />
+              <rect x="218" y="346" width="18" height="18" rx="3" fill="#151618" stroke="#53565c" stroke-width="1.8" />
+              <rect x="364" y="346" width="18" height="18" rx="3" fill="#151618" stroke="#53565c" stroke-width="1.8" />
+            </svg>
+          </div>
         </div>
       </div>
     </div>

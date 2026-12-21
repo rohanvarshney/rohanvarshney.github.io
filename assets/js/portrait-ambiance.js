@@ -167,11 +167,15 @@
     return Math.hypot(outX, outY) + Math.min(Math.max(qx, qy), 0) - r;
   }
 
-  function pickMoteColor(r) {
-    if (r < 0.55) return PALETTE.cobalt;
-    if (r < 0.88) return PALETTE.teal;
-    return PALETTE.crimson;
-  }
+  var MOTE_COLORS = [
+    PALETTE.cobalt,
+    PALETTE.crimson,
+    PALETTE.teal,
+    PALETTE.green,
+    PALETTE.amber,
+    PALETTE.violet,
+    PALETTE.terracotta
+  ];
 
   function createController(options) {
     var host = options.host;
@@ -206,22 +210,20 @@
       speedScale: 1
     };
 
-    var AUDIO_BAND_COUNT = 24;
-    var audio = {
-      active: false,
-      energy: 0,
-      bass: 0,
-      mid: 0,
-      treble: 0,
-      beatPulse: 0,
-      prevBass: 0,
-      progress: 0,
-      bands: [],
-      lastTrackUrl: ''
+    var leftReel = wrapper.querySelector ? wrapper.querySelector('[data-cassette-reel="left"]') : null;
+    var rightReel = wrapper.querySelector ? wrapper.querySelector('[data-cassette-reel="right"]') : null;
+    var leftTape = wrapper.querySelector ? wrapper.querySelector('[data-cassette-tape="left"]') : null;
+    var rightTape = wrapper.querySelector ? wrapper.querySelector('[data-cassette-tape="right"]') : null;
+    var titleEl = wrapper.querySelector ? wrapper.querySelector('[data-cassette-title]') : null;
+
+    var cassette = {
+      playing: false,
+      progress: 0.35,
+      trackTitle: '',
+      leftAngle: 0,
+      rightAngle: 18,
+      lastRenderedTitle: ''
     };
-    for (var ab = 0; ab < AUDIO_BAND_COUNT; ab++) {
-      audio.bands.push(0);
-    }
 
     var motionQuery = typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -236,22 +238,22 @@
 
     // 0: Drifting Ambient Motes
     var motes = [];
-    for (var m = 0; m < 46; m++) {
-      var u = Math.random();
-      // Slightly bias toward top/sides while still covering all 4 edges
-      var tPos = u < 0.36 ? Math.random() * 0.28 : Math.random();
+    for (var m = 0; m < 78; m++) {
+      var tPos = ((m / 78) + (Math.random() - 0.5) * 0.04 + 1) % 1;
       motes.push({
         t: tPos,
         age: Math.random(),
-        duration: 4.2 + Math.random() * 3.8,
-        dist: 34 + Math.random() * 24,
-        size: 1.25 + Math.random() * 1.45,
-        peakAlpha: 0.44 + Math.random() * 0.26,
-        swayAmp: 3 + Math.random() * 5,
+        duration: 3.4 + Math.random() * 3.2,
+        dist: 30 + Math.random() * 24,
+        size: 1.7 + Math.random() * 2.5,
+        peakAlpha: 0.62 + Math.random() * 0.28,
+        swayAmp: 3.5 + Math.random() * 5.5,
         swayFreq: 1.4 + Math.random() * 1.8,
         phase: Math.random() * Math.PI * 2,
-        upBias: 0.25 + Math.random() * 0.35,
-        color: pickMoteColor(Math.random())
+        upBias: 0.2 + Math.random() * 0.3,
+        hasHalo: m % 3 === 0,
+        isRing: m % 5 === 0,
+        color: MOTE_COLORS[m % MOTE_COLORS.length]
       });
     }
 
@@ -386,80 +388,53 @@
       host.setAttribute('data-ambiance-style', style.id);
     }
 
-    function samplePlayerAudio(dt) {
+    function syncCassettePlayback(dt) {
       var sp = typeof window !== 'undefined' ? window.SitePlayer : null;
-      var sample = null;
-      if (sp && typeof sp.sampleLiveAudioBands === 'function') {
-        sample = sp.sampleLiveAudioBands(AUDIO_BAND_COUNT, state.time);
-      } else if (sp && typeof sp.sampleLiveAudioLevel === 'function') {
-        var scalar = sp.sampleLiveAudioLevel(state.time);
-        if (scalar !== null && scalar !== undefined) {
-          var synthBands = [];
-          for (var sb = 0; sb < AUDIO_BAND_COUNT; sb++) {
-            var shape = 0.82 + 0.18 * Math.sin(state.time * 8 + sb * 0.55);
-            synthBands.push(clamp(scalar * shape, 0.08, 1));
-          }
-          sample = {
-            level: scalar,
-            bass: clamp(scalar * 1.05, 0.08, 1),
-            mid: clamp(scalar * 0.95, 0.08, 1),
-            treble: clamp(scalar * 0.82, 0.08, 1),
-            progress: 0,
-            bands: synthBands
-          };
-        }
+      var st = sp && typeof sp.getState === 'function' ? sp.getState() : null;
+      var isPlaying = (st && typeof st.isPlaying === 'boolean')
+        ? st.isPlaying
+        : (sp && typeof sp.isPlaying === 'function' ? Boolean(sp.isPlaying()) : false);
+
+      var progress = 0.35;
+      if (st && typeof st.duration === 'number' && st.duration > 0 && typeof st.currentTime === 'number') {
+        progress = clamp(st.currentTime / st.duration, 0, 1);
       }
 
-      if (sample && typeof sample.level === 'number') {
-        audio.active = true;
-        var attack = Math.min(1, dt * 16);
-        var decay = Math.min(1, dt * 6);
-        var targetLevel = clamp(sample.level, 0, 1);
-        var targetBass = clamp(typeof sample.bass === 'number' ? sample.bass : targetLevel, 0, 1);
-        var targetMid = clamp(typeof sample.mid === 'number' ? sample.mid : targetLevel, 0, 1);
-        var targetTreble = clamp(typeof sample.treble === 'number' ? sample.treble : targetLevel, 0, 1);
+      var rawTitle = st && st.track && st.track.title ? String(st.track.title).trim() : '';
+      var displayTitle = rawTitle.length > 42 ? rawTitle.slice(0, 41).trim() + '\u2026' : (rawTitle || 'NOW PLAYING');
 
-        if (targetBass - audio.prevBass > 0.08 || targetLevel - audio.energy > 0.12) {
-          audio.beatPulse = Math.max(audio.beatPulse, 0.92);
-        }
-        audio.prevBass = targetBass;
+      cassette.playing = isPlaying;
+      cassette.progress = progress;
+      cassette.trackTitle = rawTitle;
 
-        audio.energy = lerp(audio.energy, targetLevel, targetLevel > audio.energy ? attack : decay);
-        audio.bass = lerp(audio.bass, targetBass, targetBass > audio.bass ? attack : decay);
-        audio.mid = lerp(audio.mid, targetMid, targetMid > audio.mid ? attack : decay);
-        audio.treble = lerp(audio.treble, targetTreble, targetTreble > audio.treble ? attack : decay);
-        audio.progress = clamp(typeof sample.progress === 'number' ? sample.progress : audio.progress, 0, 1);
-
-        var srcBands = Array.isArray(sample.bands) ? sample.bands : [];
-        for (var i = 0; i < AUDIO_BAND_COUNT; i++) {
-          var tb = clamp(typeof srcBands[i] === 'number' ? srcBands[i] : targetLevel, 0, 1);
-          audio.bands[i] = lerp(audio.bands[i], tb, tb > audio.bands[i] ? attack : decay);
-        }
-
-        if (sp && typeof sp.getState === 'function') {
-          var st = sp.getState();
-          var nextUrl = st && st.track && st.track.url ? String(st.track.url) : '';
-          if (nextUrl && nextUrl !== audio.lastTrackUrl) {
-            audio.lastTrackUrl = nextUrl;
-            audio.beatPulse = 1;
-          }
-        }
+      if (isPlaying) {
+        wrapper.classList.add('is-cassette-playing');
       } else {
-        audio.active = false;
-        audio.lastTrackUrl = '';
-        var idleDecay = Math.min(1, dt * 6);
-        audio.energy = lerp(audio.energy, 0, idleDecay);
-        audio.bass = lerp(audio.bass, 0, idleDecay);
-        audio.mid = lerp(audio.mid, 0, idleDecay);
-        audio.treble = lerp(audio.treble, 0, idleDecay);
-        audio.prevBass = lerp(audio.prevBass, 0, idleDecay);
-        for (var j = 0; j < AUDIO_BAND_COUNT; j++) {
-          audio.bands[j] = lerp(audio.bands[j], 0, idleDecay);
+        wrapper.classList.remove('is-cassette-playing');
+      }
+      host.setAttribute('data-portrait-cassette', isPlaying ? 'playing' : 'idle');
+
+      if (isPlaying) {
+        cassette.leftAngle = (cassette.leftAngle - dt * (115 + cassette.progress * 30)) % 360;
+        cassette.rightAngle = (cassette.rightAngle - dt * (145 - cassette.progress * 30)) % 360;
+
+        if (leftReel) {
+          leftReel.setAttribute('transform', 'rotate(' + cassette.leftAngle.toFixed(2) + ' 184 158)');
+        }
+        if (rightReel) {
+          rightReel.setAttribute('transform', 'rotate(' + cassette.rightAngle.toFixed(2) + ' 416 158)');
+        }
+        if (leftTape) {
+          leftTape.setAttribute('r', lerp(104, 68, cassette.progress).toFixed(1));
+        }
+        if (rightTape) {
+          rightTape.setAttribute('r', lerp(68, 104, cassette.progress).toFixed(1));
+        }
+        if (titleEl && displayTitle !== cassette.lastRenderedTitle) {
+          cassette.lastRenderedTitle = displayTitle;
+          titleEl.textContent = displayTitle;
         }
       }
-
-      audio.beatPulse = Math.max(0, audio.beatPulse - dt * 2.8);
-      host.setAttribute('data-ambiance-audio', audio.active ? 'live' : 'idle');
     }
 
     function setStyleIndex(nextIndex) {
@@ -480,14 +455,18 @@
       var w = state.width;
       var h = state.height;
       var r = state.radius;
+      var totalW = w + state.pad * 2;
+      var totalH = h + state.pad * 2;
+      var maxTravel = Math.max(16, state.pad - 8);
 
+      ctx.save();
       for (var i = 0; i < motes.length; i++) {
         var m = motes[i];
         var p = m.age;
         var pt = sampleRoundedRect(m.t, x0, y0, w, h, r);
-        var fade = Math.sin(p * Math.PI);
-        var audioBoost = audio.active ? (1 + audio.energy * 0.35 + audio.beatPulse * 0.2) : 1;
-        var travel = p * m.dist * (audio.active ? (1 + audio.bass * 0.14) : 1);
+        var fade = Math.pow(Math.sin(p * Math.PI), 0.75);
+        var twinkle = 0.84 + 0.16 * Math.sin(state.time * 2.6 + m.phase);
+        var travel = 2 + p * Math.min(m.dist, maxTravel);
         var sway = Math.sin(state.time * m.swayFreq + m.phase) * m.swayAmp * p;
 
         var px = pt.px + pt.nx * travel + pt.tx * sway;
@@ -504,11 +483,31 @@
           }
         }
 
-        ctx.fillStyle = 'rgba(' + m.color + ', ' + (clamp(m.peakAlpha * fade * audioBoost, 0, 0.96) * alpha).toFixed(4) + ')';
-        ctx.beginPath();
-        ctx.arc(px, py, m.size * (audio.active ? (1 + audio.beatPulse * 0.25) : 1), 0, Math.PI * 2);
-        ctx.fill();
+        px = clamp(px, 6, totalW - 6);
+        py = clamp(py, 6, totalH - 6);
+        var moteAlpha = clamp(m.peakAlpha * fade * twinkle, 0, 0.96) * alpha;
+
+        if (m.hasHalo) {
+          ctx.fillStyle = 'rgba(' + m.color + ', ' + (moteAlpha * 0.22).toFixed(4) + ')';
+          ctx.beginPath();
+          ctx.arc(px, py, m.size * 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (m.isRing) {
+          ctx.strokeStyle = 'rgba(' + m.color + ', ' + moteAlpha.toFixed(4) + ')';
+          ctx.lineWidth = 1.45;
+          ctx.beginPath();
+          ctx.arc(px, py, m.size + 0.6, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(' + m.color + ', ' + moteAlpha.toFixed(4) + ')';
+          ctx.beginPath();
+          ctx.arc(px, py, m.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
+      ctx.restore();
     }
 
     function renderEdgeWaveDust(alpha) {
@@ -518,10 +517,12 @@
       var r = state.radius;
       var t = state.time;
 
+      var padScale = Math.min(1, state.pad / 48);
+
       // Two layered organic waves hugging the top edge
       var layers = [
-        { ampA: 4.5, ampB: 2.5, freqA: 0.022, freqB: 0.041, speedA: 0.55, speedB: -0.4, base: 7, fillAlpha: 0.22, lineAlpha: 0.52, color: PALETTE.cobalt },
-        { ampA: 3.5, ampB: 2.2, freqA: 0.028, freqB: 0.052, speedA: -0.45, speedB: 0.5, base: 11, fillAlpha: 0.17, lineAlpha: 0.42, color: PALETTE.teal }
+        { ampA: 8.5 * padScale, ampB: 4.5 * padScale, freqA: 0.022, freqB: 0.041, speedA: 0.55, speedB: -0.4, base: 13 * padScale, fillAlpha: 0.36, lineAlpha: 0.78, lineWidth: 2.0, color: PALETTE.cobalt },
+        { ampA: 7.0 * padScale, ampB: 4.0 * padScale, freqA: 0.028, freqB: 0.052, speedA: -0.45, speedB: 0.5, base: 19 * padScale, fillAlpha: 0.28, lineAlpha: 0.68, lineWidth: 1.75, color: PALETTE.teal }
       ];
 
       for (var l = 0; l < layers.length; l++) {
@@ -529,7 +530,6 @@
         var steps = 44;
         var startX = x0 + r + 2;
         var endX = x0 + w - r - 2;
-        var waveAmpBoost = audio.active ? (1 + audio.bass * 0.55 + audio.beatPulse * 0.25) : 1;
 
         ctx.beginPath();
         ctx.moveTo(startX, y0 + 2);
@@ -538,17 +538,19 @@
           var sx = lerp(startX, endX, frac);
           var edgeTaper = Math.pow(Math.sin(frac * Math.PI), 1.4);
           var wave =
-            (Math.sin(sx * lay.freqA + t * lay.speedA) * lay.ampA +
-            Math.sin(sx * lay.freqB + t * lay.speedB) * lay.ampB) * waveAmpBoost;
+            Math.sin(sx * lay.freqA + t * lay.speedA) * lay.ampA +
+            Math.sin(sx * lay.freqB + t * lay.speedB) * lay.ampB;
           var sy = (y0 + 1.5) - Math.max(0, lay.base + wave) * edgeTaper;
           ctx.lineTo(sx, sy);
         }
         ctx.lineTo(endX, y0 + 2);
         ctx.closePath();
 
-        var grad = ctx.createLinearGradient(0, y0 - 22, 0, y0 + 2);
-        grad.addColorStop(0, 'rgba(' + lay.color + ', 0)');
-        grad.addColorStop(1, 'rgba(' + lay.color + ', ' + (clamp(lay.fillAlpha * (audio.active ? (1 + audio.energy * 0.45) : 1), 0, 0.55) * alpha).toFixed(4) + ')');
+        var fillPeak = clamp(lay.fillAlpha, 0, 0.55) * alpha;
+        var grad = ctx.createLinearGradient(0, y0 - Math.round(34 * padScale), 0, y0 + 2);
+        grad.addColorStop(0, 'rgba(' + lay.color + ', ' + (fillPeak * 0.06).toFixed(4) + ')');
+        grad.addColorStop(0.45, 'rgba(' + lay.color + ', ' + (fillPeak * 0.55).toFixed(4) + ')');
+        grad.addColorStop(1, 'rgba(' + lay.color + ', ' + fillPeak.toFixed(4) + ')');
         ctx.fillStyle = grad;
         ctx.fill();
 
@@ -559,20 +561,20 @@
           var sx2 = lerp(startX, endX, frac2);
           var edgeTaper2 = Math.pow(Math.sin(frac2 * Math.PI), 1.4);
           var wave2 =
-            (Math.sin(sx2 * lay.freqA + t * lay.speedA) * lay.ampA +
-            Math.sin(sx2 * lay.freqB + t * lay.speedB) * lay.ampB) * waveAmpBoost;
+            Math.sin(sx2 * lay.freqA + t * lay.speedA) * lay.ampA +
+            Math.sin(sx2 * lay.freqB + t * lay.speedB) * lay.ampB;
           var sy2 = (y0 + 1.5) - Math.max(0, lay.base + wave2) * edgeTaper2;
           if (s2 === 0) ctx.moveTo(sx2, sy2);
           else ctx.lineTo(sx2, sy2);
         }
-        var crestAlpha = clamp(lay.lineAlpha * (audio.active ? (1 + audio.energy * 0.4) : 1), 0, 0.9) * alpha;
+        var crestAlpha = clamp(lay.lineAlpha, 0, 0.9) * alpha;
         var lineGrad = ctx.createLinearGradient(startX, 0, endX, 0);
         lineGrad.addColorStop(0, 'rgba(' + lay.color + ', 0)');
         lineGrad.addColorStop(0.16, 'rgba(' + lay.color + ', ' + crestAlpha.toFixed(4) + ')');
         lineGrad.addColorStop(0.84, 'rgba(' + lay.color + ', ' + crestAlpha.toFixed(4) + ')');
         lineGrad.addColorStop(1, 'rgba(' + lay.color + ', 0)');
         ctx.strokeStyle = lineGrad;
-        ctx.lineWidth = 1.25;
+        ctx.lineWidth = lay.lineWidth;
         ctx.stroke();
       }
 
@@ -602,12 +604,12 @@
       var count = 4;
 
       ctx.save();
-      ctx.lineWidth = audio.active ? 1.35 + audio.beatPulse * 0.55 : 1.35;
+      ctx.lineWidth = 1.35;
 
       for (var i = 0; i < count; i++) {
         var phase = ((state.time / period) + i / count) % 1;
         var expand = phase * Math.min(52, state.pad - 4);
-        var contourAlpha = Math.sin(phase * Math.PI) * clamp(audio.active ? (0.52 + audio.energy * 0.28 + audio.beatPulse * 0.16) : 0.56, 0, 0.94) * alpha;
+        var contourAlpha = Math.sin(phase * Math.PI) * 0.56 * alpha;
         var color = i % 3 === 0 ? PALETTE.cobalt : i % 3 === 1 ? PALETTE.teal : PALETTE.crimson;
 
         ctx.strokeStyle = 'rgba(' + color + ', ' + contourAlpha.toFixed(4) + ')';
@@ -650,7 +652,7 @@
         var cy = b.cyBase + Math.cos(angle * 0.85) * b.dy;
         var maxSafeRadius = Math.max(24, Math.min(cx, cy, totalW - cx, totalH - cy) - 2);
         var radius = Math.min(state.pad * b.radScale, maxSafeRadius);
-        var breath = 0.86 + 0.14 * Math.sin(angle * 1.3) + (audio.active ? audio.bass * 0.22 + audio.beatPulse * 0.12 : 0);
+        var breath = 0.86 + 0.14 * Math.sin(angle * 1.3);
         var peak = clamp(b.peak * breath, 0, 0.95) * alpha;
 
         var grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
@@ -694,9 +696,8 @@
           var falloff = Math.pow(1 - (d - 3) / (maxDist - 3), 1.25);
           var ang = Math.atan2(gy - cy, gx - cx);
           var wave = 0.5 + 0.5 * Math.sin(d * 0.14 - t * 1.4 + ang * 2);
-          var dotBoost = audio.active ? (audio.energy * 0.45 + audio.beatPulse * 0.35) : 0;
-          var dotRadius = 0.95 + falloff * (1.05 + wave * 0.95 + dotBoost * 0.75);
-          var dotAlpha = clamp(0.14 + falloff * (0.38 + wave * 0.32 + dotBoost * 0.22), 0, 0.92) * alpha;
+          var dotRadius = 0.95 + falloff * (1.05 + wave * 0.95);
+          var dotAlpha = clamp(0.14 + falloff * (0.38 + wave * 0.32), 0, 0.92) * alpha;
 
           var color = wave > 0.84 ? PALETTE.crimson : wave > 0.45 ? PALETTE.teal : PALETTE.cobalt;
           ctx.fillStyle = 'rgba(' + color + ', ' + dotAlpha.toFixed(4) + ')';
@@ -729,8 +730,7 @@
         var py = clamp(pt.py + pt.ny * travel + pt.ty * item.drift * p, 10, h + state.pad * 2 - 10);
 
         ctx.font = '600 ' + item.fontSize.toFixed(1) + "px 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
-        var termBoost = audio.active ? (1 + audio.treble * 0.28 + audio.beatPulse * 0.15) : 1;
-        ctx.fillStyle = 'rgba(' + item.color + ', ' + (clamp(item.peakAlpha * fade * termBoost, 0, 0.96) * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + item.color + ', ' + (clamp(item.peakAlpha * fade, 0, 0.96) * alpha).toFixed(4) + ')';
         ctx.fillText(item.glyph, px, py);
       }
 
@@ -738,7 +738,7 @@
     }
 
     function renderPerimeterTrace(alpha) {
-      var offset = 2.5;
+      var offset = 6;
       var x0 = state.pad - offset;
       var y0 = state.pad - offset;
       var w = state.width + offset * 2;
@@ -746,7 +746,7 @@
       var r = state.radius + offset;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.14 * alpha).toFixed(4) + ')';
+      ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.16 * alpha).toFixed(4) + ')';
       ctx.lineWidth = 1;
       traceRoundedRectPath(ctx, x0, y0, w, h, r);
       ctx.stroke();
@@ -760,7 +760,8 @@
       ];
 
       var segs = 40;
-      var tailSpan = 0.16;
+      var tailSpan = 0.20;
+      var auraR = Math.min(26, Math.max(14, state.pad - offset - 4));
       ctx.lineCap = 'round';
 
       for (var c = 0; c < heads.length; c++) {
@@ -770,8 +771,8 @@
           var f1 = (s + 1) / segs;
           var p0 = sampleRoundedRect(comet.pos - f0 * tailSpan, x0, y0, w, h, r);
           var p1 = sampleRoundedRect(comet.pos - f1 * tailSpan, x0, y0, w, h, r);
-          var segAlpha = clamp(Math.pow(1 - f0, 1.6) * (audio.active ? (0.72 + audio.energy * 0.22 + audio.beatPulse * 0.12) : 0.78), 0, 0.96) * alpha;
-          var segWidth = lerp(audio.active ? (2.6 + audio.beatPulse * 0.9) : 2.6, 0.65, f0);
+          var segAlpha = clamp(Math.pow(1 - f0, 1.5) * 0.86, 0, 0.96) * alpha;
+          var segWidth = lerp(3.4, 0.8, f0);
           var useColor = f0 < 0.5 ? comet.colorA : comet.colorB;
 
           ctx.strokeStyle = 'rgba(' + useColor + ', ' + segAlpha.toFixed(4) + ')';
@@ -782,16 +783,33 @@
           ctx.stroke();
         }
 
-        // Soft head dot & micro-halo
+        // Moving radial aura + breathing orbital border ring + larger luminous core dot
         var headPt = sampleRoundedRect(comet.pos, x0, y0, w, h, r);
-        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.30 * alpha).toFixed(4) + ')';
+        var auraGrad = ctx.createRadialGradient(headPt.px, headPt.py, 2, headPt.px, headPt.py, auraR);
+        auraGrad.addColorStop(0, 'rgba(' + comet.colorA + ', ' + (0.42 * alpha).toFixed(4) + ')');
+        auraGrad.addColorStop(0.42, 'rgba(' + comet.colorA + ', ' + (0.22 * alpha).toFixed(4) + ')');
+        auraGrad.addColorStop(0.75, 'rgba(' + comet.colorA + ', ' + (0.07 * alpha).toFixed(4) + ')');
+        auraGrad.addColorStop(1, 'rgba(' + comet.colorA + ', 0)');
+        ctx.fillStyle = auraGrad;
         ctx.beginPath();
-        ctx.arc(headPt.px, headPt.py, 6.5, 0, Math.PI * 2);
+        ctx.arc(headPt.px, headPt.py, auraR, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.84 * alpha).toFixed(4) + ')';
+        var ringR = 8.5 + Math.sin(state.time * 2.4 + c * Math.PI) * 1.1;
+        ctx.strokeStyle = 'rgba(' + comet.colorA + ', ' + (0.58 * alpha).toFixed(4) + ')';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(headPt.px, headPt.py, 1.9, 0, Math.PI * 2);
+        ctx.arc(headPt.px, headPt.py, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(' + comet.colorA + ', ' + (0.96 * alpha).toFixed(4) + ')';
+        ctx.beginPath();
+        ctx.arc(headPt.px, headPt.py, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.65 * alpha).toFixed(4) + ')';
+        ctx.beginPath();
+        ctx.arc(headPt.px, headPt.py, 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -815,8 +833,7 @@
         var d = dashes[i];
         var p = d.age;
         var fade = Math.pow(Math.sin(p * Math.PI), 0.8);
-        var audioLenBoost = audio.active ? (1 + audio.energy * 0.25 + audio.beatPulse * 0.2) : 1;
-        var segLen = Math.min(d.length * audioLenBoost, maxReach * 0.55);
+        var segLen = Math.min(d.length, maxReach * 0.55);
         var maxTravel = Math.max(4, maxReach - segLen);
         var travel = 2 + p * Math.min(d.dist, maxTravel);
         var ax, ay, bx, by;
@@ -847,7 +864,7 @@
           by = ay;
         }
 
-        var dashAlpha = clamp(d.peakAlpha * fade * (audio.active ? (1 + audio.energy * 0.4 + audio.beatPulse * 0.2) : 1), 0, 0.96) * alpha;
+        var dashAlpha = clamp(d.peakAlpha * fade, 0, 0.96) * alpha;
         var streakGrad = ctx.createLinearGradient(ax, ay, bx, by);
         streakGrad.addColorStop(0, 'rgba(' + d.color + ', ' + (dashAlpha * 0.12).toFixed(4) + ')');
         streakGrad.addColorStop(1, 'rgba(' + d.color + ', ' + dashAlpha.toFixed(4) + ')');
@@ -861,7 +878,7 @@
 
         // Crisp leading spark dot
         var sparkAlpha = clamp(dashAlpha * 1.08, 0, 0.98);
-        var sparkR = d.width * (audio.active ? (0.72 + audio.beatPulse * 0.3) : 0.72);
+        var sparkR = d.width * 0.72;
         ctx.fillStyle = 'rgba(' + d.color + ', ' + sparkAlpha.toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(bx, by, sparkR, 0, Math.PI * 2);
@@ -878,7 +895,7 @@
       var h = state.height;
       var r = state.radius;
       var t = state.time;
-      var maxBarLen = Math.max(14, state.pad - 14);
+      var maxBarLen = Math.max(12, Math.min(34, state.pad - 22));
       var baseOffset = 4;
 
       ctx.save();
@@ -887,21 +904,15 @@
       for (var i = 0; i < eqBarCount; i++) {
         var frac = i / eqBarCount;
         var pt = sampleRoundedRect(frac, x0, y0, w, h, r);
-        var bandIdx = Math.min(AUDIO_BAND_COUNT - 1, Math.floor((i % AUDIO_BAND_COUNT)));
-        var rawLevel;
-        if (audio.active) {
-          rawLevel = clamp(audio.bands[bandIdx] * 0.9 + audio.beatPulse * 0.16, 0.08, 1);
-        } else {
-          // 124 BPM (~2.067 Hz) ambient multi-band groove
-          var beat = 0.5 + 0.5 * Math.sin(t * 2.067 * Math.PI * 2 - i * 0.35);
-          var harmonic = 0.5 + 0.5 * Math.sin(t * 1.45 + i * 0.65);
-          rawLevel = clamp(0.18 + beat * 0.42 + harmonic * 0.24, 0.12, 0.88);
-        }
+        // Slow, calm ambient multi-band swell (~0.55 Hz)
+        var beat = 0.5 + 0.5 * Math.sin(t * 0.55 * Math.PI * 2 - i * 0.32);
+        var harmonic = 0.5 + 0.5 * Math.sin(t * 0.55 + i * 0.55);
+        var rawLevel = clamp(0.22 + beat * 0.30 + harmonic * 0.18, 0.16, 0.74);
 
         if (rawLevel >= eqPeaks[i]) {
           eqPeaks[i] = rawLevel;
         } else {
-          eqPeaks[i] = Math.max(rawLevel, eqPeaks[i] - 0.008);
+          eqPeaks[i] = Math.max(rawLevel, eqPeaks[i] - 0.004);
         }
 
         var barLen = 3 + rawLevel * (maxBarLen - 3);
@@ -910,10 +921,10 @@
         var bx = pt.px + pt.nx * (baseOffset + barLen);
         var by = pt.py + pt.ny * (baseOffset + barLen);
 
-        var barColor = rawLevel > 0.72 ? PALETTE.crimson : i % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
-        var barAlpha = clamp(0.44 + rawLevel * 0.48, 0, 0.94) * alpha;
+        var barColor = rawLevel > 0.66 ? PALETTE.crimson : i % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
+        var barAlpha = clamp(0.34 + rawLevel * 0.38, 0, 0.72) * alpha;
         ctx.strokeStyle = 'rgba(' + barColor + ', ' + barAlpha.toFixed(4) + ')';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx, by);
@@ -923,7 +934,7 @@
         var peakDist = baseOffset + 3 + eqPeaks[i] * (maxBarLen - 3) + 2.5;
         var px = pt.px + pt.nx * peakDist;
         var py = pt.py + pt.ny * peakDist;
-        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.84 * alpha).toFixed(4) + ')';
+        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.62 * alpha).toFixed(4) + ')';
         ctx.beginPath();
         ctx.arc(px, py, 1.35, 0, Math.PI * 2);
         ctx.fill();
@@ -948,7 +959,7 @@
         { cx: x0 + innerR, baseA: Math.PI, dir: 1 },
         { cx: x0 + w - innerR, baseA: 0, dir: -1 }
       ];
-      var spinRate = audio.active ? (0.55 + audio.energy * 0.45) : 0.55;
+      var spinRate = 0.55;
 
       ctx.save();
       for (var s = 0; s < sides.length; s++) {
@@ -976,8 +987,8 @@
           var isOuterRim = g === grooveCount - 1;
           var gColor = isOuterRim ? PALETTE.graphite : g % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
           var gAlpha = isOuterRim
-            ? clamp(0.64 + (audio.active ? audio.bass * 0.20 : 0), 0.45, 0.90) * alpha
-            : clamp((0.56 - frac * 0.12) + (audio.active ? audio.bass * 0.22 : 0), 0.32, 0.84) * alpha;
+            ? 0.64 * alpha
+            : clamp(0.56 - frac * 0.12, 0.32, 0.84) * alpha;
           ctx.strokeStyle = 'rgba(' + gColor + ', ' + gAlpha.toFixed(4) + ')';
           ctx.lineWidth = isOuterRim ? 2.0 : 1.4;
           ctx.beginPath();
@@ -1011,7 +1022,7 @@
         var cueFade = Math.sin(cueFrac * Math.PI);
         var cIn = innerR + 3;
         var cOut = outerR;
-        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (clamp(0.84 + audio.beatPulse * 0.14, 0, 0.98) * cueFade * alpha).toFixed(4) + ')';
+        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.84 * cueFade * alpha).toFixed(4) + ')';
         ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -1057,8 +1068,7 @@
         var ny = y0 + ((n.lane + 1) / (lanes + 1)) * h;
         var travel = 4 + p * Math.max(8, maxTravel - 8);
         var noteLen = Math.min(n.len, Math.max(6, maxTravel * 0.45));
-        var boost = audio.active ? (1 + (n.isAccent ? audio.beatPulse * 0.4 : audio.mid * 0.35)) : 1;
-        var noteAlpha = clamp((0.60 + (n.isAccent ? 0.18 : 0)) * fade * boost, 0, 0.95) * alpha;
+        var noteAlpha = clamp(0.60 + (n.isAccent ? 0.18 : 0), 0, 0.95) * fade * alpha;
 
         var ax, bx;
         if (n.side === 0) {
@@ -1093,7 +1103,7 @@
       var r = state.radius;
       var t = state.time;
       var tickCount = 32;
-      var speed = audio.active ? (0.045 + audio.energy * 0.035) : 0.045;
+      var speed = 0.045;
       var offset = (t * speed) % 1;
 
       ctx.save();
@@ -1104,9 +1114,6 @@
         var isDownbeat = i % 4 === 0;
         var isBeat = i % 2 === 0;
         var tickLen = isDownbeat ? 14 : isBeat ? 9 : 5;
-        if (audio.active && isDownbeat) {
-          tickLen += audio.beatPulse * 6;
-        }
         tickLen = Math.min(tickLen, Math.max(8, state.pad - 10));
         var tickColor = isDownbeat ? PALETTE.crimson : isBeat ? PALETTE.teal : PALETTE.graphite;
         var tickAlpha = (isDownbeat ? 0.78 : isBeat ? 0.58 : 0.36) * alpha;
@@ -1135,7 +1142,7 @@
         var cx = lerp(x0 + r, x0 + w - r, cueU);
         var distCenter = Math.abs(cueU - 0.5);
         var centerGlow = distCenter < 0.08 ? (1 - distCenter / 0.08) : 0;
-        var cSize = 3.2 + centerGlow * 1.8 + (audio.active ? audio.beatPulse * 1.2 : 0);
+        var cSize = 3.2 + centerGlow * 1.8;
         var cAlpha = clamp(0.60 + centerGlow * 0.35, 0, 0.96) * Math.sin(cueU * Math.PI) * alpha;
 
         ctx.fillStyle = 'rgba(' + cueColors[c] + ', ' + cAlpha.toFixed(4) + ')';
@@ -1160,10 +1167,15 @@
       var amp = Math.min(18, state.pad * 0.36);
       var baseOffset = Math.min(14, state.pad * 0.4);
       var steps = 48;
-      var startX = x0 + r * 0.5;
-      var endX = x0 + w - r * 0.5;
-      var phaseDrift = Math.sin(t * 0.45) * Math.PI;
-      var isLocked = Math.abs(Math.sin(phaseDrift)) < 0.28;
+      var startX = x0 + r + 2;
+      var endX = x0 + w - r - 2;
+      var phaseDrift = t * 0.65;
+      var alignment = 0.5 + 0.5 * Math.cos(phaseDrift);
+      var lockBlend = Math.pow(alignment, 4);
+      var deckBColor =
+        Math.round(lerp(0, 56, lockBlend)) + ', ' +
+        Math.round(lerp(103, 92, lockBlend)) + ', ' +
+        Math.round(lerp(120, 218, lockBlend));
 
       ctx.save();
       ctx.lineCap = 'round';
@@ -1180,16 +1192,19 @@
             freq: 0.036,
             speed: 2.2,
             phase: 0,
-            ampScale: audio.active ? (0.55 + audio.bass * 0.65) : 0.72
+            ampScale: 0.72
           },
           {
-            color: isLocked ? PALETTE.cobalt : PALETTE.teal,
+            color: deckBColor,
             freq: 0.038,
             speed: 2.2,
             phase: phaseDrift,
-            ampScale: audio.active ? (0.55 + (audio.mid * 0.4 + audio.treble * 0.25)) : 0.72
+            ampScale: 0.72
           }
         ];
+
+        var wAlpha = lerp(0.58, 0.76, lockBlend) * alpha;
+        var wWidth = lerp(1.55, 2.05, lockBlend);
 
         for (var d = 0; d < decks.length; d++) {
           var deck = decks[d];
@@ -1203,20 +1218,25 @@
             if (s === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
           }
-          var wAlpha = clamp((isLocked ? 0.74 : 0.58) + (audio.active ? audio.beatPulse * 0.22 : 0), 0, 0.95) * alpha;
-          ctx.strokeStyle = 'rgba(' + deck.color + ', ' + wAlpha.toFixed(4) + ')';
-          ctx.lineWidth = isLocked ? 2.0 : 1.5;
+          var waveGrad = ctx.createLinearGradient(startX, 0, endX, 0);
+          waveGrad.addColorStop(0, 'rgba(' + deck.color + ', 0)');
+          waveGrad.addColorStop(0.14, 'rgba(' + deck.color + ', ' + wAlpha.toFixed(4) + ')');
+          waveGrad.addColorStop(0.86, 'rgba(' + deck.color + ', ' + wAlpha.toFixed(4) + ')');
+          waveGrad.addColorStop(1, 'rgba(' + deck.color + ', 0)');
+          ctx.strokeStyle = waveGrad;
+          ctx.lineWidth = wWidth;
           ctx.stroke();
         }
 
-        // Phase-lock glow nodes
-        if (isLocked || (audio.active && audio.beatPulse > 0.35)) {
-          var nodeAlpha = clamp((isLocked ? 0.72 : 0.50) + audio.beatPulse * 0.26, 0, 0.95) * alpha;
+        // Smoothly faded phase-lock glow nodes
+        if (lockBlend > 0.02) {
+          var nodeAlpha = lockBlend * 0.68 * alpha;
+          var nodeRadius = lerp(1.0, 2.6, lockBlend);
           for (var n = 1; n <= 3; n++) {
             var nx = lerp(startX, endX, n / 4);
             ctx.fillStyle = 'rgba(' + PALETTE.cobalt + ', ' + nodeAlpha.toFixed(4) + ')';
             ctx.beginPath();
-            ctx.arc(nx, edge.yBase, 2.4 + audio.beatPulse * 1.4, 0, Math.PI * 2);
+            ctx.arc(nx, edge.yBase, nodeRadius, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -1233,10 +1253,10 @@
       var t = state.time;
       var arcR = r + Math.min(28, Math.max(12, state.pad - 12));
       var corners = [
-        { cx: x0 + r, cy: y0 + r, a0: Math.PI, a1: Math.PI * 1.5, val: audio.active ? audio.bass : 0.5 + 0.42 * Math.sin(t * 2.1) },
-        { cx: x0 + w - r, cy: y0 + r, a0: -Math.PI * 0.5, a1: 0, val: audio.active ? audio.mid : 0.5 + 0.42 * Math.sin(t * 2.4 + 0.8) },
-        { cx: x0 + w - r, cy: y0 + h - r, a0: 0, a1: Math.PI * 0.5, val: audio.active ? audio.treble : 0.5 + 0.42 * Math.sin(t * 2.7 + 1.6) },
-        { cx: x0 + r, cy: y0 + h - r, a0: Math.PI * 0.5, a1: Math.PI, val: audio.active ? audio.energy : 0.5 + 0.42 * Math.sin(t * 1.9 + 2.4) }
+        { cx: x0 + r, cy: y0 + r, a0: Math.PI, a1: Math.PI * 1.5, val: 0.5 + 0.42 * Math.sin(t * 2.1) },
+        { cx: x0 + w - r, cy: y0 + r, a0: -Math.PI * 0.5, a1: 0, val: 0.5 + 0.42 * Math.sin(t * 2.4 + 0.8) },
+        { cx: x0 + w - r, cy: y0 + h - r, a0: 0, a1: Math.PI * 0.5, val: 0.5 + 0.42 * Math.sin(t * 2.7 + 1.6) },
+        { cx: x0 + r, cy: y0 + h - r, a0: Math.PI * 0.5, a1: Math.PI, val: 0.5 + 0.42 * Math.sin(t * 1.9 + 2.4) }
       ];
 
       ctx.save();
@@ -1295,8 +1315,8 @@
       var topY = y0 - trackOffset;
       var botY = y0 + h + trackOffset;
 
-      var topFrac = audio.active ? audio.progress : (0.5 + 0.42 * Math.sin(t * 0.85));
-      var botFrac = audio.active ? (0.5 + 0.44 * Math.sin(t * 1.15 + audio.bass * 1.2)) : (0.5 + 0.42 * Math.cos(t * 0.72));
+      var topFrac = 0.5 + 0.42 * Math.sin(t * 0.85);
+      var botFrac = 0.5 + 0.42 * Math.cos(t * 0.72);
 
       ctx.save();
       ctx.lineCap = 'round';
@@ -1333,7 +1353,7 @@
 
         ctx.fillStyle = 'rgba(' + trk.color + ', ' + (0.32 * alpha).toFixed(4) + ')';
         ctx.beginPath();
-        ctx.arc(pipX, trk.y, 7 + audio.beatPulse * 2, 0, Math.PI * 2);
+        ctx.arc(pipX, trk.y, 7, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = 'rgba(' + trk.color + ', ' + (0.94 * alpha).toFixed(4) + ')';
@@ -1355,7 +1375,7 @@
         var cpt = cornerPts[cp];
         var pAge = ping.age;
         var ringR = clamp(4 + pAge * maxRingR, 4, Math.min(cpt.x - 2, cpt.y - 2, totalW - cpt.x - 2, totalH - cpt.y - 2));
-        var ringAlpha = Math.sin(pAge * Math.PI) * (audio.active ? (0.58 + audio.beatPulse * 0.34) : 0.60) * alpha;
+        var ringAlpha = Math.sin(pAge * Math.PI) * 0.60 * alpha;
         ctx.strokeStyle = 'rgba(' + ping.color + ', ' + clamp(ringAlpha, 0, 0.94).toFixed(4) + ')';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -1376,7 +1396,7 @@
       var endX = x0 + w - r * 0.4;
       var lineGap = Math.min(4.8, Math.max(3.0, (state.pad - 14) / 5));
       var baseDist = Math.min(8, state.pad * 0.22);
-      var bowAmp = Math.min(6, state.pad * 0.16) * (audio.active ? (1 + audio.mid * 0.45) : 1);
+      var bowAmp = Math.min(6, state.pad * 0.16);
       var steps = 32;
 
       function sampleStaffY(edge, lineIdx, u) {
@@ -1400,7 +1420,7 @@
             if (s === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
           }
-          var lineAlpha = clamp(0.24 + (lineIdx === 2 ? 0.08 : 0) + (audio.active ? audio.energy * 0.12 : 0), 0, 0.55) * alpha;
+          var lineAlpha = (0.24 + (lineIdx === 2 ? 0.08 : 0)) * alpha;
           ctx.strokeStyle = 'rgba(' + PALETTE.teal + ', ' + lineAlpha.toFixed(4) + ')';
           ctx.lineWidth = 0.9;
           ctx.stroke();
@@ -1413,8 +1433,8 @@
         var nx = lerp(startX, endX, sn.u);
         var ny = sampleStaffY(sn.edge, sn.lineIdx, sn.u);
         var edgeFade = Math.sin(sn.u * Math.PI);
-        var nAlpha = clamp((0.68 + (sn.isAccent ? 0.18 : 0)) * edgeFade * (audio.active ? (1 + audio.beatPulse * 0.25) : 1), 0, 0.95) * alpha;
-        var noteR = 2.6 + (audio.active && sn.isAccent ? audio.beatPulse * 0.9 : 0);
+        var nAlpha = clamp((0.68 + (sn.isAccent ? 0.18 : 0)) * edgeFade, 0, 0.95) * alpha;
+        var noteR = 2.6;
 
         ctx.fillStyle = 'rgba(' + sn.color + ', ' + nAlpha.toFixed(4) + ')';
         ctx.beginPath();
@@ -1453,35 +1473,32 @@
     ];
 
     function stepParticles(dt) {
-      var audioPace = audio.active ? (1 + audio.energy * 0.55) : 1;
-      var pDt = dt * audioPace;
       for (var i = 0; i < motes.length; i++) {
-        motes[i].age += pDt / motes[i].duration;
+        motes[i].age += dt / motes[i].duration;
         if (motes[i].age >= 1) motes[i].age -= 1;
       }
       for (var j = 0; j < waveDust.length; j++) {
-        waveDust[j].age += pDt / waveDust[j].duration;
+        waveDust[j].age += dt / waveDust[j].duration;
         if (waveDust[j].age >= 1) waveDust[j].age -= 1;
       }
       for (var k = 0; k < terminalPool.length; k++) {
-        terminalPool[k].age += pDt / terminalPool[k].duration;
+        terminalPool[k].age += dt / terminalPool[k].duration;
         if (terminalPool[k].age >= 1) terminalPool[k].age -= 1;
       }
       for (var l = 0; l < dashes.length; l++) {
-        dashes[l].age += pDt / dashes[l].duration;
+        dashes[l].age += dt / dashes[l].duration;
         if (dashes[l].age >= 1) dashes[l].age -= 1;
       }
       for (var m = 0; m < midiNotes.length; m++) {
-        midiNotes[m].age += pDt / midiNotes[m].duration;
+        midiNotes[m].age += dt / midiNotes[m].duration;
         if (midiNotes[m].age >= 1) midiNotes[m].age -= 1;
       }
       for (var c = 0; c < cuePings.length; c++) {
-        var pingRate = audio.active ? (0.45 + audio.beatPulse * 0.65) : 0.45;
-        cuePings[c].age += dt * pingRate;
+        cuePings[c].age += dt * 0.45;
         if (cuePings[c].age >= 1) cuePings[c].age -= 1;
       }
       for (var s = 0; s < staveNotes.length; s++) {
-        staveNotes[s].u += pDt * staveNotes[s].speed;
+        staveNotes[s].u += dt * staveNotes[s].speed;
         if (staveNotes[s].u >= 1) staveNotes[s].u -= 1;
       }
     }
@@ -1489,7 +1506,7 @@
     function renderFrame(dt) {
       var scaledDt = dt * state.speedScale;
       state.time += scaledDt;
-      samplePlayerAudio(scaledDt);
+      syncCassettePlayback(scaledDt);
       stepParticles(scaledDt);
 
       state.timerElapsed += dt;
@@ -1582,15 +1599,13 @@
     return {
       getActiveIndex: function () { return state.activeIndex; },
       getTimerElapsed: function () { return state.timerElapsed; },
-      getAudioState: function () {
+      getCassetteState: function () {
         return {
-          active: audio.active,
-          energy: audio.energy,
-          bass: audio.bass,
-          mid: audio.mid,
-          treble: audio.treble,
-          beatPulse: audio.beatPulse,
-          progress: audio.progress
+          playing: cassette.playing,
+          progress: cassette.progress,
+          trackTitle: cassette.trackTitle,
+          leftAngle: cassette.leftAngle,
+          rightAngle: cassette.rightAngle
         };
       },
       setStyleIndex: setStyleIndex,
@@ -1598,6 +1613,8 @@
       syncSize: syncSize,
       destroy: function () {
         state.isDestroyed = true;
+        wrapper.classList.remove('is-cassette-playing');
+        host.setAttribute('data-portrait-cassette', 'idle');
         if (state.rafId && typeof window.cancelAnimationFrame === 'function') {
           window.cancelAnimationFrame(state.rafId);
         }
