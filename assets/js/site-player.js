@@ -1254,7 +1254,10 @@
    * SiteRouter: Soft Client-Side Navigation Between Static Pages
    * ======================================================================== */
 
-  var pageCleanups = [];
+  var pageCleanups = Array.isArray(window.__pendingPageCleanups)
+    ? window.__pendingPageCleanups.filter(function (fn) { return typeof fn === 'function'; })
+    : [];
+  window.__pendingPageCleanups = [];
   window.__registerPageCleanup = function (fn) {
     if (typeof fn === 'function') {
       pageCleanups.push(fn);
@@ -1279,6 +1282,7 @@
       : '/';
   var activeController = null;
   var navSeq = 0;
+  var suppressAutoMountDepth = 0;
 
   function isPersistentAssetHref(href) {
     return /font-awesome|persistent-player\.css/i.test(href || '');
@@ -1661,16 +1665,22 @@
               return src && !isPersistentScriptSrc(src);
             });
 
+          suppressAutoMountDepth += 1;
+          window.__siteRouterSuppressAutoMount = true;
+
           return nextScriptSrcs
             .reduce(function (chain, src) {
               return chain.then(function () {
                 return loadExternalScript(src);
               });
             }, Promise.resolve())
-            .then(function () {
-              if (mySeq !== navSeq) {
-                return;
-              }
+            .then(
+              function () {
+                suppressAutoMountDepth = Math.max(0, suppressAutoMountDepth - 1);
+                window.__siteRouterSuppressAutoMount = suppressAutoMountDepth > 0;
+                if (mySeq !== navSeq) {
+                  return;
+                }
               var hasPortfolio = nextScriptSrcs.some(function (src) {
                 return /portfolio\.js(\?|$)/i.test(src);
               });
@@ -1712,7 +1722,13 @@
                   page_path: window.location.pathname,
                 });
               }
-            });
+            },
+              function (err) {
+                suppressAutoMountDepth = Math.max(0, suppressAutoMountDepth - 1);
+                window.__siteRouterSuppressAutoMount = suppressAutoMountDepth > 0;
+                throw err;
+              }
+            );
         });
       })
       .catch(function (err) {

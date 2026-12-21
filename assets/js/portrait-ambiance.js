@@ -872,9 +872,11 @@
     destroy: destroy
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
+  if (!(typeof window !== 'undefined' && window.__siteRouterSuppressAutoMount)) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   }
 })();

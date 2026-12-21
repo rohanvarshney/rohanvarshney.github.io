@@ -5523,3 +5523,208 @@ test('all 4 pages standardize topnav width, padding, border, and left page switc
         );
     }
 });
+
+test('SiteRouter soft navigation from Home to Production avoids double-mounting portfolio.js so Production dropdown opens on first click', async () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+    const ambianceJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js'), 'utf8');
+
+    const docListeners = {};
+    const makeEmitter = (tag, attrs = {}) => {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        return {
+            tagName: tag.toUpperCase(),
+            attributes: Object.keys(attrMap).map((name) => ({ name, value: attrMap[name] })),
+            children: [],
+            childNodes: [],
+            style: {},
+            hidden: Boolean(attrs.hidden),
+            classList: {
+                _set: new Set((attrs.class || '').split(/\s+/).filter(Boolean)),
+                add(c) { this._set.add(c); },
+                remove(c) { this._set.delete(c); },
+                toggle(c, force) {
+                    const next = typeof force === 'boolean' ? force : !this._set.has(c);
+                    if (next) this._set.add(c);
+                    else this._set.delete(c);
+                    return next;
+                },
+                contains(c) { return this._set.has(c); },
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                if (child.tagName === 'SCRIPT' && child.src && /portfolio\.js(\?|$)/.test(child.src)) {
+                    vm.runInContext(portfolioJs, context);
+                }
+                if (child._listeners && child._listeners.load) {
+                    child._listeners.load.forEach((fn) => fn());
+                }
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            insertBefore(child, ref) {
+                child.parentNode = this;
+                const idx = this.children.indexOf(ref);
+                if (idx === -1) this.children.push(child);
+                else this.children.splice(idx, 0, child);
+                this.childNodes = this.children;
+                return child;
+            },
+            _listeners: listeners,
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+            },
+            removeEventListener(type, fn) {
+                if (!listeners[type]) return;
+                listeners[type] = listeners[type].filter((f) => f !== fn);
+            },
+            dispatchEvent(event) {
+                (listeners[event.type] || []).slice().forEach((fn) => fn(event));
+            },
+            querySelectorAll() { return []; },
+            querySelector() { return null; },
+        };
+    };
+
+    const toggle = makeEmitter('button', { 'aria-expanded': 'false' });
+    toggle.focus = () => {};
+    const menuLink = makeEmitter('a', { href: '../' });
+    const menu = makeEmitter('div', { hidden: true });
+    menu.querySelectorAll = (sel) => (sel === 'a[href]' ? [menuLink] : []);
+
+    const dropdown = makeEmitter('div', { class: 'nav-switcher' });
+    dropdown.contains = (target) => target === dropdown || target === toggle || target === menu || target === menuLink;
+    dropdown.querySelector = (sel) => {
+        if (sel === '[data-nav-dropdown-toggle]') return toggle;
+        if (sel === '[data-nav-dropdown-menu]') return menu;
+        return null;
+    };
+
+    const head = makeEmitter('head');
+    const body = makeEmitter('body', { 'data-contact-email': 'rohanvar@gmail.com' });
+    const homeMain = makeEmitter('main', { id: 'home-main' });
+    body.appendChild(homeMain);
+
+    const nextBody = makeEmitter('body', { 'data-contact-email': 'rohanvar@gmail.com' });
+    nextBody.appendChild(dropdown);
+
+    const nextDoc = {
+        title: 'ROVA Production',
+        head: { querySelectorAll: () => [] },
+        body: nextBody,
+        querySelector: () => null,
+        querySelectorAll: (sel) => {
+            if (sel === 'script[src]') {
+                return [makeEmitter('script', { src: '../assets/js/portfolio.js' })];
+            }
+            return [];
+        },
+    };
+
+    const mockDoc = {
+        readyState: 'complete',
+        title: 'Rohan Varshney — Home',
+        head,
+        body,
+        documentElement: { style: { scrollBehavior: 'smooth' } },
+        createElement: (tag) => makeEmitter(tag),
+        importNode: (node) => node,
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: (sel) => {
+            if (sel === '[data-nav-dropdown]') {
+                return body.children.includes(dropdown) ? [dropdown] : [];
+            }
+            return [];
+        },
+        addEventListener(type, fn) {
+            docListeners[type] = docListeners[type] || [];
+            docListeners[type].push(fn);
+        },
+        removeEventListener(type, fn) {
+            if (!docListeners[type]) return;
+            docListeners[type] = docListeners[type].filter((f) => f !== fn);
+        },
+    };
+
+    let pendingCleanupRan = 0;
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        location: new URL('https://rohanvarshney.github.io/'),
+        history: {
+            pushState(st, title, url) {
+                sandbox.location = new URL(url, 'https://rohanvarshney.github.io/');
+            },
+        },
+        fetch: async () => ({
+            ok: true,
+            headers: { get: () => 'text/html; charset=utf-8' },
+            text: async () => '<html></html>',
+        }),
+        DOMParser: class {
+            parseFromString() { return nextDoc; }
+        },
+        URL,
+        setTimeout,
+        clearTimeout,
+        scrollTo: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        __pendingPageCleanups: [() => { pendingCleanupRan += 1; }],
+    };
+    sandbox.window = sandbox;
+    const context = vm.createContext(sandbox);
+
+    vm.runInContext(sitePlayerJs, context);
+
+    await sandbox.SiteRouter.navigate('https://rohanvarshney.github.io/production/', { pushState: true });
+
+    assert.strictEqual(pendingCleanupRan, 1, 'Drains and runs __pendingPageCleanups queued before site-player.js loaded');
+    assert.strictEqual(sandbox.__siteRouterSuppressAutoMount, false, 'Clears __siteRouterSuppressAutoMount after navigation');
+
+    // First click opens menu
+    toggle.dispatchEvent({ type: 'click', stopPropagation() {} });
+    assert.strictEqual(menu.hidden, false, 'First click opens Production dropdown menu');
+    assert.strictEqual(toggle.getAttribute('aria-expanded'), 'true', 'Sets aria-expanded="true" on first click');
+    assert.ok(dropdown.classList.contains('is-open'), 'Adds is-open class on first click');
+
+    // Second click closes menu
+    toggle.dispatchEvent({ type: 'click', stopPropagation() {} });
+    assert.strictEqual(menu.hidden, true, 'Second click closes Production dropdown menu');
+    assert.strictEqual(toggle.getAttribute('aria-expanded'), 'false', 'Sets aria-expanded="false" on second click');
+    assert.ok(!dropdown.classList.contains('is-open'), 'Removes is-open class on second click');
+
+    // Re-mounting PortfolioPage on the same DOM must not duplicate toggle listeners
+    sandbox.PortfolioPage.mount();
+    toggle.dispatchEvent({ type: 'click', stopPropagation() {} });
+    assert.strictEqual(menu.hidden, false, 'Dropdown still opens on a single click after re-mount');
+
+    // portrait-ambiance.js skips auto-init while __siteRouterSuppressAutoMount is true
+    let hostLookups = 0;
+    const ambianceSandbox = {
+        window: null,
+        document: {
+            readyState: 'complete',
+            querySelector: () => { hostLookups += 1; return null; },
+            addEventListener: () => {},
+        },
+        __siteRouterSuppressAutoMount: true,
+    };
+    ambianceSandbox.window = ambianceSandbox;
+    vm.runInNewContext(ambianceJs, ambianceSandbox);
+    assert.strictEqual(hostLookups, 0, 'portrait-ambiance.js skips auto-init when __siteRouterSuppressAutoMount is true');
+});

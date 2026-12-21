@@ -2132,6 +2132,8 @@
       }
     }
 
+    var cleanups = [];
+
     dropdowns.forEach(function (dropdown) {
       var toggle = dropdown.querySelector('[data-nav-dropdown-toggle]');
       var menu = dropdown.querySelector('[data-nav-dropdown-menu]');
@@ -2139,7 +2141,7 @@
         return;
       }
 
-      toggle.addEventListener('click', function (event) {
+      var onToggleClick = function (event) {
         event.stopPropagation();
         var nextState = menu.hidden;
         dropdowns.forEach(function (other) {
@@ -2148,11 +2150,24 @@
           }
         });
         setOpen(dropdown, nextState);
+      };
+
+      toggle.addEventListener('click', onToggleClick);
+      cleanups.push(function () {
+        if (typeof toggle.removeEventListener === 'function') {
+          toggle.removeEventListener('click', onToggleClick);
+        }
       });
 
       menu.querySelectorAll('a[href]').forEach(function (link) {
-        link.addEventListener('click', function () {
+        var onLinkClick = function () {
           setOpen(dropdown, false);
+        };
+        link.addEventListener('click', onLinkClick);
+        cleanups.push(function () {
+          if (typeof link.removeEventListener === 'function') {
+            link.removeEventListener('click', onLinkClick);
+          }
         });
       });
     });
@@ -2184,6 +2199,9 @@
     document.addEventListener('click', onDocumentClick);
     document.addEventListener('keydown', onDocumentKeydown);
     registerCleanup(function () {
+      for (var i = 0; i < cleanups.length; i++) {
+        cleanups[i]();
+      }
       if (typeof document.removeEventListener === 'function') {
         document.removeEventListener('click', onDocumentClick);
         document.removeEventListener('keydown', onDocumentKeydown);
@@ -2471,9 +2489,11 @@
     };
   }
 
-  if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    mountPage();
-  } else {
-    document.addEventListener('DOMContentLoaded', mountPage);
+  if (!(typeof window !== 'undefined' && window.__siteRouterSuppressAutoMount)) {
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      mountPage();
+    } else {
+      document.addEventListener('DOMContentLoaded', mountPage);
+    }
   }
 })();

@@ -3356,14 +3356,20 @@
       document.addEventListener('keydown', onMapDocKeydown);
       window.addEventListener('resize', onMapResize);
 
-      if (typeof window !== 'undefined' && typeof window.__registerPageCleanup === 'function') {
-        window.__registerPageCleanup(function () {
-          isMapDestroyed = true;
-          clearHideTimer();
-          document.removeEventListener('click', onMapDocClick);
-          document.removeEventListener('keydown', onMapDocKeydown);
-          window.removeEventListener('resize', onMapResize);
-        });
+      var raasMapCleanup = function () {
+        isMapDestroyed = true;
+        clearHideTimer();
+        document.removeEventListener('click', onMapDocClick);
+        document.removeEventListener('keydown', onMapDocKeydown);
+        window.removeEventListener('resize', onMapResize);
+      };
+      if (typeof window !== 'undefined') {
+        if (typeof window.__registerPageCleanup === 'function') {
+          window.__registerPageCleanup(raasMapCleanup);
+        } else {
+          window.__pendingPageCleanups = window.__pendingPageCleanups || [];
+          window.__pendingPageCleanups.push(raasMapCleanup);
+        }
       }
 
       function decodeTopologyArcs(topology) {
@@ -3570,10 +3576,16 @@
         closeAllInfoPopovers(null);
       };
       document.addEventListener('click', onInfoDocClick);
-      if (typeof window !== 'undefined' && typeof window.__registerPageCleanup === 'function') {
-        window.__registerPageCleanup(function () {
-          document.removeEventListener('click', onInfoDocClick);
-        });
+      var statInfoCleanup = function () {
+        document.removeEventListener('click', onInfoDocClick);
+      };
+      if (typeof window !== 'undefined') {
+        if (typeof window.__registerPageCleanup === 'function') {
+          window.__registerPageCleanup(statInfoCleanup);
+        } else {
+          window.__pendingPageCleanups = window.__pendingPageCleanups || [];
+          window.__pendingPageCleanups.push(statInfoCleanup);
+        }
       }
     })();
 
@@ -3626,13 +3638,19 @@
         }
       }
 
-      if (typeof window !== 'undefined' && typeof window.__registerPageCleanup === 'function') {
-        window.__registerPageCleanup(function () {
-          window.removeEventListener('scroll', onScroll);
-          if (observer && typeof observer.disconnect === 'function') {
-            observer.disconnect();
-          }
-        });
+      var topNavCleanup = function () {
+        window.removeEventListener('scroll', onScroll);
+        if (observer && typeof observer.disconnect === 'function') {
+          observer.disconnect();
+        }
+      };
+      if (typeof window !== 'undefined') {
+        if (typeof window.__registerPageCleanup === 'function') {
+          window.__registerPageCleanup(topNavCleanup);
+        } else {
+          window.__pendingPageCleanups = window.__pendingPageCleanups || [];
+          window.__pendingPageCleanups.push(topNavCleanup);
+        }
       }
     })();
 

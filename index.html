@@ -1522,14 +1522,18 @@
       document.addEventListener('click', onDocClick);
       document.addEventListener('keydown', onDocKeydown);
 
+      var homeNavCleanup = function () {
+        if (onScroll) {
+          window.removeEventListener('scroll', onScroll);
+        }
+        document.removeEventListener('click', onDocClick);
+        document.removeEventListener('keydown', onDocKeydown);
+      };
       if (typeof window.__registerPageCleanup === 'function') {
-        window.__registerPageCleanup(function () {
-          if (onScroll) {
-            window.removeEventListener('scroll', onScroll);
-          }
-          document.removeEventListener('click', onDocClick);
-          document.removeEventListener('keydown', onDocKeydown);
-        });
+        window.__registerPageCleanup(homeNavCleanup);
+      } else {
+        window.__pendingPageCleanups = window.__pendingPageCleanups || [];
+        window.__pendingPageCleanups.push(homeNavCleanup);
       }
     })();
   </script>
