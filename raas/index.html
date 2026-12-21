@@ -704,6 +704,7 @@
     .state-path {
       stroke: #ffffff;
       stroke-width: 1;
+      stroke-linejoin: round;
       transition: opacity 0.2s, filter 0.2s, stroke 0.2s, stroke-width 0.2s;
     }
 
@@ -715,9 +716,16 @@
     .state-path-active:hover,
     .state-path-active:focus-visible,
     .state-path-active.is-selected {
+      filter: brightness(0.93);
+    }
+
+    .state-path-highlight {
+      fill: none;
       stroke: #111;
       stroke-width: 2;
-      filter: brightness(0.93);
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      pointer-events: none;
     }
 
     .map-pin {
@@ -2304,6 +2312,7 @@
               <path id="us-fallback-outline" fill="#ebebeb" stroke="#d0d0d0" stroke-width="1.5"
                 d="M 57.5,14.2 L 86.0,8.8 L 501.1,66.1 L 501.0,59.4 L 586.9,85.3 L 667.2,111.6 L 700.5,123.2 L 711.2,186.0 L 703.5,203.2 L 766.9,179.3 L 802.4,146.8 L 824.4,118.8 L 875.7,106.2 L 916.8,38.0 L 945.0,86.2 L 908.1,132.8 L 919.2,172.3 L 860.4,215.8 L 852.3,257.7 L 844.7,306.2 L 861.4,340.1 L 813.2,382.5 L 773.4,442.6 L 812.6,546.5 L 812.1,580.7 L 782.0,590.0 L 752.7,530.6 L 718.5,484.9 L 653.5,485.0 L 622.3,514.8 L 530.8,505.5 L 463.3,548.9 L 464.8,591.8 L 416.7,554.5 L 379.3,500.6 L 338.7,516.0 L 286.3,447.1 L 198.9,446.8 L 134.8,402.9 L 89.3,397.9 L 36.3,337.9 L 23.1,255.9 L 8.3,189.4 L 24.2,132.1 L 53.2,64.9 Z" />
             </g>
+            <g id="us-state-highlight-layer" aria-hidden="true"></g>
             <g id="us-pins-layer">
               <g class="map-pin" tabindex="0" role="button" aria-label="GT Ramblin' Raas — 2018, 2019, 2021, 2022"
                 data-state-fips="13" data-team="GT Ramblin' Raas" data-school="Georgia Tech • Atlanta, GA" data-years="2018, 2019, 2021, 2022" data-points="31" data-badge="3rd Place • Raas All Stars XV">
@@ -3010,6 +3019,7 @@
       var tooltipClose = document.getElementById('tooltip-close');
       var pins = document.querySelectorAll('.map-pin');
       var statesLayer = document.getElementById('us-states-layer');
+      var stateHighlightLayer = document.getElementById('us-state-highlight-layer');
 
       var STATE_HEAT_DATA = {
         '13': { name: 'Georgia', color: '#dc143c', mixes: 5 },
@@ -3098,6 +3108,8 @@
 
       var pinnedStateFips = null;
       var activeStateFips = null;
+      var hoveredStateFips = null;
+      var focusedStateFips = null;
       var activeAnchor = null;
       var activeHighlightTeam = null;
       var hideTimer = null;
@@ -3123,6 +3135,35 @@
         return svg;
       }
 
+      function syncStateHighlightLayer() {
+        if (!stateHighlightLayer) {
+          return;
+        }
+        while (stateHighlightLayer.firstChild) {
+          stateHighlightLayer.removeChild(stateHighlightLayer.firstChild);
+        }
+
+        var highlightedFips = [];
+        [hoveredStateFips, focusedStateFips, activeStateFips].forEach(function (fips) {
+          if (fips && activeStatePaths[fips] && highlightedFips.indexOf(fips) === -1) {
+            highlightedFips.push(fips);
+          }
+        });
+
+        var svgNs = 'http://www.w3.org/2000/svg';
+        highlightedFips.forEach(function (fips) {
+          var d = activeStatePaths[fips].getAttribute('d');
+          if (!d) {
+            return;
+          }
+          var highlightPath = document.createElementNS(svgNs, 'path');
+          highlightPath.setAttribute('d', d);
+          highlightPath.setAttribute('data-state-fips', fips);
+          highlightPath.setAttribute('class', 'state-path-highlight');
+          stateHighlightLayer.appendChild(highlightPath);
+        });
+      }
+
       function updateActiveVisuals(fips, highlightTeam) {
         Object.keys(activeStatePaths).forEach(function (key) {
           var pathEl = activeStatePaths[key];
@@ -3136,6 +3177,7 @@
           var isActive = !!fips && pinFips === fips && (!highlightTeam || pinTeam === highlightTeam);
           pin.classList.toggle('is-state-active', isActive);
         });
+        syncStateHighlightLayer();
       }
 
       function renderStateTooltip(fips, highlightTeam) {
@@ -3437,6 +3479,7 @@
         var decodedArcs = decodeTopologyArcs(topology);
         var fragment = document.createDocumentFragment();
         var geometries = topology.objects.states.geometries || [];
+        activeStatePaths = {};
 
         geometries.forEach(function (geom) {
           var d = geometryToSvgPath(geom, decodedArcs);
@@ -3467,12 +3510,40 @@
 
             if (supportsHover) {
               path.addEventListener('mouseenter', function () {
+                hoveredStateFips = stateId;
                 if (!pinnedStateFips) {
                   showStateTooltip(stateId, { anchor: stateAnchors[stateId] });
+                } else {
+                  syncStateHighlightLayer();
                 }
               });
-              path.addEventListener('mouseleave', scheduleHoverHide);
+              path.addEventListener('mouseleave', function () {
+                if (hoveredStateFips === stateId) {
+                  hoveredStateFips = null;
+                  syncStateHighlightLayer();
+                }
+                scheduleHoverHide();
+              });
             }
+
+            path.addEventListener('focus', function () {
+              var isFocusVisible = false;
+              try {
+                isFocusVisible = typeof path.matches === 'function' && path.matches(':focus-visible');
+              } catch (e) {
+                isFocusVisible = false;
+              }
+              if (isFocusVisible) {
+                focusedStateFips = stateId;
+                syncStateHighlightLayer();
+              }
+            });
+            path.addEventListener('blur', function () {
+              if (focusedStateFips === stateId) {
+                focusedStateFips = null;
+                syncStateHighlightLayer();
+              }
+            });
 
             path.addEventListener('click', function (event) {
               event.stopPropagation();
@@ -3511,6 +3582,11 @@
             statesLayer.removeChild(statesLayer.firstChild);
           }
           statesLayer.appendChild(fragment);
+          if (activeStateFips) {
+            updateActiveVisuals(activeStateFips, activeHighlightTeam);
+          } else {
+            syncStateHighlightLayer();
+          }
         }
       }
 

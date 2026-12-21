@@ -270,6 +270,16 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('.state-path-active'), 'Has interactive state-path-active styling');
     assert.match(
         raasContent,
+        /<g id="us-states-layer">[\s\S]*?<\/g>\s*<g id="us-state-highlight-layer" aria-hidden="true"><\/g>\s*<g id="us-pins-layer">/,
+        'Places #us-state-highlight-layer above #us-states-layer and below #us-pins-layer'
+    );
+    assert.match(
+        raasContent,
+        /\.state-path-highlight\s*\{[^}]*fill:\s*none;[^}]*stroke:\s*#111;[^}]*stroke-width:\s*2;[^}]*stroke-linejoin:\s*round;[^}]*pointer-events:\s*none;/,
+        'Styles .state-path-highlight overlay outline without fill or pointer interception'
+    );
+    assert.match(
+        raasContent,
         /@media \(max-width: 640px\)[\s\S]*?\.map-tooltip\s*\{[\s\S]*?position:\s*static;[\s\S]*?width:\s*100%;/,
         'Docks map tooltip full-width below map on mobile viewports to prevent overflow'
     );
@@ -4332,6 +4342,7 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     const tooltipList = createMockNode('div', { id: 'tooltip-list' });
     const tooltipClose = createMockNode('button', { id: 'tooltip-close' });
     const statesLayer = createMockNode('g', { id: 'us-states-layer' });
+    const stateHighlightLayer = createMockNode('g', { id: 'us-state-highlight-layer' });
 
     const byId = {
         'map-wrapper': mapWrapper,
@@ -4341,6 +4352,7 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
         'tooltip-list': tooltipList,
         'tooltip-close': tooltipClose,
         'us-states-layer': statesLayer,
+        'us-state-highlight-layer': stateHighlightLayer,
     };
 
     const docListeners = {};
@@ -4413,6 +4425,7 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     assert.strictEqual(inactivePath.classList.contains('state-path-active'), false, 'Inactive state is not interactive');
 
     // 1) Tapping Florida opens multi-team popup with all 3 FL teams
+    const initialStatesOrder = statesLayer.children.map((p) => p.getAttribute('data-state-fips'));
     flPath.dispatch('click');
     assert.ok(tooltip.classList.contains('visible'), 'Tooltip becomes visible on Florida tap');
     assert.strictEqual(tooltipState.textContent, 'Florida');
@@ -4423,6 +4436,15 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
         flText.includes('UCF Knightraas') && flText.includes('UF Gatoraas') && flText.includes('UM SwaggeRaas'),
         'Florida popup shows UCF, UF, and UM'
     );
+    assert.deepStrictEqual(
+        statesLayer.children.map((p) => p.getAttribute('data-state-fips')),
+        initialStatesOrder,
+        'Preserves #us-states-layer DOM order when selecting a state'
+    );
+    assert.strictEqual(stateHighlightLayer.children.length, 1, 'Renders selected state outline in #us-state-highlight-layer');
+    assert.strictEqual(stateHighlightLayer.children[0].getAttribute('data-state-fips'), '12');
+    assert.strictEqual(stateHighlightLayer.children[0].getAttribute('d'), flPath.getAttribute('d'));
+    assert.ok(stateHighlightLayer.children[0].classList.contains('state-path-highlight'));
 
     // 2) Tapping a specific pin in Florida highlights that team inside the state popup
     const ufPin = pinNodes.find((p) => p.getAttribute('data-team') === 'UF Gatoraas');
@@ -4434,6 +4456,22 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
     txPath.dispatch('click');
     assert.strictEqual(tooltipState.textContent, 'Texas');
     assert.ok(tooltipList.getAllText().includes('Dirty South Dandiya') && tooltipList.getAllText().includes('2× National Champion'));
+    assert.strictEqual(stateHighlightLayer.children.length, 1, 'Replaces previous highlight outline when selecting Texas');
+    assert.strictEqual(stateHighlightLayer.children[0].getAttribute('data-state-fips'), '48');
+
+    // Hovering another active state while Texas is pinned shows hovered outline underneath pinned Texas outline
+    nyPath.dispatch('mouseenter');
+    assert.deepStrictEqual(
+        stateHighlightLayer.children.map((p) => p.getAttribute('data-state-fips')),
+        ['36', '48'],
+        'Renders hovered state outline beneath pinned state outline'
+    );
+    nyPath.dispatch('mouseleave');
+    assert.deepStrictEqual(
+        stateHighlightLayer.children.map((p) => p.getAttribute('data-state-fips')),
+        ['48'],
+        'Removes hovered state outline on mouseleave while keeping pinned state outline'
+    );
 
     // 4) Desktop clamping prevents left/right overflow on edge states (CA & NY)
     caPath.dispatch('click');
@@ -4452,6 +4490,7 @@ test('raas/index.html initRaasMap supports state tap multi-team popup, champion 
 
     tooltipClose.dispatch('click');
     assert.strictEqual(tooltip.classList.contains('visible'), false, 'Close button hides state popup');
+    assert.strictEqual(stateHighlightLayer.children.length, 0, 'Clears #us-state-highlight-layer when closing popup');
 });
 
 test('portrait ambiance: index.html integration, 8 styles, random load selection, 5s auto-cycle, and no user slider/click controls', () => {
