@@ -4806,6 +4806,8 @@ test('portrait ambiance ambilight-bleed feathers within canvas bounds without re
             assert.ok(g.x1 + g.r1 <= totalW, `Right edge stays inside canvas (${g.x1} + ${g.r1} <= ${totalW})`);
             assert.ok(g.y1 + g.r1 <= totalH, `Bottom edge stays inside canvas (${g.y1} + ${g.r1} <= ${totalH})`);
             assert.ok(g.stops.length >= 4, 'Uses multi-stop smooth feathering');
+            const peakMatch = g.stops[0].color.match(/,\s*([0-9.]+)\)$/);
+            assert.ok(peakMatch && parseFloat(peakMatch[1]) >= 0.55, `Peak stop alpha (${g.stops[0].color}) is >= 0.55 for clear prominence`);
             const lastStop = g.stops[g.stops.length - 1];
             assert.strictEqual(lastStop.offset, 1, 'Final stop reaches offset 1');
             assert.ok(lastStop.color.endsWith(', 0)'), `Final stop fades completely to 0 alpha (${lastStop.color})`);
@@ -5178,6 +5180,292 @@ test('portrait ambiance vinyl-grooves renders unclipped vinyl crescents, strobe 
 
     runVinylAtSize(400, 267, 64);
     runVinylAtSize(340, 227, 32);
+});
+
+test('portrait ambiance edge-wave-dust keeps wave ends inside flat top edge and fades crest ends to zero', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runEdgeWaveAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const crestPaths = [];
+        const ribbonPaths = [];
+        let currentPoints = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {
+                currentPoints = [];
+            },
+            closePath() {},
+            moveTo(x, y) {
+                if (currentPoints) currentPoints.push({ x, y });
+            },
+            lineTo(x, y) {
+                if (currentPoints) currentPoints.push({ x, y });
+            },
+            arc() {
+                currentPoints = null;
+            },
+            arcTo() {},
+            fill() {
+                if (currentPoints && currentPoints.length > 0) {
+                    ribbonPaths.push({ points: currentPoints, fillStyle: ctx.fillStyle });
+                }
+            },
+            stroke() {
+                if (currentPoints && currentPoints.length > 0) {
+                    crestPaths.push({ points: currentPoints, strokeStyle: ctx.strokeStyle });
+                }
+            },
+            fillText() {},
+            createLinearGradient(x0, y0, x1, y1) {
+                const entry = { x0, y0, x1, y1, stops: [] };
+                return {
+                    addColorStop(offset, color) {
+                        entry.stops.push({ offset, color });
+                    },
+                    _entry: entry,
+                };
+            },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.08 => floor(0.08 * 16) = 1 ('edge-wave-dust')
+            Math: Object.create(Math, { random: { value: () => 0.08 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'edge-wave-dust');
+
+        crestPaths.length = 0;
+        ribbonPaths.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.destroy();
+
+        assert.strictEqual(crestPaths.length, 2, `Strokes 2 crest paths (${w}x${h}, pad=${pad})`);
+        assert.strictEqual(ribbonPaths.length, 2, `Fills 2 wave ribbons (${w}x${h}, pad=${pad})`);
+
+        for (const r of ribbonPaths) {
+            for (const pt of r.points) {
+                assert.ok(pt.x >= pad + 16 && pt.x <= pad + w - 16, `Ribbon x=${pt.x} stays inside flat top edge`);
+            }
+        }
+
+        for (const c of crestPaths) {
+            for (const pt of c.points) {
+                assert.ok(pt.x >= pad + 16 && pt.x <= pad + w - 16, `Crest x=${pt.x} stays inside flat top edge`);
+            }
+            const first = c.points[0];
+            const last = c.points[c.points.length - 1];
+            assert.ok(first.y >= pad, `Crest start y=${first.y} tucks into portrait edge (>= ${pad})`);
+            assert.ok(last.y >= pad, `Crest end y=${last.y} tucks into portrait edge (>= ${pad})`);
+
+            assert.ok(c.strokeStyle && c.strokeStyle._entry, 'Crest stroke uses a horizontal linear gradient');
+            const g = c.strokeStyle._entry;
+            assert.ok(g.x0 < g.x1, `Crest gradient runs horizontally (${g.x0} < ${g.x1})`);
+            assert.strictEqual(g.stops[0].offset, 0, 'Crest gradient starts at offset 0');
+            assert.ok(g.stops[0].color.endsWith(', 0)'), `Crest gradient start fades to 0 alpha (${g.stops[0].color})`);
+            const lastStop = g.stops[g.stops.length - 1];
+            assert.strictEqual(lastStop.offset, 1, 'Crest gradient ends at offset 1');
+            assert.ok(lastStop.color.endsWith(', 0)'), `Crest gradient end fades to 0 alpha (${lastStop.color})`);
+        }
+    }
+
+    runEdgeWaveAtSize(400, 267, 64);
+    runEdgeWaveAtSize(340, 227, 32);
+});
+
+test('portrait ambiance data-flow-dashes renders dense multi-color gradient streaks and leading sparks within bounds', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runDataFlowAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const streaks = [];
+        const sparks = [];
+        let pendingLine = null;
+        let pendingArc = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {
+                pendingLine = null;
+                pendingArc = null;
+            },
+            closePath() {},
+            moveTo(x, y) {
+                pendingLine = { x1: x, y1: y, x2: x, y2: y };
+            },
+            lineTo(x, y) {
+                if (pendingLine) {
+                    pendingLine.x2 = x;
+                    pendingLine.y2 = y;
+                }
+            },
+            arc(cx, cy, r) {
+                pendingArc = { cx, cy, r };
+            },
+            arcTo() {},
+            fill() {
+                if (pendingArc) {
+                    sparks.push({ ...pendingArc, fillStyle: ctx.fillStyle });
+                }
+            },
+            stroke() {
+                if (pendingLine) {
+                    streaks.push({ ...pendingLine, strokeStyle: ctx.strokeStyle, lineWidth: ctx.lineWidth });
+                }
+            },
+            fillText() {},
+            createLinearGradient(x0, y0, x1, y1) {
+                const entry = { x0, y0, x1, y1, stops: [] };
+                return {
+                    addColorStop(offset, color) {
+                        entry.stops.push({ offset, color });
+                    },
+                    _entry: entry,
+                };
+            },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.45 => floor(0.45 * 16) = 7 ('data-flow-dashes')
+            Math: Object.create(Math, { random: { value: () => 0.45 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'data-flow-dashes');
+
+        streaks.length = 0;
+        sparks.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.destroy();
+
+        assert.strictEqual(streaks.length, 76, `Renders 76 data-flow streaks (${w}x${h}, pad=${pad})`);
+        assert.strictEqual(sparks.length, 76, `Renders 76 leading spark dots (${w}x${h}, pad=${pad})`);
+
+        const distinctColors = new Set();
+        for (const s of streaks) {
+            assert.ok(s.x1 >= 0 && s.x1 <= totalW && s.x2 >= 0 && s.x2 <= totalW, 'Streak x stays within canvas');
+            assert.ok(s.y1 >= 0 && s.y1 <= totalH && s.y2 >= 0 && s.y2 <= totalH, 'Streak y stays within canvas');
+            assert.ok(s.strokeStyle && s.strokeStyle._entry && s.strokeStyle._entry.stops.length === 2, 'Streak uses 2-stop gradient');
+            const tipColor = s.strokeStyle._entry.stops[1].color;
+            const rgbMatch = tipColor.match(/^rgba\(\s*(\d+,\s*\d+,\s*\d+),/);
+            assert.ok(rgbMatch, `Valid rgba tip color: ${tipColor}`);
+            distinctColors.add(rgbMatch[1].replace(/\s+/g, ''));
+        }
+        assert.ok(distinctColors.size >= 6, `Uses at least 6 distinct colors (got ${distinctColors.size})`);
+
+        for (const sp of sparks) {
+            assert.ok(sp.cx >= 0 && sp.cx <= totalW, `Spark x=${sp.cx} stays within [0, ${totalW}]`);
+            assert.ok(sp.cy >= 0 && sp.cy <= totalH, `Spark y=${sp.cy} stays within [0, ${totalH}]`);
+        }
+    }
+
+    runDataFlowAtSize(400, 267, 64);
+    runDataFlowAtSize(340, 227, 32);
 });
 
 test('portrait ambiance music production & DJing styles (8 new) render cleanly within bounds and react to live SitePlayer audio', () => {

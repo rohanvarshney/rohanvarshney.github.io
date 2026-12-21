@@ -28,6 +28,8 @@
     crimson: '220, 20, 60',
     green: '30, 128, 86',
     terracotta: '176, 72, 46',
+    amber: '234, 154, 24',
+    violet: '124, 77, 226',
     graphite: '51, 51, 51'
   };
 
@@ -288,19 +290,28 @@
     }
 
     // 7: Micro Data-Flow Dashes
+    var dashColors = [
+      PALETTE.cobalt,
+      PALETTE.crimson,
+      PALETTE.teal,
+      PALETTE.green,
+      PALETTE.amber,
+      PALETTE.violet,
+      PALETTE.terracotta
+    ];
     var dashes = [];
-    for (var df = 0; df < 36; df++) {
+    for (var df = 0; df < 76; df++) {
       var side = df % 4;
-      var dr = Math.random();
       dashes.push({
         side: side,
-        along: 0.06 + Math.random() * 0.88,
+        along: 0.04 + Math.random() * 0.92,
         age: Math.random(),
-        duration: 3.0 + Math.random() * 2.4,
-        dist: 32 + Math.random() * 24,
-        length: 6 + Math.random() * 8,
-        peakAlpha: 0.46 + Math.random() * 0.24,
-        color: dr < 0.48 ? PALETTE.cobalt : dr < 0.84 ? PALETTE.teal : dr < 0.93 ? PALETTE.graphite : PALETTE.crimson
+        duration: 1.8 + Math.random() * 1.9,
+        dist: 28 + Math.random() * 26,
+        length: 9 + Math.random() * 14,
+        width: df % 4 === 0 ? 2.4 : 1.7,
+        peakAlpha: 0.62 + Math.random() * 0.28,
+        color: dashColors[df % dashColors.length]
       });
     }
 
@@ -516,8 +527,8 @@
       for (var l = 0; l < layers.length; l++) {
         var lay = layers[l];
         var steps = 44;
-        var startX = x0 + r * 0.35;
-        var endX = x0 + w - r * 0.35;
+        var startX = x0 + r + 2;
+        var endX = x0 + w - r - 2;
         var waveAmpBoost = audio.active ? (1 + audio.bass * 0.55 + audio.beatPulse * 0.25) : 1;
 
         ctx.beginPath();
@@ -525,11 +536,11 @@
         for (var s = 0; s <= steps; s++) {
           var frac = s / steps;
           var sx = lerp(startX, endX, frac);
-          var edgeTaper = Math.sin(frac * Math.PI);
+          var edgeTaper = Math.pow(Math.sin(frac * Math.PI), 1.4);
           var wave =
             (Math.sin(sx * lay.freqA + t * lay.speedA) * lay.ampA +
             Math.sin(sx * lay.freqB + t * lay.speedB) * lay.ampB) * waveAmpBoost;
-          var sy = y0 - (lay.base + wave) * edgeTaper;
+          var sy = (y0 + 1.5) - Math.max(0, lay.base + wave) * edgeTaper;
           ctx.lineTo(sx, sy);
         }
         ctx.lineTo(endX, y0 + 2);
@@ -541,30 +552,37 @@
         ctx.fillStyle = grad;
         ctx.fill();
 
-        // Delicate crest line
+        // Delicate crest line fading out smoothly at both ends
         ctx.beginPath();
         for (var s2 = 0; s2 <= steps; s2++) {
           var frac2 = s2 / steps;
           var sx2 = lerp(startX, endX, frac2);
-          var edgeTaper2 = Math.sin(frac2 * Math.PI);
+          var edgeTaper2 = Math.pow(Math.sin(frac2 * Math.PI), 1.4);
           var wave2 =
             (Math.sin(sx2 * lay.freqA + t * lay.speedA) * lay.ampA +
             Math.sin(sx2 * lay.freqB + t * lay.speedB) * lay.ampB) * waveAmpBoost;
-          var sy2 = y0 - (lay.base + wave2) * edgeTaper2;
+          var sy2 = (y0 + 1.5) - Math.max(0, lay.base + wave2) * edgeTaper2;
           if (s2 === 0) ctx.moveTo(sx2, sy2);
           else ctx.lineTo(sx2, sy2);
         }
-        ctx.strokeStyle = 'rgba(' + lay.color + ', ' + (clamp(lay.lineAlpha * (audio.active ? (1 + audio.energy * 0.4) : 1), 0, 0.9) * alpha).toFixed(4) + ')';
+        var crestAlpha = clamp(lay.lineAlpha * (audio.active ? (1 + audio.energy * 0.4) : 1), 0, 0.9) * alpha;
+        var lineGrad = ctx.createLinearGradient(startX, 0, endX, 0);
+        lineGrad.addColorStop(0, 'rgba(' + lay.color + ', 0)');
+        lineGrad.addColorStop(0.16, 'rgba(' + lay.color + ', ' + crestAlpha.toFixed(4) + ')');
+        lineGrad.addColorStop(0.84, 'rgba(' + lay.color + ', ' + crestAlpha.toFixed(4) + ')');
+        lineGrad.addColorStop(1, 'rgba(' + lay.color + ', 0)');
+        ctx.strokeStyle = lineGrad;
         ctx.lineWidth = 1.25;
         ctx.stroke();
       }
 
       // Rising dust off the crests
+      var dustSpanW = Math.max(20, w - r * 2);
       for (var i = 0; i < waveDust.length; i++) {
         var wd = waveDust[i];
         var p = wd.age;
         var fade = Math.sin(p * Math.PI);
-        var px = x0 + wd.xFrac * w + Math.sin(t * 1.1 + wd.phase) * wd.sway * p;
+        var px = x0 + r + wd.xFrac * dustSpanW + Math.sin(t * 1.1 + wd.phase) * wd.sway * p;
         var py = y0 - 4 - p * wd.rise;
 
         ctx.fillStyle = 'rgba(' + wd.color + ', ' + (clamp(wd.peakAlpha * fade, 0, 0.92) * alpha).toFixed(4) + ')';
@@ -611,18 +629,18 @@
       var totalH = h + state.pad * 2;
       var t = state.time;
 
-      var edgeInsetX = Math.min(w * 0.22, state.pad * 0.9);
-      var edgeInsetY = Math.min(h * 0.24, state.pad * 0.9);
-      var swayX = Math.min(w * 0.12, state.pad * 0.45);
-      var swayY = Math.min(h * 0.12, state.pad * 0.45);
-      var radialSway = state.pad * 0.16;
+      var edgeInsetX = Math.min(w * 0.08, state.pad * 0.22);
+      var edgeInsetY = Math.min(h * 0.08, state.pad * 0.22);
+      var swayX = Math.min(w * 0.14, state.pad * 0.48);
+      var swayY = Math.min(h * 0.14, state.pad * 0.48);
+      var radialSway = state.pad * 0.12;
 
       var blobs = [
-        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 11, phase: 0.0, peak: 0.54, color: PALETTE.green },
-        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 13, phase: 1.4, peak: 0.58, color: PALETTE.cobalt },
-        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 10, phase: 2.7, peak: 0.52, color: PALETTE.cobalt },
-        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h - edgeInsetY, dx: radialSway, dy: radialSway, radScale: 1.9, period: 14, phase: 4.1, peak: 0.48, color: PALETTE.terracotta },
-        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 12, phase: 5.2, peak: 0.48, color: PALETTE.teal }
+        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 11, phase: 0.0, peak: 0.78, color: PALETTE.green },
+        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 13, phase: 1.4, peak: 0.82, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 10, phase: 2.7, peak: 0.78, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h - edgeInsetY, dx: radialSway, dy: radialSway, radScale: 1.9, period: 14, phase: 4.1, peak: 0.76, color: PALETTE.terracotta },
+        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 12, phase: 5.2, peak: 0.76, color: PALETTE.teal }
       ];
 
       for (var i = 0; i < blobs.length; i++) {
@@ -633,13 +651,13 @@
         var maxSafeRadius = Math.max(24, Math.min(cx, cy, totalW - cx, totalH - cy) - 2);
         var radius = Math.min(state.pad * b.radScale, maxSafeRadius);
         var breath = 0.86 + 0.14 * Math.sin(angle * 1.3) + (audio.active ? audio.bass * 0.22 + audio.beatPulse * 0.12 : 0);
-        var peak = clamp(b.peak * breath, 0, 0.86) * alpha;
+        var peak = clamp(b.peak * breath, 0, 0.95) * alpha;
 
         var grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
         grad.addColorStop(0, 'rgba(' + b.color + ', ' + peak.toFixed(4) + ')');
-        grad.addColorStop(0.45, 'rgba(' + b.color + ', ' + (peak * 0.68).toFixed(4) + ')');
-        grad.addColorStop(0.70, 'rgba(' + b.color + ', ' + (peak * 0.24).toFixed(4) + ')');
-        grad.addColorStop(0.88, 'rgba(' + b.color + ', ' + (peak * 0.05).toFixed(4) + ')');
+        grad.addColorStop(0.38, 'rgba(' + b.color + ', ' + (peak * 0.84).toFixed(4) + ')');
+        grad.addColorStop(0.65, 'rgba(' + b.color + ', ' + (peak * 0.46).toFixed(4) + ')');
+        grad.addColorStop(0.84, 'rgba(' + b.color + ', ' + (peak * 0.16).toFixed(4) + ')');
         grad.addColorStop(1, 'rgba(' + b.color + ', 0)');
 
         ctx.fillStyle = grad;
@@ -785,49 +803,69 @@
       var y0 = state.pad;
       var w = state.width;
       var h = state.height;
+      var r = state.radius;
+      var maxReach = Math.max(16, state.pad - 6);
+      var spanW = Math.max(20, w - r * 2 - 4);
+      var spanH = Math.max(20, h - r * 2 - 4);
 
       ctx.save();
-      ctx.lineWidth = 1.5;
       ctx.lineCap = 'round';
 
       for (var i = 0; i < dashes.length; i++) {
         var d = dashes[i];
         var p = d.age;
-        var fade = Math.sin(p * Math.PI);
-        var travel = p * d.dist;
+        var fade = Math.pow(Math.sin(p * Math.PI), 0.8);
+        var audioLenBoost = audio.active ? (1 + audio.energy * 0.25 + audio.beatPulse * 0.2) : 1;
+        var segLen = Math.min(d.length * audioLenBoost, maxReach * 0.55);
+        var maxTravel = Math.max(4, maxReach - segLen);
+        var travel = 2 + p * Math.min(d.dist, maxTravel);
         var ax, ay, bx, by;
 
         if (d.side === 0) {
           // Top edge moving up
-          ax = x0 + d.along * w;
+          ax = x0 + r + 2 + d.along * spanW;
           ay = y0 - travel;
           bx = ax;
-          by = ay - d.length;
+          by = ay - segLen;
         } else if (d.side === 1) {
           // Right edge moving right
           ax = x0 + w + travel;
-          ay = y0 + d.along * h;
-          bx = ax + d.length;
+          ay = y0 + r + 2 + d.along * spanH;
+          bx = ax + segLen;
           by = ay;
         } else if (d.side === 2) {
           // Bottom edge moving down
-          ax = x0 + d.along * w;
+          ax = x0 + r + 2 + d.along * spanW;
           ay = y0 + h + travel;
           bx = ax;
-          by = ay + d.length;
+          by = ay + segLen;
         } else {
           // Left edge moving left
           ax = x0 - travel;
-          ay = y0 + d.along * h;
-          bx = ax - d.length;
+          ay = y0 + r + 2 + d.along * spanH;
+          bx = ax - segLen;
           by = ay;
         }
 
-        ctx.strokeStyle = 'rgba(' + d.color + ', ' + (clamp(d.peakAlpha * fade * (audio.active ? (1 + audio.energy * 0.45) : 1), 0, 0.94) * alpha).toFixed(4) + ')';
+        var dashAlpha = clamp(d.peakAlpha * fade * (audio.active ? (1 + audio.energy * 0.4 + audio.beatPulse * 0.2) : 1), 0, 0.96) * alpha;
+        var streakGrad = ctx.createLinearGradient(ax, ay, bx, by);
+        streakGrad.addColorStop(0, 'rgba(' + d.color + ', ' + (dashAlpha * 0.12).toFixed(4) + ')');
+        streakGrad.addColorStop(1, 'rgba(' + d.color + ', ' + dashAlpha.toFixed(4) + ')');
+
+        ctx.strokeStyle = streakGrad;
+        ctx.lineWidth = d.width;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx, by);
         ctx.stroke();
+
+        // Crisp leading spark dot
+        var sparkAlpha = clamp(dashAlpha * 1.08, 0, 0.98);
+        var sparkR = d.width * (audio.active ? (0.72 + audio.beatPulse * 0.3) : 0.72);
+        ctx.fillStyle = 'rgba(' + d.color + ', ' + sparkAlpha.toFixed(4) + ')';
+        ctx.beginPath();
+        ctx.arc(bx, by, sparkR, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();
