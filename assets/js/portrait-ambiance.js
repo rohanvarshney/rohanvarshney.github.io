@@ -900,58 +900,82 @@
       var w = state.width;
       var h = state.height;
       var t = state.time;
-      // Keep outer arcs well inside horizontal padding on both desktop (64) and mobile (32)
-      var maxReach = Math.max(18, state.pad - 10);
-      var innerR = h * 0.34;
-      var outerR = innerR + maxReach;
+      var reach = Math.max(16, Math.min(state.pad - 8, h * 0.24));
+      var halfChord = Math.max(24, Math.min(h * 0.44, h * 0.5 - state.radius));
+      var outerR = (halfChord * halfChord + reach * reach) / (2 * reach);
+      var innerR = outerR - reach;
       var cy = y0 + h * 0.5;
+      var outerHalfA = Math.acos(clamp((innerR - 2) / outerR, -1, 1));
       var sides = [
-        { cx: x0 + 6, startA: Math.PI - 0.34 * Math.PI, endA: Math.PI + 0.34 * Math.PI, dir: 1 },
-        { cx: x0 + w - 6, startA: -0.34 * Math.PI, endA: 0.34 * Math.PI, dir: -1 }
+        { cx: x0 + innerR, baseA: Math.PI, dir: 1 },
+        { cx: x0 + w - innerR, baseA: 0, dir: -1 }
       ];
       var spinRate = audio.active ? (0.55 + audio.energy * 0.45) : 0.55;
 
       ctx.save();
       for (var s = 0; s < sides.length; s++) {
         var side = sides[s];
+        var outerStartA = side.baseA - outerHalfA;
+        var outerEndA = side.baseA + outerHalfA;
+
+        // Translucent vinyl disc silhouette crescent
+        var discGrad = ctx.createRadialGradient(side.cx, cy, innerR, side.cx, cy, outerR);
+        discGrad.addColorStop(0, 'rgba(' + PALETTE.graphite + ', ' + (0.14 * alpha).toFixed(4) + ')');
+        discGrad.addColorStop(0.65, 'rgba(' + PALETTE.teal + ', ' + (0.10 * alpha).toFixed(4) + ')');
+        discGrad.addColorStop(1, 'rgba(' + PALETTE.cobalt + ', ' + (0.16 * alpha).toFixed(4) + ')');
+        ctx.fillStyle = discGrad;
+        ctx.beginPath();
+        ctx.arc(side.cx, cy, outerR, outerStartA, outerEndA);
+        ctx.closePath();
+        ctx.fill();
+
+        // 6 concentric vinyl grooves
         var grooveCount = 6;
         for (var g = 0; g < grooveCount; g++) {
           var frac = g / (grooveCount - 1);
           var gr = lerp(innerR + 4, outerR, frac);
-          var gColor = g % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
-          var gAlpha = clamp((0.38 - frac * 0.10) + (audio.active ? audio.bass * 0.18 : 0), 0.18, 0.68) * alpha;
+          var gHalfA = Math.acos(clamp((innerR - 2) / gr, -1, 1));
+          var isOuterRim = g === grooveCount - 1;
+          var gColor = isOuterRim ? PALETTE.graphite : g % 2 === 0 ? PALETTE.cobalt : PALETTE.teal;
+          var gAlpha = isOuterRim
+            ? clamp(0.64 + (audio.active ? audio.bass * 0.20 : 0), 0.45, 0.90) * alpha
+            : clamp((0.56 - frac * 0.12) + (audio.active ? audio.bass * 0.22 : 0), 0.32, 0.84) * alpha;
           ctx.strokeStyle = 'rgba(' + gColor + ', ' + gAlpha.toFixed(4) + ')';
-          ctx.lineWidth = g === grooveCount - 1 ? 1.5 : 1.0;
+          ctx.lineWidth = isOuterRim ? 2.0 : 1.4;
           ctx.beginPath();
-          ctx.arc(side.cx, cy, gr, side.startA, side.endA);
+          ctx.arc(side.cx, cy, gr, side.baseA - gHalfA, side.baseA + gHalfA);
           ctx.stroke();
         }
 
         // Technics-style strobe dots drifting along the outer rim
-        var dotR = outerR - 3;
-        var dotCount = 12;
-        var span = side.endA - side.startA;
+        var dotR = Math.max(innerR + 2, outerR - 4.5);
+        var dotHalfA = Math.acos(clamp((innerR - 1) / dotR, -1, 1));
+        var dotStartA = side.baseA - dotHalfA;
+        var dotSpan = dotHalfA * 2;
+        var dotCount = 14;
         for (var d = 0; d < dotCount; d++) {
-          var dFrac = ((d / dotCount) + (t * spinRate * 0.12 * (s === 0 ? 1 : -1))) % 1;
+          var dFrac = ((d / dotCount) + (t * spinRate * 0.12 * side.dir)) % 1;
           if (dFrac < 0) dFrac += 1;
-          var ang = side.startA + dFrac * span;
+          var ang = dotStartA + dFrac * dotSpan;
           var edgeFade = Math.sin(dFrac * Math.PI);
           var dx = side.cx + Math.cos(ang) * dotR;
           var dy = cy + Math.sin(ang) * dotR;
-          ctx.fillStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.62 * edgeFade * alpha).toFixed(4) + ')';
+          ctx.fillStyle = 'rgba(' + PALETTE.graphite + ', ' + (0.78 * edgeFade * alpha).toFixed(4) + ')';
           ctx.beginPath();
-          ctx.arc(dx, dy, 1.35, 0, Math.PI * 2);
+          ctx.arc(dx, dy, 1.85, 0, Math.PI * 2);
           ctx.fill();
         }
 
         // Rotating crimson cue-marker tick
+        var cueSpan = outerHalfA * 2;
         var cueFrac = ((t * spinRate * 0.28) + s * 0.5) % 1;
-        var cueAng = side.startA + cueFrac * span;
+        var cueAng = outerStartA + cueFrac * cueSpan;
         var cueFade = Math.sin(cueFrac * Math.PI);
-        var cIn = innerR + 4;
+        var cIn = innerR + 3;
         var cOut = outerR;
-        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (clamp(0.78 + audio.beatPulse * 0.18, 0, 0.96) * cueFade * alpha).toFixed(4) + ')';
-        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (clamp(0.84 + audio.beatPulse * 0.14, 0, 0.98) * cueFade * alpha).toFixed(4) + ')';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(side.cx + Math.cos(cueAng) * cIn, cy + Math.sin(cueAng) * cIn);
         ctx.lineTo(side.cx + Math.cos(cueAng) * cOut, cy + Math.sin(cueAng) * cOut);

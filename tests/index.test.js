@@ -5032,6 +5032,154 @@ test('portrait ambiance halftone-aura renders clearly visible dots within canvas
     runHalftoneAtSize(340, 227, 32);
 });
 
+test('portrait ambiance vinyl-grooves renders unclipped vinyl crescents, strobe dots, and cue ticks within canvas bounds', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runVinylAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const grooveArcs = [];
+        const strobeDots = [];
+        const cueTicks = [];
+        let pendingArc = null;
+        let pendingLine = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {
+                pendingArc = null;
+                pendingLine = null;
+            },
+            closePath() {},
+            moveTo(x, y) {
+                pendingLine = { x1: x, y1: y, x2: x, y2: y };
+            },
+            lineTo(x, y) {
+                if (pendingLine) {
+                    pendingLine.x2 = x;
+                    pendingLine.y2 = y;
+                }
+            },
+            arc(cx, cy, r, startA, endA) {
+                pendingArc = { cx, cy, r, startA, endA };
+            },
+            arcTo() {},
+            fill() {
+                if (pendingArc && Math.abs((pendingArc.endA - pendingArc.startA) - Math.PI * 2) < 1e-6) {
+                    strobeDots.push({ ...pendingArc, fillStyle: ctx.fillStyle });
+                }
+            },
+            stroke() {
+                if (pendingArc) {
+                    grooveArcs.push({ ...pendingArc, strokeStyle: ctx.strokeStyle, lineWidth: ctx.lineWidth });
+                } else if (pendingLine) {
+                    cueTicks.push({ ...pendingLine, strokeStyle: ctx.strokeStyle, lineWidth: ctx.lineWidth });
+                }
+            },
+            fillText() {},
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.58 => floor(0.58 * 16) = 9 ('vinyl-grooves')
+            Math: Object.create(Math, { random: { value: () => 0.58 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'vinyl-grooves');
+
+        grooveArcs.length = 0;
+        strobeDots.length = 0;
+        cueTicks.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.destroy();
+
+        assert.strictEqual(grooveArcs.length, 12, `Renders 12 concentric groove arcs (${w}x${h}, pad=${pad})`);
+        let maxGrooveAlpha = 0;
+        for (const g of grooveArcs) {
+            const alphaMatch = g.strokeStyle.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/);
+            assert.ok(alphaMatch, `Uses rgba strokeStyle: ${g.strokeStyle}`);
+            maxGrooveAlpha = Math.max(maxGrooveAlpha, parseFloat(alphaMatch[1]));
+
+            for (let s = 0; s <= 8; s++) {
+                const ang = g.startA + (g.endA - g.startA) * (s / 8);
+                const px = g.cx + Math.cos(ang) * g.r;
+                const py = g.cy + Math.sin(ang) * g.r;
+                assert.ok(px >= 0 && px <= totalW, `Groove point x=${px.toFixed(2)} stays within [0, ${totalW}]`);
+                assert.ok(py >= 0 && py <= totalH, `Groove point y=${py.toFixed(2)} stays within [0, ${totalH}]`);
+            }
+        }
+        assert.ok(maxGrooveAlpha >= 0.45, `Peak groove stroke alpha (${maxGrooveAlpha}) is >= 0.45`);
+
+        assert.strictEqual(strobeDots.length, 28, `Renders 28 strobe dots (${w}x${h}, pad=${pad})`);
+        for (const d of strobeDots) {
+            assert.ok(d.r >= 1.7, `Strobe dot radius (${d.r}) is >= 1.7px`);
+            assert.ok(d.cx >= 0 && d.cx <= totalW, `Strobe dot x=${d.cx.toFixed(2)} stays within [0, ${totalW}]`);
+            assert.ok(d.cy >= 0 && d.cy <= totalH, `Strobe dot y=${d.cy.toFixed(2)} stays within [0, ${totalH}]`);
+        }
+
+        assert.strictEqual(cueTicks.length, 2, `Renders 2 radial cue ticks (${w}x${h}, pad=${pad})`);
+        for (const c of cueTicks) {
+            assert.ok(c.x1 >= 0 && c.x1 <= totalW && c.x2 >= 0 && c.x2 <= totalW, 'Cue tick x stays within canvas');
+            assert.ok(c.y1 >= 0 && c.y1 <= totalH && c.y2 >= 0 && c.y2 <= totalH, 'Cue tick y stays within canvas');
+        }
+    }
+
+    runVinylAtSize(400, 267, 64);
+    runVinylAtSize(340, 227, 32);
+});
+
 test('portrait ambiance music production & DJing styles (8 new) render cleanly within bounds and react to live SitePlayer audio', () => {
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
     const jsContent = fs.readFileSync(jsPath, 'utf8');
