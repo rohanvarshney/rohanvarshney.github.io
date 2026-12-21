@@ -6560,6 +6560,191 @@ test('portrait ambiance: 16 styles stay decoupled from audio while portrait tran
     runAtSize(340, 227, 32);
 });
 
+test('portrait ambiance skips redundant DOM writes, pauses rAF when hidden/offscreen, and caps at 60fps', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    let cassetteAttrCalls = 0;
+    let classAddCalls = 0;
+    let classRemoveCalls = 0;
+    let clearRectCalls = 0;
+    let playerState = { isPlaying: false, currentTime: 0, duration: 0, track: null };
+
+    const docListeners = {};
+    let nextRafId = 10;
+    let activeRafId = 0;
+    let rafCallback = null;
+    const cancelledRafIds = [];
+    let ioCallback = null;
+    let ioOptions = null;
+    let ioObserved = null;
+    let ioDisconnected = false;
+
+    const makeEl = (rect) => {
+        const elAttrs = {};
+        const classSet = new Set();
+        return {
+            style: {},
+            textContent: '',
+            classList: {
+                add(c) { classSet.add(c); if (c === 'is-cassette-playing') classAddCalls += 1; },
+                remove(c) { classSet.delete(c); if (c === 'is-cassette-playing') classRemoveCalls += 1; },
+                contains(c) { return classSet.has(c); },
+            },
+            setAttribute(k, v) {
+                elAttrs[k] = String(v);
+                if (k === 'data-portrait-cassette') cassetteAttrCalls += 1;
+            },
+            getAttribute(k) { return elAttrs[k]; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        };
+    };
+
+    const host = makeEl({ left: 0, top: 0, width: 400, height: 267 });
+    const wrapper = makeEl({ left: 0, top: 0, width: 400, height: 267 });
+    const canvas = makeEl({ left: -64, top: -64, width: 528, height: 395 });
+    const image = makeEl({ left: 0, top: 0, width: 400, height: 267 });
+
+    canvas.getContext = () => ({
+        font: '',
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        lineCap: 'butt',
+        textAlign: '',
+        textBaseline: '',
+        save() {},
+        restore() {},
+        setTransform() {},
+        clearRect() { clearRectCalls += 1; },
+        beginPath() {},
+        closePath() {},
+        moveTo() {},
+        lineTo() {},
+        arc() {},
+        arcTo() {},
+        fill() {},
+        stroke() {},
+        fillText() {},
+        createLinearGradient() { return { addColorStop() {} }; },
+        createRadialGradient() { return { addColorStop() {} }; },
+    });
+
+    host.querySelector = (sel) => {
+        if (sel === '.image-wrapper') return wrapper;
+        if (sel === '[data-ambiance-canvas]') return canvas;
+        if (sel === '.profile-image') return image;
+        return null;
+    };
+
+    class MockIntersectionObserver {
+        constructor(cb, opts) {
+            ioCallback = cb;
+            ioOptions = opts;
+        }
+        observe(el) { ioObserved = el; }
+        disconnect() { ioDisconnected = true; }
+    }
+
+    const winObj = {
+        devicePixelRatio: 1,
+        matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+        addEventListener() {},
+        removeEventListener() {},
+        IntersectionObserver: MockIntersectionObserver,
+        requestAnimationFrame(cb) {
+            activeRafId = nextRafId++;
+            rafCallback = cb;
+            return activeRafId;
+        },
+        cancelAnimationFrame(id) {
+            cancelledRafIds.push(id);
+            if (id === activeRafId) {
+                activeRafId = 0;
+                rafCallback = null;
+            }
+        },
+        SitePlayer: {
+            getState: () => playerState,
+        },
+    };
+    winObj.window = winObj;
+
+    const docObj = {
+        readyState: 'complete',
+        hidden: false,
+        querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+        addEventListener(type, fn) { docListeners[type] = fn; },
+        removeEventListener(type) { delete docListeners[type]; },
+    };
+
+    const sandbox = {
+        window: winObj,
+        document: docObj,
+        Math: Object.create(Math, { random: { value: () => 0.1 } }),
+    };
+
+    vm.runInNewContext(jsContent, sandbox);
+    const ctrl = winObj.PortraitAmbiance.init();
+
+    // 1. Redundant idle DOM writes are skipped
+    const initialAttrCalls = cassetteAttrCalls;
+    const initialRemoveCalls = classRemoveCalls;
+    for (let i = 0; i < 10; i++) {
+        ctrl.renderFrame(0.016);
+    }
+    assert.strictEqual(cassetteAttrCalls, initialAttrCalls, 'Skips redundant data-portrait-cassette writes across idle frames');
+    assert.strictEqual(classRemoveCalls, initialRemoveCalls, 'Skips redundant classList.remove writes across idle frames');
+
+    playerState = { isPlaying: true, currentTime: 10, duration: 100, track: { title: 'Test' } };
+    ctrl.renderFrame(0.016);
+    assert.strictEqual(cassetteAttrCalls, initialAttrCalls + 1, 'Updates data-portrait-cassette on transition to playing');
+    assert.strictEqual(classAddCalls, 1, 'Adds is-cassette-playing on transition to playing');
+    ctrl.renderFrame(0.016);
+    assert.strictEqual(cassetteAttrCalls, initialAttrCalls + 1, 'Skips redundant writes while playing continues');
+
+    // 2. 60fps cap skips 120Hz sub-15ms frames
+    clearRectCalls = 0;
+    assert.ok(typeof rafCallback === 'function', 'Schedules rAF loop on init');
+    rafCallback(1000);
+    assert.strictEqual(clearRectCalls, 1, 'Renders first tick frame');
+    rafCallback(1008);
+    assert.strictEqual(clearRectCalls, 1, 'Skips 8ms (120Hz) sub-threshold tick without dropping rAF');
+    assert.ok(activeRafId > 0, 'Keeps rAF scheduled after skipped 120Hz tick');
+    rafCallback(1017);
+    assert.strictEqual(clearRectCalls, 2, 'Renders once >= 15ms has elapsed');
+
+    // 3. visibilitychange cancels and resumes rAF
+    const rafBeforeHide = activeRafId;
+    docObj.hidden = true;
+    docListeners.visibilitychange();
+    assert.ok(cancelledRafIds.includes(rafBeforeHide), 'Cancels rAF when document becomes hidden');
+    assert.strictEqual(activeRafId, 0, 'Leaves no active rAF while hidden');
+
+    docObj.hidden = false;
+    docListeners.visibilitychange();
+    assert.ok(activeRafId > 0, 'Resumes rAF when document becomes visible');
+
+    // 4. IntersectionObserver with rootMargin 120px pauses off-screen and resumes on re-entry
+    assert.strictEqual(ioObserved, host, 'Observes portrait host with IntersectionObserver');
+    assert.strictEqual(ioOptions && ioOptions.rootMargin, '120px', 'Uses 120px rootMargin preload buffer');
+
+    const rafBeforeOffscreen = activeRafId;
+    ioCallback([{ isIntersecting: false }]);
+    assert.ok(cancelledRafIds.includes(rafBeforeOffscreen), 'Cancels rAF when portrait scrolls off-screen');
+    assert.strictEqual(activeRafId, 0, 'Leaves no active rAF while off-screen');
+
+    playerState = { isPlaying: false, currentTime: 10, duration: 100, track: { title: 'Test' } };
+    ioCallback([{ isIntersecting: true }]);
+    assert.ok(activeRafId > 0, 'Resumes rAF when portrait re-enters view');
+    assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Syncs cassette state upon re-entering view');
+
+    ctrl.destroy();
+    assert.strictEqual(ioDisconnected, true, 'Disconnects IntersectionObserver on destroy');
+});
+
 test('SitePlayer.sampleLiveAudioBands returns multi-band energy when playing and null when paused', async () => {
     const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
 

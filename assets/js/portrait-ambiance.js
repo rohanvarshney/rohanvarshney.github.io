@@ -204,6 +204,7 @@
       dpr: 1,
       radius: 16,
       isDestroyed: false,
+      isInView: true,
       rafId: 0,
       lastTs: 0,
       lastDt: 0.016,
@@ -223,7 +224,8 @@
       trackTitle: '',
       leftAngle: 0,
       rightAngle: 18,
-      lastRenderedTitle: ''
+      lastRenderedTitle: '',
+      lastRenderedPlaying: null
     };
 
     var motionQuery = typeof window.matchMedia === 'function'
@@ -478,6 +480,42 @@
       });
     }
 
+    var halftonePoints = [];
+
+    function rebuildHalftonePoints() {
+      var x0 = state.pad;
+      var y0 = state.pad;
+      var w = state.width;
+      var h = state.height;
+      var cx = x0 + w * 0.5;
+      var cy = y0 + h * 0.5;
+      var hw = w * 0.5;
+      var hh = h * 0.5;
+      var r = state.radius;
+      var maxDist = Math.min(52, state.pad - 4);
+      var step = 9;
+
+      var minX = Math.max(4, Math.floor((x0 - maxDist) / step) * step);
+      var maxX = Math.min(w + state.pad * 2 - 4, x0 + w + maxDist);
+      var minY = Math.max(4, Math.floor((y0 - maxDist) / step) * step);
+      var maxY = Math.min(h + state.pad * 2 - 4, y0 + h + maxDist);
+
+      halftonePoints = [];
+      for (var gx = minX; gx <= maxX; gx += step) {
+        for (var gy = minY; gy <= maxY; gy += step) {
+          var d = roundedRectSDF(gx, gy, cx, cy, hw, hh, r);
+          if (d < 3 || d > maxDist) continue;
+          halftonePoints.push({
+            gx: gx,
+            gy: gy,
+            d: d,
+            falloff: Math.pow(1 - (d - 3) / (maxDist - 3), 1.25),
+            ang: Math.atan2(gy - cy, gx - cx)
+          });
+        }
+      }
+    }
+
     function syncSize() {
       var wrapRect = wrapper.getBoundingClientRect();
       var canvasRect = canvas.getBoundingClientRect();
@@ -498,6 +536,7 @@
       var totalH = Math.round(state.height + state.pad * 2);
       canvas.width = Math.round(totalW * state.dpr);
       canvas.height = Math.round(totalH * state.dpr);
+      rebuildHalftonePoints();
     }
 
     function syncHostAttribute() {
@@ -524,12 +563,15 @@
       cassette.progress = progress;
       cassette.trackTitle = rawTitle;
 
-      if (isPlaying) {
-        wrapper.classList.add('is-cassette-playing');
-      } else {
-        wrapper.classList.remove('is-cassette-playing');
+      if (isPlaying !== cassette.lastRenderedPlaying) {
+        cassette.lastRenderedPlaying = isPlaying;
+        if (isPlaying) {
+          wrapper.classList.add('is-cassette-playing');
+        } else {
+          wrapper.classList.remove('is-cassette-playing');
+        }
+        host.setAttribute('data-portrait-cassette', isPlaying ? 'playing' : 'idle');
       }
-      host.setAttribute('data-portrait-cassette', isPlaying ? 'playing' : 'idle');
 
       if (isPlaying) {
         cassette.leftAngle = (cassette.leftAngle - dt * (115 + cassette.progress * 30)) % 360;
@@ -787,41 +829,19 @@
     }
 
     function renderHalftoneAura(alpha) {
-      var x0 = state.pad;
-      var y0 = state.pad;
-      var w = state.width;
-      var h = state.height;
-      var cx = x0 + w * 0.5;
-      var cy = y0 + h * 0.5;
-      var hw = w * 0.5;
-      var hh = h * 0.5;
-      var r = state.radius;
-      var maxDist = Math.min(52, state.pad - 4);
-      var step = 9;
       var t = state.time;
 
-      var minX = Math.max(4, Math.floor((x0 - maxDist) / step) * step);
-      var maxX = Math.min(w + state.pad * 2 - 4, x0 + w + maxDist);
-      var minY = Math.max(4, Math.floor((y0 - maxDist) / step) * step);
-      var maxY = Math.min(h + state.pad * 2 - 4, y0 + h + maxDist);
+      for (var i = 0; i < halftonePoints.length; i++) {
+        var pt = halftonePoints[i];
+        var wave = 0.5 + 0.5 * Math.sin(pt.d * 0.14 - t * 1.4 + pt.ang * 2);
+        var dotRadius = 0.95 + pt.falloff * (1.05 + wave * 0.95);
+        var dotAlpha = clamp(0.14 + pt.falloff * (0.38 + wave * 0.32), 0, 0.92) * alpha;
 
-      for (var gx = minX; gx <= maxX; gx += step) {
-        for (var gy = minY; gy <= maxY; gy += step) {
-          var d = roundedRectSDF(gx, gy, cx, cy, hw, hh, r);
-          if (d < 3 || d > maxDist) continue;
-
-          var falloff = Math.pow(1 - (d - 3) / (maxDist - 3), 1.25);
-          var ang = Math.atan2(gy - cy, gx - cx);
-          var wave = 0.5 + 0.5 * Math.sin(d * 0.14 - t * 1.4 + ang * 2);
-          var dotRadius = 0.95 + falloff * (1.05 + wave * 0.95);
-          var dotAlpha = clamp(0.14 + falloff * (0.38 + wave * 0.32), 0, 0.92) * alpha;
-
-          var color = wave > 0.84 ? PALETTE.crimson : wave > 0.45 ? PALETTE.teal : PALETTE.cobalt;
-          ctx.fillStyle = 'rgba(' + color + ', ' + dotAlpha.toFixed(4) + ')';
-          ctx.beginPath();
-          ctx.arc(gx, gy, dotRadius, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        var color = wave > 0.84 ? PALETTE.crimson : wave > 0.45 ? PALETTE.teal : PALETTE.cobalt;
+        ctx.fillStyle = 'rgba(' + color + ', ' + dotAlpha.toFixed(4) + ')';
+        ctx.beginPath();
+        ctx.arc(pt.gx, pt.gy, dotRadius, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -1755,15 +1775,40 @@
       ctx.restore();
     }
 
-    function tick(ts) {
-      if (state.isDestroyed) return;
-      if (!document.hidden) {
-        var rawDt = state.lastTs ? (ts - state.lastTs) / 1000 : 0.016;
-        var dt = Math.min(Math.max(rawDt, 0.001), 0.05);
-        renderFrame(dt);
-      }
-      state.lastTs = ts;
+    var MIN_FRAME_MS = 15;
+
+    function canRun() {
+      return !state.isDestroyed && !document.hidden && state.isInView;
+    }
+
+    function startLoop() {
+      if (!canRun() || state.rafId || typeof window.requestAnimationFrame !== 'function') return;
+      state.lastTs = 0;
       state.rafId = window.requestAnimationFrame(tick);
+    }
+
+    function stopLoop() {
+      if (state.rafId && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(state.rafId);
+      }
+      state.rafId = 0;
+      state.lastTs = 0;
+    }
+
+    function tick(ts) {
+      state.rafId = 0;
+      if (!canRun()) return;
+      if (state.lastTs && (ts - state.lastTs) < MIN_FRAME_MS) {
+        state.rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+      var rawDt = state.lastTs ? (ts - state.lastTs) / 1000 : 0.016;
+      var dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      state.lastTs = ts;
+      renderFrame(dt);
+      if (canRun()) {
+        state.rafId = window.requestAnimationFrame(tick);
+      }
     }
 
     // --- Pointer & Lifecycle Listeners ---
@@ -1780,8 +1825,10 @@
     }
 
     function onVisibilityChange() {
-      if (!document.hidden) {
-        state.lastTs = 0;
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
       }
     }
 
@@ -1801,6 +1848,22 @@
       window.addEventListener('resize', syncSize);
     }
 
+    var intersectionObserver = null;
+    if (typeof window.IntersectionObserver === 'function') {
+      intersectionObserver = new window.IntersectionObserver(function (entries) {
+        if (!entries || !entries.length) return;
+        var entry = entries[entries.length - 1];
+        state.isInView = Boolean(entry.isIntersecting);
+        if (state.isInView) {
+          syncCassettePlayback(0);
+          startLoop();
+        } else {
+          stopLoop();
+        }
+      }, { rootMargin: '120px' });
+      intersectionObserver.observe(host);
+    }
+
     if (image) {
       image.addEventListener('load', syncSize);
     }
@@ -1810,9 +1873,7 @@
     syncSize();
     syncHostAttribute();
     renderFrame(0.016);
-    if (typeof window.requestAnimationFrame === 'function') {
-      state.rafId = window.requestAnimationFrame(tick);
-    }
+    startLoop();
 
     return {
       getActiveIndex: function () { return state.activeIndex; },
@@ -1833,9 +1894,7 @@
         state.isDestroyed = true;
         wrapper.classList.remove('is-cassette-playing');
         host.setAttribute('data-portrait-cassette', 'idle');
-        if (state.rafId && typeof window.cancelAnimationFrame === 'function') {
-          window.cancelAnimationFrame(state.rafId);
-        }
+        stopLoop();
         wrapper.removeEventListener('pointermove', onWrapperPointerMove);
         wrapper.removeEventListener('pointerleave', onWrapperPointerLeave);
         document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -1849,6 +1908,9 @@
           resizeObserver.disconnect();
         } else {
           window.removeEventListener('resize', syncSize);
+        }
+        if (intersectionObserver) {
+          intersectionObserver.disconnect();
         }
       }
     };
