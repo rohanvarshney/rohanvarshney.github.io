@@ -6291,6 +6291,10 @@ test('index.html responsive layout, sticky portrait, and mobile spacing rules', 
     // Consistent 4px section heading-to-tagline gap
     assert.match(css, /\.social-section-title\s*\{[^}]*margin-bottom:\s*4px;/, '.social-section-title has 4px bottom margin');
     assert.match(css, /\.social-section-head \.social-section-title\s*\{\s*margin-bottom:\s*0;\s*\}/, '.social-section-head .social-section-title resets bottom margin to 0');
+
+    // Mobile/tablet divider top margin clears .ambiance-canvas bottom extension
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.divider\s*\{[^}]*margin:\s*36px 0 24px;/, '.divider clears 36px ambiance canvas at <= 820px');
+    assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.divider\s*\{[^}]*margin:\s*32px 0 20px;/, '.divider clears 32px ambiance canvas at <= 560px');
 });
 
 
