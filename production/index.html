@@ -359,13 +359,12 @@
 
       <div class="chips release-filters" data-filter-group="#release-list" data-filter-empty="#release-empty" role="group" aria-label="Filter releases">
         <button type="button" class="chip" data-filter="original" aria-pressed="true">Originals</button>
-        <button type="button" class="chip" data-filter="remix" aria-pressed="false">Remixes &amp; Edits</button>
+        <button type="button" class="chip" data-filter="mix" aria-pressed="false">Mixes &amp; Edits</button>
         <button type="button" class="chip" data-filter="mashup" aria-pressed="false">Mashups</button>
-        <button type="button" class="chip" data-filter="performance" aria-pressed="false">Performance Mixes</button>
       </div>
 
       <div class="release-scroll-wrap is-scrollable" data-release-scroll-wrap>
-        <!-- data-category accepts: original remix mashup performance.
+        <!-- data-category accepts: original mix mashup.
              Add data-audio-file="<path>.mp3" (e.g. mashups/<name>.mp3, and optional data-peaks="...") to make any track playable. -->
         <ul class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup">
         <li class="release release-embed" data-category="original">
@@ -691,7 +690,7 @@
             </button>
           </div>
         </li>
-        <li class="release" data-category="remix" data-audio-file="remixes/ghoomaremix.mp3" data-track-duration="2:07" data-seed="524"
+        <li class="release" data-category="mix" data-audio-file="remixes/ghoomaremix.mp3" data-track-duration="2:07" data-seed="524"
           data-peaks="12,12,12,12,12,12,17,20,20,29,33,25,29,25,27,33,46,30,25,33,46,66,70,68,69,66,75,68,71,70,70,60,36,59,74,70,68,70,79,74,79,75,76,72,77,74,77,72,77,87,78,89,76,93,82,85,87,81,94,84,92,76,100,84,82,85,80,96,79,96,79,94,83,80,81,81,39,12,12,12">
           <div class="cover" aria-hidden="true">REMIX</div>
           <div>
@@ -704,7 +703,7 @@
             </button>
           </div>
         </li>
-        <li class="release" data-category="performance" data-audio-file="performances/zerena-time-to-disco.mp3" data-track-duration="1:54" data-seed="23"
+        <li class="release" data-category="mix" data-audio-file="performances/zerena-time-to-disco.mp3" data-track-duration="1:54" data-seed="23"
           data-peaks="12,40,20,18,17,16,20,20,20,19,19,26,30,30,30,30,38,48,50,50,49,51,50,52,52,51,61,63,64,63,66,68,61,63,58,43,57,64,68,65,68,67,64,67,64,67,67,70,68,67,65,71,75,89,94,96,90,92,84,95,100,88,77,81,81,79,82,80,82,82,60,58,22,24,15,14,12,12,12,12">
           <div class="cover" aria-hidden="true">PERF MIX</div>
           <div>

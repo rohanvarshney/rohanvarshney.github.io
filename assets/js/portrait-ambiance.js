@@ -245,20 +245,20 @@
     }
 
     // 5: Terminal Monospace Dust
-    var glyphs = ['.', '\u00b7', '+', '\u00b0', '\u00d7', ':'];
+    var glyphs = ['+', '\u00d7', '\u00b0', ':', '/', '>'];
     var terminalPool = [];
-    for (var tg = 0; tg < 34; tg++) {
+    for (var tg = 0; tg < 46; tg++) {
       var cr = Math.random();
       terminalPool.push({
         t: Math.random(),
         age: Math.random(),
         duration: 4.0 + Math.random() * 3.0,
-        dist: 32 + Math.random() * 24,
+        dist: 28 + Math.random() * 22,
         glyph: glyphs[tg % glyphs.length],
-        fontSize: 10.5 + Math.random() * 1.5,
-        peakAlpha: 0.25 + Math.random() * 0.20,
+        fontSize: 13 + Math.random() * 3.5,
+        peakAlpha: 0.52 + Math.random() * 0.26,
         drift: (Math.random() - 0.5) * 8,
-        color: cr < 0.45 ? PALETTE.graphite : cr < 0.85 ? PALETTE.teal : PALETTE.crimson
+        color: cr < 0.35 ? PALETTE.cobalt : cr < 0.70 ? PALETTE.teal : cr < 0.88 ? PALETTE.graphite : PALETTE.crimson
       });
     }
 
@@ -555,13 +555,14 @@
       for (var i = 0; i < terminalPool.length; i++) {
         var item = terminalPool[i];
         var p = item.age;
-        var fade = Math.sin(p * Math.PI);
+        var fade = Math.pow(Math.sin(p * Math.PI), 0.75);
         var pt = sampleRoundedRect(item.t, x0, y0, w, h, r);
-        var travel = p * item.dist;
-        var px = pt.px + pt.nx * travel + pt.tx * item.drift * p;
-        var py = pt.py + pt.ny * travel + pt.ty * item.drift * p;
+        var maxTravel = Math.max(16, state.pad - 10);
+        var travel = 6 + p * Math.min(item.dist, Math.max(8, maxTravel - 6));
+        var px = clamp(pt.px + pt.nx * travel + pt.tx * item.drift * p, 10, w + state.pad * 2 - 10);
+        var py = clamp(pt.py + pt.ny * travel + pt.ty * item.drift * p, 10, h + state.pad * 2 - 10);
 
-        ctx.font = item.fontSize.toFixed(1) + "px 'Courier New', Monaco, monospace";
+        ctx.font = '600 ' + item.fontSize.toFixed(1) + "px 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
         ctx.fillStyle = 'rgba(' + item.color + ', ' + (item.peakAlpha * fade * alpha).toFixed(4) + ')';
         ctx.fillText(item.glyph, px, py);
       }

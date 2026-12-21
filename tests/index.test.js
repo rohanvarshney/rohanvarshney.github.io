@@ -793,6 +793,17 @@ test('production/index.html structure and content', () => {
         prodContent.includes('<button type="button" class="chip" data-filter="original" aria-pressed="true">Originals</button>'),
         'Defaults top-level release filter to Originals'
     );
+    assert.ok(
+        prodContent.includes('<button type="button" class="chip" data-filter="mix" aria-pressed="false">Mixes &amp; Edits</button>'),
+        'Includes Mixes & Edits release filter chip'
+    );
+    assert.ok(
+        prodContent.includes('<button type="button" class="chip" data-filter="mashup" aria-pressed="false">Mashups</button>'),
+        'Includes Mashups release filter chip'
+    );
+    assert.ok(!prodContent.includes('data-filter="remix"'), 'Removes separate remix release filter chip');
+    assert.ok(!prodContent.includes('data-filter="performance"'), 'Removes separate performance release filter chip');
+    assert.ok(!prodContent.includes('>Performance Mixes</button>'), 'Removes Performance Mixes filter chip label');
     assert.ok(prodContent.includes('class="arrangement"'), 'Has studio arrangement DAW visual');
     assert.ok(prodContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(prodContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
@@ -1006,8 +1017,8 @@ test('production/index.html structure and content', () => {
 
     const expectedCategoryBySection = {
         mashups: 'mashup',
-        remixes: 'remix',
-        performances: 'performance',
+        remixes: 'mix',
+        performances: 'mix',
     };
     const prodListMatch = prodContent.match(/<ul class="release-list(?:\s+[^"]*)?" id="release-list"[^>]*>([\s\S]*?)<\/ul>/);
     assert.ok(prodListMatch, 'Production page has #release-list container');
@@ -2277,9 +2288,8 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
 
     const chips = [
         makeChip('data-filter', 'original', 'Originals', true),
-        makeChip('data-filter', 'remix', 'Remixes & Edits', false),
+        makeChip('data-filter', 'mix', 'Mixes & Edits', false),
         makeChip('data-filter', 'mashup', 'Mashups', false),
-        makeChip('data-filter', 'performance', 'Performance Mixes', false),
     ];
     const subChips = [
         makeChip('data-subfilter', 'all', 'All Mashups', true),
@@ -2287,9 +2297,9 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
     ];
     const items = [
         makeItem('original', null),
-        makeItem('remix', null),
+        makeItem('mix', null),
         makeItem('mashup', 'western'),
-        makeItem('performance', null),
+        makeItem('mix', null),
     ];
     const emptyEl = { hidden: false, querySelector() { return null; } };
     const scrollWrapClasses = new Set(['release-scroll-wrap', 'is-scrollable']);
@@ -2387,9 +2397,9 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
     domReadyHandler();
 
     assert.strictEqual(items[0].hidden, false, 'Original item is visible on initial load');
-    assert.strictEqual(items[1].hidden, true, 'Remix item is hidden on initial load');
+    assert.strictEqual(items[1].hidden, true, 'First mix item (remix) is hidden on initial load');
     assert.strictEqual(items[2].hidden, true, 'Mashup item is hidden on initial load');
-    assert.strictEqual(items[3].hidden, true, 'Performance item is hidden on initial load');
+    assert.strictEqual(items[3].hidden, true, 'Second mix item (performance mix) is hidden on initial load');
     assert.strictEqual(subFilterGroup.hidden, true, 'Mashup sub-filter stays hidden on initial load');
     assert.strictEqual(emptyEl.hidden, true, 'Empty banner stays hidden when Originals has items');
     assert.strictEqual(releaseList.classList.contains('is-scrollable'), true, 'Marks #release-list scrollable when Originals is active on initial load');
@@ -2406,25 +2416,27 @@ test('assets/js/portfolio.js applies initially pressed non-all filter on page lo
     assert.strictEqual(scrollWrap.classList.contains('is-at-end'), true, 'Marks scroll wrapper is-at-end at bottom of list');
     assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue at bottom of list');
 
-    chips[1].click(); // Remixes & Edits
-    assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Remixes is selected');
-    assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), false, 'Removes .is-scrollable from scroll wrapper when Remixes is selected');
-    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue on non-scrollable Remixes tab');
+    chips[1].click(); // Mixes & Edits
+    assert.strictEqual(items[0].hidden, true, 'Hides original when Mixes & Edits is selected');
+    assert.strictEqual(items[1].hidden, false, 'Shows first mix item (remix) when Mixes & Edits is selected');
+    assert.strictEqual(items[2].hidden, true, 'Hides mashup when Mixes & Edits is selected');
+    assert.strictEqual(items[3].hidden, false, 'Shows second mix item (performance mix) when Mixes & Edits is selected');
+    assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Mixes & Edits is selected');
+    assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), false, 'Removes .is-scrollable from scroll wrapper when Mixes & Edits is selected');
+    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue on non-scrollable Mixes & Edits tab');
 
     releaseList.scrollTop = 180;
     chips[2].click(); // Mashups
     assert.strictEqual(items[0].hidden, true, 'Hides original when Mashups is selected');
+    assert.strictEqual(items[1].hidden, true, 'Hides first mix item when Mashups is selected');
     assert.strictEqual(items[2].hidden, false, 'Shows mashup when Mashups is selected');
+    assert.strictEqual(items[3].hidden, true, 'Hides second mix item when Mashups is selected');
     assert.strictEqual(subFilterGroup.hidden, false, 'Shows mashup sub-filter when Mashups is selected');
     assert.strictEqual(releaseList.classList.contains('is-scrollable'), true, 'Adds .is-scrollable when Mashups is selected');
     assert.strictEqual(releaseList.scrollTop, 0, 'Resets #release-list scrollTop when switching categories');
     assert.strictEqual(scrollWrap.classList.contains('is-scrollable'), true, 'Restores .is-scrollable on scroll wrapper for Mashups');
     assert.strictEqual(scrollWrap.classList.contains('is-at-end'), false, 'Clears is-at-end when switching to Mashups');
     assert.strictEqual(scrollCueEl.hidden, false, 'Shows Scroll for more cue for Mashups');
-
-    chips[3].click(); // Performance Mixes
-    assert.strictEqual(releaseList.classList.contains('is-scrollable'), false, 'Removes .is-scrollable when Performance Mixes is selected');
-    assert.strictEqual(scrollCueEl.hidden, true, 'Hides Scroll for more cue on non-scrollable Performance Mixes tab');
 });
 
 test('assets/js/portfolio.js initializes standalone release scroll wrappers without filter groups (Raas page)', () => {
@@ -4141,6 +4153,10 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     const djContent = fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8');
     assert.ok(djContent.includes('#00869c') && djContent.includes('#4bc3d6'), 'DJ Deck B waveform uses unified #006778 teal family');
     assert.ok(!djContent.includes('#00c2a8'), 'DJ Deck B waveform removes off-hue #00c2a8 cyan');
+
+    assert.match(cssContent, /\.cursor\s*\{[^}]*background-color:\s*var\(--red\);/, 'Portfolio .cursor uses var(--red)');
+    assert.match(indexContent, /\.cursor\s*\{[^}]*background-color:\s*#dc143c;/, 'Homepage .cursor uses #dc143c red');
+    assert.match(raasContent, /\.cursor\s*\{[^}]*background-color:\s*#dc143c;/, 'Raas .cursor uses #dc143c red');
 });
 
 test('assets/js/portfolio.js initNavDropdowns toggles, closes on outside click, Escape, and link click', () => {
@@ -4790,6 +4806,114 @@ test('portrait ambiance ambilight-bleed feathers within canvas bounds without re
     // Desktop (pad=64) and mobile (pad=32)
     runAmbilightAtSize(400, 267, 64);
     runAmbilightAtSize(340, 227, 32);
+});
+
+test('portrait ambiance terminal-dust renders legible semibold glyphs within canvas bounds', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runTerminalDustAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const drawnGlyphs = [];
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            font: '',
+            fillStyle: '',
+            textAlign: '',
+            textBaseline: '',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() {},
+            closePath() {},
+            moveTo() {},
+            lineTo() {},
+            arc() {},
+            arcTo() {},
+            fill() {},
+            stroke() {},
+            fillText(text, x, y) {
+                drawnGlyphs.push({ text, x, y, font: ctx.font, fillStyle: ctx.fillStyle });
+            },
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.65 => floor(0.65 * 8) = 5 ('terminal-dust')
+            Math: Object.create(Math, { random: { value: () => 0.65 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        assert.strictEqual(winObj.PortraitAmbiance.STYLES[ctrl.getActiveIndex()].id, 'terminal-dust');
+
+        drawnGlyphs.length = 0;
+        ctrl.renderFrame(0.016);
+        ctrl.destroy();
+
+        assert.strictEqual(drawnGlyphs.length, 46, `Renders 46 glyphs per frame (${w}x${h}, pad=${pad})`);
+
+        let maxAlpha = 0;
+        for (const g of drawnGlyphs) {
+            const fontMatch = g.font.match(/^600\s+([0-9.]+)px\s+/);
+            assert.ok(fontMatch, `Uses 600 semibold font weight: ${g.font}`);
+            assert.ok(parseFloat(fontMatch[1]) >= 13, `Uses >= 13px font size: ${g.font}`);
+            assert.ok(g.x >= 0 && g.x <= totalW, `Glyph x=${g.x} stays within [0, ${totalW}]`);
+            assert.ok(g.y >= 0 && g.y <= totalH, `Glyph y=${g.y} stays within [0, ${totalH}]`);
+
+            const alphaMatch = g.fillStyle.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/);
+            assert.ok(alphaMatch, `Uses rgba fillStyle: ${g.fillStyle}`);
+            maxAlpha = Math.max(maxAlpha, parseFloat(alphaMatch[1]));
+        }
+        assert.ok(maxAlpha >= 0.45, `Peak rendered alpha (${maxAlpha}) is >= 0.45 for clear legibility`);
+    }
+
+    runTerminalDustAtSize(400, 267, 64);
+    runTerminalDustAtSize(340, 227, 32);
 });
 
 test('index.html responsive layout, sticky portrait, and mobile spacing rules', () => {

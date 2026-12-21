@@ -123,7 +123,7 @@ body {
   display: inline-block;
   width: 6px;
   height: 54px;
-  background: #006778;
+  background: #dc143c;
   margin-left: 8px;
   vertical-align: -4px;
 }

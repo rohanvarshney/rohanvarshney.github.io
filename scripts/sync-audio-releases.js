@@ -18,8 +18,8 @@ const RAAS_END_MARKER = '<!-- RAAS-AUDIO:END -->';
 
 const SECTION_CONFIG = {
   mashups: { category: 'mashup', cover: 'MASHUP', label: 'Mashup', order: 0 },
-  remixes: { category: 'remix', cover: 'REMIX', label: 'Remix', order: 1 },
-  performances: { category: 'performance', cover: 'PERF MIX', label: 'Performance Mix', order: 2 },
+  remixes: { category: 'mix', cover: 'REMIX', label: 'Remix', order: 1 },
+  performances: { category: 'mix', cover: 'PERF MIX', label: 'Performance Mix', order: 2 },
 };
 
 const MASHUP_SUBFOLDER_ORDER = ['western', 'indo-western-fusion', 'desi', 'raas'];
