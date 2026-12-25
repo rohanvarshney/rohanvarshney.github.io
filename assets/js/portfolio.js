@@ -705,8 +705,8 @@
       album: analyticsCategory === 'raas' ? 'ROVA Raas' : 'ROVA Production',
     };
 
-    var initialActiveRow = trackList ? trackList.querySelector('.release.is-active') : null;
-    var activeRow = initialActiveRow;
+    var initialActiveRow = null;
+    var activeRow = null;
     var initialKicker = kickerEl ? kickerEl.textContent.trim() : 'Featured Track';
     var localTrackFile = player.getAttribute('data-audio-file') || player.getAttribute('data-audio-src') || '';
     var localTitle = player.getAttribute('data-track-title') || (titleEl ? titleEl.textContent.trim() : 'Track');
@@ -812,12 +812,17 @@
         return fallback.url ? [fallback] : [];
       }
       if (track && track.category) {
-        var catRows = allRows.filter(function (row) {
-          var cats = (row.getAttribute('data-category') || '').split(' ');
-          return cats.indexOf(track.category) !== -1;
-        });
-        if (catRows.length > 1) {
-          return catRows.map(buildTrackFromRow);
+        var trackCats = String(track.category).split(/\s+/).filter(Boolean);
+        if (trackCats.length) {
+          var catRows = allRows.filter(function (row) {
+            var cats = (row.getAttribute('data-category') || '').split(/\s+/).filter(Boolean);
+            return trackCats.some(function (c) {
+              return cats.indexOf(c) !== -1;
+            });
+          });
+          if (catRows.length > 1) {
+            return catRows.map(buildTrackFromRow);
+          }
         }
       }
       var allTracks = allRows.map(buildTrackFromRow);
@@ -867,6 +872,47 @@
         }
       }
       return null;
+    }
+
+    var initialTrackUrl = toAbsoluteUrl(
+      resolveAudioUrl(audioBase, player.getAttribute('data-audio-file'), player.getAttribute('data-audio-src'))
+    );
+    initialActiveRow =
+      findRowForTrack({ trackFile: initialTrackFile, url: initialTrackUrl }) ||
+      (trackList ? trackList.querySelector('.release.is-active') : null);
+    activeRow = initialActiveRow;
+
+    function rowsContainTrack(rows, target) {
+      if (!rows || !rows.length || !target) {
+        return false;
+      }
+      for (var i = 0; i < rows.length; i++) {
+        var rowFile = rows[i].getAttribute('data-audio-file') || rows[i].getAttribute('data-audio-src') || '';
+        if (target.trackFile && rowFile === target.trackFile) {
+          return true;
+        }
+        var rowUrl = toAbsoluteUrl(
+          resolveAudioUrl(audioBase, rows[i].getAttribute('data-audio-file'), rows[i].getAttribute('data-audio-src'))
+        );
+        if (target.url && rowUrl === target.url) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function buildQueueForTrack(targetTrack, visibleRows, mode) {
+      var vis = visibleRows || getVisiblePlayableRows();
+      if (vis.length && rowsContainTrack(vis, targetTrack)) {
+        return vis.map(buildTrackFromRow);
+      }
+      if (findRowForTrack(targetTrack)) {
+        return buildCategoryOrAllQueue(targetTrack);
+      }
+      if (vis.length) {
+        return vis.map(buildTrackFromRow);
+      }
+      return mode === 'continue' ? buildCategoryOrAllQueue(targetTrack) : buildVisibleQueue();
     }
 
     function applyTrackMetadataToDom(track) {
@@ -1006,17 +1052,19 @@
         isThisPageActiveSource(st) &&
         st.track.url === targetTrack.url &&
         pendingSeekRatio === undefined &&
-        !visibleRows.length
+        st.queue &&
+        st.queue.length > 1
       ) {
         sitePlayer.togglePlay(playSource);
         return;
       }
-      var queue = visibleRows.length
-        ? visibleRows.map(buildTrackFromRow)
-        : (playbackMode === 'continue' ? buildCategoryOrAllQueue(targetTrack) : buildVisibleQueue());
+      var queue = buildQueueForTrack(targetTrack, visibleRows, playbackMode);
       var idx = -1;
       for (var i = 0; i < queue.length; i++) {
-        if (queue[i].url === targetTrack.url) {
+        if (
+          (targetTrack.trackFile && queue[i].trackFile === targetTrack.trackFile) ||
+          (targetTrack.url && queue[i].url === targetTrack.url)
+        ) {
           idx = i;
           break;
         }
@@ -1114,12 +1162,11 @@
         syncModeButtons(playbackMode);
         var st = sitePlayer.getState();
         if (isThisPageActiveSource(st)) {
-          if (
-            nextMode === 'continue' &&
-            (!st.queue || st.queue.length <= 1) &&
-            !getVisiblePlayableRows().length
-          ) {
-            sitePlayer.updateQueue(buildCategoryOrAllQueue(st.track), st.track.trackFile);
+          if (nextMode === 'continue' && (!st.queue || st.queue.length <= 1)) {
+            var upgradedQueue = buildQueueForTrack(st.track, getVisiblePlayableRows(), nextMode);
+            if (upgradedQueue.length > 1) {
+              sitePlayer.updateQueue(upgradedQueue, st.track.trackFile);
+            }
           }
           sitePlayer.setPlaybackMode(nextMode, mode, 'main_player');
         }
@@ -1128,8 +1175,9 @@
 
     player._syncQueueForFilter = function () {
       var st = sitePlayer.getState();
-      if (isThisPageActiveSource(st) && getVisiblePlayableRows().length > 0) {
-        sitePlayer.updateQueue(buildVisibleQueue(), st.track ? st.track.trackFile : '');
+      var visibleRows = getVisiblePlayableRows();
+      if (isThisPageActiveSource(st) && visibleRows.length > 0 && rowsContainTrack(visibleRows, st.track)) {
+        sitePlayer.updateQueue(visibleRows.map(buildTrackFromRow), st.track ? st.track.trackFile : '');
       }
     };
 
@@ -1186,7 +1234,34 @@
       );
       var currentTitle = player.getAttribute('data-track-title') || (titleEl ? titleEl.textContent.trim() : 'Track');
       var currentDurationLabel = player.getAttribute('data-track-duration') || '0:00';
-      var activeRow = trackList ? trackList.querySelector('.release.is-active') : null;
+      function findMatchingRow(trackFile, rawUrl) {
+        if (!trackList || !trackList.querySelectorAll) {
+          return null;
+        }
+        var allRows = Array.prototype.slice.call(
+          trackList.querySelectorAll('.release[data-audio-file], .release[data-audio-src]')
+        );
+        for (var i = 0; i < allRows.length; i++) {
+          var rowFile = allRows[i].getAttribute('data-audio-file') || allRows[i].getAttribute('data-audio-src') || '';
+          if (trackFile && rowFile === trackFile) {
+            return allRows[i];
+          }
+          var rowUrl = resolveAudioUrl(
+            audioBase,
+            allRows[i].getAttribute('data-audio-file'),
+            allRows[i].getAttribute('data-audio-src')
+          );
+          if (rawUrl && rowUrl === rawUrl) {
+            return allRows[i];
+          }
+        }
+        return null;
+      }
+
+      var initialFeaturedFile = player.getAttribute('data-audio-file') || player.getAttribute('data-audio-src') || '';
+      var activeRow =
+        findMatchingRow(initialFeaturedFile, currentUrl) ||
+        (trackList ? trackList.querySelector('.release.is-active') : null);
       var initialActiveRow = activeRow;
       var initialKicker = kickerEl ? kickerEl.textContent.trim() : 'Featured Track';
       var isLoading = false;
@@ -1336,8 +1411,34 @@
           });
       }
 
+      function getCategoryRowsForRow(row) {
+        if (!trackList || !trackList.querySelectorAll || !row || !row.getAttribute) {
+          return [];
+        }
+        var rowCats = (row.getAttribute('data-category') || '').split(/\s+/).filter(Boolean);
+        if (!rowCats.length) {
+          return [];
+        }
+        var allRows = Array.prototype.slice.call(
+          trackList.querySelectorAll('.release[data-audio-file], .release[data-audio-src]')
+        );
+        var catRows = allRows.filter(function (item) {
+          var cats = (item.getAttribute('data-category') || '').split(/\s+/).filter(Boolean);
+          return rowCats.some(function (c) {
+            return cats.indexOf(c) !== -1;
+          });
+        });
+        return catRows.length > 1 ? catRows : [];
+      }
+
       function stepTrack(delta, source) {
         var rows = getVisiblePlayableRows();
+        if (!rows.length || (activeRow && rows.indexOf(activeRow) === -1)) {
+          var categoryRows = getCategoryRowsForRow(activeRow);
+          if (categoryRows.length) {
+            rows = categoryRows;
+          }
+        }
         if (!rows.length) {
           return false;
         }
