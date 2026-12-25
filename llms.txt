@@ -1,0 +1,34 @@
+# Rohan Varshney (ROVA)
+
+> Senior Software Engineer at Lyft in New York, NY (ex-Amazon, ex-Microsoft; Georgia Institute of Technology). Open-format DJ and music producer under the moniker ROVA.
+
+## Pages
+
+- [Home](https://rohanvarshney.github.io/): Professional overview, links, software projects, and portfolio navigation.
+- [DJ ROVA — Bookings](https://rohanvarshney.github.io/dj/): Open-format DJ in Brooklyn, NYC blending Bollywood, house (disco, tech, progressive), hip-hop, and throwbacks for house parties, bars, lounges, and NYC nights. Includes press kit, technical rider, FAQ, and booking inquiry form.
+- [ROVA Production](https://rohanvarshney.github.io/production/): Original music, remixes, custom performance mixes, and studio production services (Logic Pro X).
+- [Raas All Stars XII–XV Archive](https://rohanvarshney.github.io/raas/): Collegiate Raas & Garba mixing portfolio (22 team mixes across 14 colleges, 2 national champion mixes, hall of fame, and mixing resources).
+- [Résumé (PDF)](https://rohanvarshney.github.io/resume.pdf): Software engineering résumé (data infrastructure, ML infrastructure, feature stores, distributed systems, Golang, AWS).
+
+## Original Releases (Spotify)
+
+- [house pool party](https://open.spotify.com/track/6IoqO8jmnH9Ml3BTGxDk1B)
+- [rainy overpass](https://open.spotify.com/track/1IG988cgn1YSuc0lhyk1uG)
+- [DAWN OF THE DATASTREAM](https://open.spotify.com/track/2NtjENcey2LS5lbxTWFeaI)
+- [TO THE SKY](https://open.spotify.com/track/5WQWrRPrLNgfz5GdYFEOHl)
+- [home](https://open.spotify.com/track/2zVLZrvwip3X4aVquQloNX)
+- [rough drafts (2024 - 2025)](https://open.spotify.com/album/2LE5QkOtkIjlmskNcmO7iO)
+
+## Software Projects
+
+- [FuzzArchives](https://fuzzarchives.net): Web application project.
+- [SpotKit](https://rohanvarshney.github.io/SpotKit/): Spotify utilities web app.
+- [Beli Ranking Normalization](https://rohanvarshney.github.io/beli-ranking-normalization/): Ranking bell-curve normalization tool.
+
+## Profiles
+
+- [LinkedIn](https://linkedin.com/in/rohanvarshney)
+- [GitHub](https://github.com/rohanvarshney)
+- [Spotify Artist (ROVA)](https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x)
+- [Instagram (@rohanvar)](https://www.instagram.com/rohanvar)
+- [Beli (@rohanvar)](https://beliapp.co/app/rohanvar)

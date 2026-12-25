@@ -2572,11 +2572,18 @@
 
   function initReveal() {
     var items = document.querySelectorAll('.reveal');
-    if (!('IntersectionObserver' in window)) {
+    var root = document.documentElement;
+    if (!('IntersectionObserver' in window) || !items.length) {
+      if (root && root.classList) {
+        root.classList.remove('js-reveal');
+      }
       items.forEach(function (el) {
         el.classList.add('in');
       });
       return;
+    }
+    if (root && root.classList) {
+      root.classList.add('js-reveal');
     }
     var observer = new IntersectionObserver(
       function (entries) {
@@ -2595,6 +2602,9 @@
     registerCleanup(function () {
       if (typeof observer.disconnect === 'function') {
         observer.disconnect();
+      }
+      if (root && root.classList && !document.querySelectorAll('.reveal').length) {
+        root.classList.remove('js-reveal');
       }
     });
   }

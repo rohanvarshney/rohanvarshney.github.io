@@ -14,7 +14,7 @@ test('index.html structure and content', () => {
     
     // Head section
     assert.ok(htmlContent.includes('<title>Rohan Varshney — Senior Software Engineer at Lyft | ROVA</title>'), 'Has correct title');
-    assert.ok(htmlContent.includes('href="./assets/img/logo.ico"'), 'Has favicon references');
+    assert.ok(htmlContent.includes('href="/favicon.ico"'), 'Has favicon reference');
     
     // Main Content
     assert.ok(htmlContent.includes('<h1 class="question">Rohan Varshney'), 'Has main heading');
@@ -30,7 +30,7 @@ test('index.html structure and content', () => {
     const subIntroLine = 'EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>';
     assert.ok(htmlContent.includes(subIntroLine), 'Has EX-AMAZON · EX-MICROSOFT subtext with brand colors');
     const subIntroIdx = htmlContent.indexOf(subIntroLine);
-    const profSectionIdx = htmlContent.indexOf('<div class="social-section-title">Professional</div>');
+    const profSectionIdx = htmlContent.indexOf('<h2 id="section-professional" class="social-section-title">Professional</h2>');
     assert.ok(introIdx < subIntroIdx && subIntroIdx < profSectionIdx, 'Places EX-AMAZON · EX-MICROSOFT below Lyft title and above Professional section');
     
     // Profile Image
@@ -55,13 +55,13 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('Always exploring, always eating, always listening.'), 'Has Personal tagline');
     assert.ok(htmlContent.includes('Portfolio'), 'Has Portfolio section');
     assert.ok(htmlContent.includes('Moving crowds to the right frequencies.'), 'Has Portfolio tagline');
-    assert.ok(htmlContent.includes('<div class="social-section-title">Projects</div>'), 'Has Projects section');
+    assert.ok(htmlContent.includes('<h2 id="section-projects" class="social-section-title">Projects</h2>'), 'Has Projects section');
     assert.ok(htmlContent.includes('Taking ideas from concept to code.'), 'Has Projects tagline');
 
-    const professionalIndex = htmlContent.indexOf('<div class="social-section-title">Professional</div>');
-    const personalIndex = htmlContent.indexOf('<div class="social-section-title">Personal</div>');
-    const portfolioIndex = htmlContent.indexOf('<div class="social-section-title">Portfolio</div>');
-    const projectsIndex = htmlContent.indexOf('<div class="social-section-title">Projects</div>');
+    const professionalIndex = htmlContent.indexOf('<h2 id="section-professional" class="social-section-title">Professional</h2>');
+    const personalIndex = htmlContent.indexOf('<h2 id="section-personal" class="social-section-title">Personal</h2>');
+    const portfolioIndex = htmlContent.indexOf('<h2 id="section-portfolio" class="social-section-title">Portfolio</h2>');
+    const projectsIndex = htmlContent.indexOf('<h2 id="section-projects" class="social-section-title">Projects</h2>');
     const fuzzArchivesIndex = htmlContent.indexOf('data-analytics-label="FuzzArchives"');
     const spotkitIndex = htmlContent.indexOf('data-analytics-label="SpotKit"');
     const beliNormIndex = htmlContent.indexOf('data-analytics-label="Beli Ranking Normalization"');
@@ -163,8 +163,8 @@ test('index.html structure and content', () => {
     assert.ok(homeSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'Home switcher keeps PDF indicator');
 
     assert.ok(!htmlContent.includes('topnav-brand-name'), 'Homepage topnav brand omits full text name');
-    assert.ok(htmlContent.includes('<img src="./assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">'), 'Homepage topnav brand includes RovA logo');
-    assert.ok(htmlContent.includes('<img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">'), 'Homepage topnav brand includes hand signature');
+    assert.ok(htmlContent.includes('<img src="./assets/logo-nav.png" alt="RovA logo" class="topnav-logo"'), 'Homepage topnav brand includes RovA logo');
+    assert.ok(htmlContent.includes('<img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature"'), 'Homepage topnav brand includes hand signature');
     assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-signature\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-signature on narrow mobile viewports so topbar fits width');
     assert.match(htmlContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'Homepage topnav brand includes neutral bullet separator between logo and signature');
     assert.match(htmlContent, /\.topnav-brand\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.035\);[^}]*border:\s*1px solid rgba\(0,\s*0,\s*0,\s*0\.1\);/, 'Homepage topnav brand uses light-theme translucent pill styling');
@@ -563,7 +563,7 @@ test('raas/index.html structure and content', () => {
         'Has Raas All Stars SoundCloud resource card'
     );
     assert.ok(raasContent.includes('coming-soon-banner'), 'Has coming soon banner for unavailable links');
-    assert.ok(raasContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo');
+    assert.ok(raasContent.includes('src="../assets/logo-nav.png"'), 'Has main logo');
     assert.ok(raasContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo');
     assert.ok(raasContent.includes('<nav class="topnav"'), 'Has sticky top navigation header');
     assert.ok(raasContent.includes('class="nav-switcher" data-nav-dropdown'), 'Raas topnav includes page switcher dropdown');
@@ -683,7 +683,7 @@ test('dj/index.html structure and content', () => {
         'CSS frames Deck A artwork lower to show both Rohan and the DJ controller'
     );
     assert.ok(!djContent.includes('Press photo placeholder'), 'Replaces static press photo placeholder');
-    assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
+    assert.ok(djContent.includes('src="../assets/logo-nav.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(djContent.includes('href="../production/"'), 'Cross-links to Production');
     assert.ok(
@@ -831,7 +831,7 @@ test('production/index.html structure and content', () => {
     assert.ok(!prodContent.includes('data-filter="performance"'), 'Removes separate performance release filter chip');
     assert.ok(!prodContent.includes('>Performance Mixes</button>'), 'Removes Performance Mixes filter chip label');
     assert.ok(prodContent.includes('class="arrangement"'), 'Has studio arrangement DAW visual');
-    assert.ok(prodContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
+    assert.ok(prodContent.includes('src="../assets/logo-nav.png"'), 'Has main logo in header');
     assert.ok(prodContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.match(prodContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'Production topnav brand includes neutral bullet separator between logo and signature');
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
@@ -1659,9 +1659,10 @@ test('SEO metadata, JSON-LD schema, favicons, optimized images, sitemap.xml, and
         assert.ok(sitemap.includes(`<loc>${page.url}</loc>`), `sitemap.xml includes ${page.url}`);
     }
     assert.ok(!sitemap.includes('/culture/'), 'sitemap.xml excludes removed /culture/ page');
+    assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/resume.pdf</loc>'), 'sitemap.xml includes resume.pdf');
     assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/SpotKit/</loc>'), 'sitemap.xml includes SpotKit');
     assert.ok(sitemap.includes('<loc>https://rohanvarshney.github.io/beli-ranking-normalization/</loc>'), 'sitemap.xml includes beli-ranking-normalization');
-    assert.strictEqual((sitemap.match(/<lastmod>2026-12-17<\/lastmod>/g) || []).length, 6, 'sitemap.xml sets 2026-12-17 lastmod on all 6 URLs');
+    assert.strictEqual((sitemap.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) || []).length, 7, 'sitemap.xml sets valid YYYY-MM-DD lastmod on all 7 URLs');
 
     const robots = fs.readFileSync(path.join(__dirname, '..', 'robots.txt'), 'utf8');
     assert.ok(robots.includes('User-agent: *'), 'robots.txt allows all user agents');
@@ -4356,13 +4357,13 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     );
     assert.ok(indexContent.includes('#dc143c'), 'Homepage keeps #dc143c primary color');
     assert.ok(indexContent.includes('#006778'), 'Homepage includes #006778 secondary teal motif');
-    const personalSectionMatch = indexContent.match(/<div class="social-section-title">Personal<\/div>[\s\S]*?<div class="(social-icons[^"]*)">/);
+    const personalSectionMatch = indexContent.match(/<h2 id="section-personal" class="social-section-title">Personal<\/h2>[\s\S]*?<div class="(social-icons[^"]*)">/);
     assert.strictEqual(
         personalSectionMatch && personalSectionMatch[1],
         'social-icons social-icons-teal',
         'Homepage applies teal motif to Personal icon row'
     );
-    const projectsSectionMatch = indexContent.match(/<div class="social-section-title">Projects<\/div>[\s\S]*?<div class="(social-icons[^"]*)">/);
+    const projectsSectionMatch = indexContent.match(/<h2 id="section-projects" class="social-section-title">Projects<\/h2>[\s\S]*?<div class="(social-icons[^"]*)">/);
     assert.strictEqual(
         projectsSectionMatch && projectsSectionMatch[1],
         'social-icons social-icons-teal',
@@ -9361,4 +9362,117 @@ test('portfolio.js hydrateAudioCatalogs() dynamically populates featured player 
     // Re-mounting is idempotent (does not duplicate generated rows)
     sandbox.PortfolioPage.mount();
     assert.strictEqual(releaseList.children.length, 3, 'Repeated mount() replaces generated rows without duplicating');
+});
+
+test('Core Web Vitals, self-hosted icons, progressive reveal, manifest, 404, llms.txt, unified JSON-LD, and PDF metadata', () => {
+    const pages = [
+        'index.html',
+        path.join('dj', 'index.html'),
+        path.join('production', 'index.html'),
+        path.join('raas', 'index.html'),
+    ];
+    const allIconClasses = new Set();
+
+    for (const relPath of pages) {
+        const html = fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+        assert.ok(!html.includes('maxcdn.bootstrapcdn.com'), `${relPath} removes external Font Awesome CDN`);
+        assert.ok(!html.includes('IE=edge'), `${relPath} removes obsolete X-UA-Compatible meta`);
+        assert.ok(!html.includes('shrink-to-fit=no'), `${relPath} removes obsolete shrink-to-fit=no`);
+        assert.ok(!html.includes('logo.ico'), `${relPath} removes duplicate logo.ico link`);
+        assert.ok(html.includes('icons.css'), `${relPath} loads self-hosted icons.css`);
+        assert.ok(html.includes('rel="manifest" href="/site.webmanifest"'), `${relPath} links site.webmanifest`);
+
+        for (const m of html.matchAll(/\bfa-([a-z0-9-]+)\b/g)) {
+            if (m[1] !== 'spin') {
+                allIconClasses.add(`fa-${m[1]}`);
+            }
+        }
+
+        const jsonLd = JSON.parse(html.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]);
+        const webPageNode = jsonLd['@graph'].find((n) => ['ProfilePage', 'WebPage', 'CollectionPage'].includes(n['@type']));
+        assert.ok(webPageNode && webPageNode.inLanguage === 'en-US', `${relPath} JSON-LD sets inLanguage`);
+        assert.ok(webPageNode && /^\d{4}-\d{2}-\d{2}$/.test(webPageNode.dateModified || ''), `${relPath} JSON-LD sets dateModified`);
+        assert.ok(webPageNode && webPageNode.primaryImageOfPage && webPageNode.primaryImageOfPage.url, `${relPath} JSON-LD sets primaryImageOfPage`);
+    }
+
+    for (const jsRel of [path.join('assets', 'js', 'portfolio.js'), path.join('assets', 'js', 'site-player.js')]) {
+        const js = fs.readFileSync(path.join(__dirname, '..', jsRel), 'utf8');
+        for (const m of js.matchAll(/\bfa-([a-z0-9-]+)\b/g)) {
+            if (m[1] !== 'spin') {
+                allIconClasses.add(`fa-${m[1]}`);
+            }
+        }
+    }
+
+    const iconsCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'icons.css'), 'utf8');
+    for (const cls of allIconClasses) {
+        assert.ok(iconsCss.includes(`.${cls}::before`), `icons.css defines .${cls}::before`);
+    }
+    assert.ok(iconsCss.includes('.fa-spin'), 'icons.css defines .fa-spin');
+
+    // Progressive .reveal default visibility
+    const portfolioCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    assert.match(portfolioCss, /\.reveal\s*\{[^}]*opacity:\s*1;/, '.reveal defaults to visible (opacity: 1)');
+    assert.match(portfolioCss, /html\.js-reveal\s+\.reveal:not\(\.in\)\s*\{[^}]*opacity:\s*0;/, 'Only hides .reveal when html.js-reveal is active');
+
+    // Optimized images & self-hosted us-atlas TopoJSON
+    assert.ok(fs.statSync(path.join(__dirname, '..', 'assets', 'logo-nav.png')).size < 20 * 1024, 'assets/logo-nav.png is under 20KB');
+    assert.ok(fs.statSync(path.join(__dirname, '..', 'assets', 'img', 'kittylogo.png')).size < 20 * 1024, 'assets/img/kittylogo.png is under 20KB');
+    for (const webpRel of [
+        path.join('assets', 'img', 'faces', 'rohan.webp'),
+        path.join('assets', 'img', 'faces', 'dj1.webp'),
+        path.join('assets', 'img', 'faces', 'dj2.webp'),
+        path.join('assets', 'img', 'favicon-512x512.png'),
+    ]) {
+        assert.ok(fs.existsSync(path.join(__dirname, '..', webpRel)), `${webpRel} exists`);
+    }
+    const topoPath = path.join(__dirname, '..', 'assets', 'data', 'states-albers-10m.json');
+    assert.ok(fs.existsSync(topoPath), 'Self-hosted us-atlas TopoJSON exists');
+    const raasHtml = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+    assert.ok(raasHtml.includes('../assets/data/states-albers-10m.json'), 'raas/index.html loads self-hosted TopoJSON');
+    assert.ok(!raasHtml.includes('cdn.jsdelivr.net'), 'raas/index.html removes cdn.jsdelivr.net dependency');
+
+    // Homepage semantic HTML & unified JSON-LD
+    const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.ok(indexHtml.includes('<footer class="site-footer">'), 'index.html includes semantic footer');
+    assert.ok(indexHtml.includes('media="print" onload="this.media=\'all\'"'), 'index.html loads Caveat font asynchronously');
+    const indexLd = JSON.parse(indexHtml.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]);
+    assert.strictEqual(
+        indexLd['@graph'].filter((n) => n['@type'] === 'WebApplication').length,
+        3,
+        'index.html JSON-LD includes WebApplication nodes for FuzzArchives, SpotKit, and Beli Normalization'
+    );
+
+    // Subpages: headings, mailto links, buttons instead of href="#", unified #person / #rova
+    const djHtml = fs.readFileSync(path.join(__dirname, '..', 'dj', 'index.html'), 'utf8');
+    assert.ok(djHtml.includes('<h1 class="title">DJ ROVA<span class="cursor"></span></h1>'), 'dj/index.html uses descriptive H1');
+    assert.ok(djHtml.includes('href="mailto:rohanvar@gmail.com?subject=DJ%20Booking%20Inquiry"'), 'dj/index.html uses real mailto href');
+    assert.ok(!djHtml.includes('href="#"'), 'dj/index.html has no placeholder href="#" links');
+    const djLd = JSON.parse(djHtml.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]);
+    const djPerson = djLd['@graph'].find((n) => n['@type'] === 'Person');
+    assert.ok(!djPerson.jobTitle, 'dj/index.html #person does not conflict with root jobTitle');
+    assert.ok(djLd['@graph'].some((n) => n['@id'] === 'https://rohanvarshney.github.io/#rova'), 'dj/index.html uses shared #rova @id');
+
+    const prodHtml = fs.readFileSync(path.join(__dirname, '..', 'production', 'index.html'), 'utf8');
+    assert.ok(prodHtml.includes('<h1 class="title">ROVA Production<span class="cursor"></span></h1>'), 'production/index.html uses descriptive H1');
+    assert.ok(prodHtml.includes('href="mailto:rohanvar@gmail.com?subject=Production%20Collab"'), 'production/index.html uses real mailto href');
+    assert.ok(!prodHtml.includes('TODO:'), 'production/index.html removes leftover TODO comment');
+    const prodLd = JSON.parse(prodHtml.match(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/)[1]);
+    const prodPerson = prodLd['@graph'].find((n) => n['@type'] === 'Person');
+    assert.ok(!prodPerson.jobTitle, 'production/index.html #person does not conflict with root jobTitle');
+
+    // Manifest, 404, llms.txt, resume.pdf metadata
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'site.webmanifest'), 'utf8'));
+    assert.strictEqual(manifest.start_url, '/');
+    assert.strictEqual(manifest.icons.length, 2);
+
+    const notFoundHtml = fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8');
+    assert.ok(notFoundHtml.includes('<meta name="robots" content="noindex, follow">'), '404.html sets noindex, follow');
+
+    const llmsTxt = fs.readFileSync(path.join(__dirname, '..', 'llms.txt'), 'utf8');
+    assert.ok(llmsTxt.includes('https://rohanvarshney.github.io/'), 'llms.txt references site URL');
+    assert.ok(!llmsTxt.includes('.mp3') && !llmsTxt.includes('/assets/audio/'), 'llms.txt does not leak private audio asset paths');
+
+    const resumeBytes = fs.readFileSync(path.join(__dirname, '..', 'resume.pdf')).toString('latin1');
+    assert.ok(resumeBytes.includes('/Title') && resumeBytes.includes('/Author'), 'resume.pdf contains Title and Author PDF metadata');
 });

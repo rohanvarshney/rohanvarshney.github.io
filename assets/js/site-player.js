@@ -1568,7 +1568,7 @@
   var suppressAutoMountDepth = 0;
 
   function isPersistentAssetHref(href) {
-    return /font-awesome|persistent-player\.css/i.test(href || '');
+    return /font-awesome|icons\.css|persistent-player\.css/i.test(href || '');
   }
 
   function isPersistentScriptSrc(src) {

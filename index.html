@@ -11,14 +11,13 @@
   </script>
   <meta charset="utf-8" />
   <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="icon" type="image/x-icon" href="./assets/img/logo.ico">
   <link rel="icon" type="image/png" sizes="48x48" href="./assets/img/favicon-48x48.png">
   <link rel="icon" type="image/png" sizes="96x96" href="./assets/img/favicon-96x96.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/img/favicon-192x192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/img/apple-touch-icon.png">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+  <link rel="manifest" href="/site.webmanifest">
   <title>Rohan Varshney — Senior Software Engineer at Lyft | ROVA</title>
-  <meta content='width=device-width, initial-scale=1.0, shrink-to-fit=no' name='viewport' />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="author" content="Rohan Varshney">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="msvalidate.01" content="67C6AC61A5185ACBF041E94DD59EC41D">
@@ -43,12 +42,13 @@
   <meta name="twitter:image" content="https://rohanvarshney.github.io/assets/img/og-home.jpg">
   <meta name="twitter:image:alt" content="Rohan Varshney — Senior Software Engineer at Lyft and ROVA DJ / Music Producer">
 
-  <link rel="preconnect" href="https://maxcdn.bootstrapcdn.com" crossorigin>
   <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap">
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/latest/css/font-awesome.min.css">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap"></noscript>
+  <link rel="stylesheet" href="./assets/css/icons.css">
   <link rel="stylesheet" href="./assets/css/persistent-player.css">
   <script src="./assets/js/analytics.js" defer></script>
   <script src="./assets/js/site-player.js" defer></script>
@@ -64,6 +64,7 @@
         "name": "Rohan Varshney",
         "alternateName": "ROVA",
         "url": "https://rohanvarshney.github.io/",
+        "inLanguage": "en-US",
         "publisher": {
           "@id": "https://rohanvarshney.github.io/#person"
         }
@@ -73,6 +74,14 @@
         "@id": "https://rohanvarshney.github.io/#webpage",
         "url": "https://rohanvarshney.github.io/",
         "name": "Rohan Varshney — Senior Software Engineer at Lyft | ROVA",
+        "inLanguage": "en-US",
+        "dateModified": "2026-12-25",
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://rohanvarshney.github.io/assets/img/og-home.jpg",
+          "width": 1200,
+          "height": 630
+        },
         "isPartOf": {
           "@id": "https://rohanvarshney.github.io/#website"
         },
@@ -86,6 +95,24 @@
         "name": "Rohan Varshney",
         "alternateName": "ROVA",
         "jobTitle": "Senior Software Engineer",
+        "hasOccupation": [
+          {
+            "@type": "Occupation",
+            "name": "Senior Software Engineer",
+            "occupationLocation": {
+              "@type": "City",
+              "name": "New York"
+            }
+          },
+          {
+            "@type": "Occupation",
+            "name": "DJ & Music Producer",
+            "occupationLocation": {
+              "@type": "City",
+              "name": "New York"
+            }
+          }
+        ],
         "worksFor": {
           "@type": "Organization",
           "name": "Lyft"
@@ -118,6 +145,39 @@
           "https://open.spotify.com/user/rohanvar",
           "https://beliapp.co/app/rohanvar"
         ]
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://fuzzarchives.net/#app",
+        "name": "FuzzArchives",
+        "url": "https://fuzzarchives.net",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web",
+        "author": {
+          "@id": "https://rohanvarshney.github.io/#person"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://rohanvarshney.github.io/SpotKit/#app",
+        "name": "SpotKit",
+        "url": "https://rohanvarshney.github.io/SpotKit/",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web",
+        "author": {
+          "@id": "https://rohanvarshney.github.io/#person"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://rohanvarshney.github.io/beli-ranking-normalization/#app",
+        "name": "Beli Ranking Normalization",
+        "url": "https://rohanvarshney.github.io/beli-ranking-normalization/",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web",
+        "author": {
+          "@id": "https://rohanvarshney.github.io/#person"
+        }
       }
     ]
   }
@@ -641,6 +701,11 @@
       display: block;
     }
 
+    .image-wrapper picture {
+      display: block;
+      width: 100%;
+    }
+
     .profile-image {
       width: 100%;
       height: auto;
@@ -780,6 +845,44 @@
 
     .microsoft-blue {
       color: #0078D4;
+    }
+
+    .intro-meta {
+      font-size: 0.76rem;
+      line-height: 1.5;
+      letter-spacing: 0.03em;
+      color: #666;
+      margin-top: 4px;
+    }
+
+    .site-footer {
+      max-width: 920px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      font-size: 0.74rem;
+      color: #666;
+    }
+
+    .site-footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .site-footer a {
+      color: #555;
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .site-footer a:hover {
+      color: #dc143c;
     }
 
     .social-section {
@@ -1195,9 +1298,9 @@
     <div class="topnav-inner">
       <a class="topnav-brand" href="./" aria-label="Rohan Varshney Home"
         data-analytics-event="navigation_click" data-analytics-category="navigation" data-analytics-label="Nav Home Logo">
-        <img src="./assets/logo-transparent.png" alt="RovA logo" class="topnav-logo">
+        <img src="./assets/logo-nav.png" alt="RovA logo" class="topnav-logo" width="240" height="97" decoding="async">
         <span class="topnav-brand-dot" aria-hidden="true">&bull;</span>
-        <img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature">
+        <img src="./assets/freehand-signature-3.png" alt="RovA signature" class="topnav-signature" width="600" height="340" decoding="async">
       </a>
       <div class="nav-switcher" data-nav-dropdown>
         <button type="button" class="nav-switcher-btn" data-nav-dropdown-toggle aria-expanded="false" aria-controls="home-page-switcher">
@@ -1319,7 +1422,10 @@
         <div class="image-wrapper">
           <div class="image-background"></div>
           <canvas class="ambiance-canvas" data-ambiance-canvas aria-hidden="true"></canvas>
-          <img src="./assets/img/faces/rohan.jpg" alt="Rohan Varshney" class="profile-image" width="1200" height="800" fetchpriority="high" decoding="async">
+          <picture>
+            <source srcset="./assets/img/faces/rohan.webp" type="image/webp">
+            <img src="./assets/img/faces/rohan.jpg" alt="Rohan Varshney" class="profile-image" width="1200" height="800" fetchpriority="high" decoding="async">
+          </picture>
           <div class="portrait-cassette" data-portrait-cassette aria-hidden="true">
             <svg viewBox="0 0 600 400" width="100%" height="100%" preserveAspectRatio="none" role="presentation">
               <defs>
@@ -1463,10 +1569,13 @@
         <div class="intro-subtext">
           EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>
         </div>
+        <div class="intro-meta">
+          NYC &middot; Georgia Tech &middot; Data &amp; ML Infrastructure &middot; ROVA
+        </div>
       </div>
 
-      <div class="social-section">
-        <div class="social-section-title">Professional</div>
+      <section class="social-section" aria-labelledby="section-professional">
+        <h2 id="section-professional" class="social-section-title">Professional</h2>
         <div class="social-section-tagline">Moving data faster to the right places.</div>
         <div class="social-icons">
           <a href="resume.pdf" target="_blank" rel="noopener noreferrer" class="link-pill link-pill-primary" aria-label="Résumé"
@@ -1492,10 +1601,10 @@
             <span class="link-label">GitHub</span>
           </a>
         </div>
-      </div>
+      </section>
 
-      <div class="social-section">
-        <div class="social-section-title">Personal</div>
+      <section class="social-section" aria-labelledby="section-personal">
+        <h2 id="section-personal" class="social-section-title">Personal</h2>
         <div class="social-section-tagline">Always exploring, always eating, always listening.</div>
         <div class="social-icons social-icons-teal">
           <a href="https://www.instagram.com/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal" aria-label="Instagram"
@@ -1514,11 +1623,11 @@
             <span class="link-label">Spotify</span>
           </a>
         </div>
-      </div>
+      </section>
 
-      <div class="social-section">
+      <section class="social-section" aria-labelledby="section-portfolio">
         <div class="social-section-head">
-          <div class="social-section-title">Portfolio</div>
+          <h2 id="section-portfolio" class="social-section-title">Portfolio</h2>
           <span class="social-section-kicker">&middot; pages on this site</span>
         </div>
         <div class="social-section-tagline">Moving crowds to the right frequencies.</div>
@@ -1571,11 +1680,11 @@
             <span class="pill-arrow" aria-hidden="true">&rarr;</span>
           </a>
         </div>
-      </div>
+      </section>
 
-      <div class="social-section">
+      <section class="social-section" aria-labelledby="section-projects">
         <div class="social-section-head">
-          <div class="social-section-title">Projects</div>
+          <h2 id="section-projects" class="social-section-title">Projects</h2>
           <span class="social-section-kicker is-teal">&middot; things I've worked on</span>
         </div>
         <div class="social-section-tagline">Taking ideas from concept to code.</div>
@@ -1610,10 +1719,20 @@
           <span id="coming-soon-text">Coming soon!</span>
           <button type="button" class="banner-close" aria-label="Close banner" onclick="hideComingSoon()">&times;</button>
         </div>
-      </div>
+      </section>
     </div>
   </div>
   </main>
+
+  <footer class="site-footer">
+    <span>Rohan Varshney (ROVA) &middot; New York, NY</span>
+    <div class="site-footer-links">
+      <a href="/production/" data-analytics-event="portfolio_link_click" data-analytics-category="footer" data-analytics-label="Footer Production" data-analytics-status="live">Production</a>
+      <a href="/dj/" data-analytics-event="portfolio_link_click" data-analytics-category="footer" data-analytics-label="Footer DJing" data-analytics-status="live">DJing</a>
+      <a href="/raas/" data-analytics-event="portfolio_link_click" data-analytics-category="footer" data-analytics-label="Footer Raas / Garba" data-analytics-status="live">Raas / Garba</a>
+      <a href="resume.pdf" target="_blank" rel="noopener noreferrer" data-analytics-event="resume_download" data-analytics-category="footer" data-analytics-label="Footer Resume PDF">R&eacute;sum&eacute;</a>
+    </div>
+  </footer>
 
   <script>
     var bannerTimeout;

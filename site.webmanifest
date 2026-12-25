@@ -1,0 +1,21 @@
+{
+  "name": "Rohan Varshney — ROVA",
+  "short_name": "Rohan Varshney",
+  "description": "Senior Software Engineer at Lyft in NYC, DJ & Music Producer (ROVA).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "#dc143c",
+  "icons": [
+    {
+      "src": "/assets/img/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/img/favicon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

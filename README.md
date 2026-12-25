@@ -27,6 +27,14 @@ node scripts/generate-og-cards.js          # regenerate all 4 cards
 node scripts/generate-og-cards.js home dj  # regenerate specific card(s)
 ```
 
+## Updating Sitemap
+
+Regenerate `sitemap.xml` with accurate `<lastmod>` dates from git history:
+
+```bash
+node scripts/update-sitemap.js
+```
+
 ## Tests
 
 ```bash
