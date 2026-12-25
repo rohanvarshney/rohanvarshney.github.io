@@ -133,6 +133,7 @@
     silentAnalyserFrames: 0,
   };
   var mediaHandlersRegistered = false;
+  var isProgressScrubbing = false;
   var attachedAdapter = null;
   var barRefs = null;
 
@@ -727,12 +728,111 @@
     });
 
     if (progressEl) {
-      progressEl.addEventListener('click', function (event) {
+      var scrubPointerId = null;
+      var scrubRatio = 0;
+      var suppressNextClick = false;
+
+      function ratioFromClientX(clientX) {
         var rect = progressEl.getBoundingClientRect ? progressEl.getBoundingClientRect() : null;
-        if (!rect || !rect.width) {
+        if (!rect || !rect.width || typeof clientX !== 'number') {
+          return null;
+        }
+        return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      }
+
+      function previewScrub(ratio) {
+        if (progressFillEl) {
+          progressFillEl.style.width = (ratio * 100).toFixed(2) + '%';
+        }
+        progressEl.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+        if (timeEl && audio && state.track && state.loadedUrl === state.track.url && isFinite(audio.duration) && audio.duration > 0) {
+          timeEl.textContent = formatTime(ratio * audio.duration) + ' / ' + formatTime(audio.duration);
+        }
+      }
+
+      function endScrubState() {
+        isProgressScrubbing = false;
+        if (progressEl.classList) {
+          progressEl.classList.remove('is-scrubbing');
+        }
+        if (scrubPointerId !== null && typeof progressEl.releasePointerCapture === 'function') {
+          try {
+            progressEl.releasePointerCapture(scrubPointerId);
+          } catch (e) {}
+        }
+        scrubPointerId = null;
+      }
+
+      progressEl.addEventListener('pointerdown', function (event) {
+        if ((event.pointerType === 'mouse' && event.button !== 0) || !state.track) {
           return;
         }
-        var ratio = (event.clientX - rect.left) / rect.width;
+        var ratio = ratioFromClientX(event.clientX);
+        if (ratio === null) {
+          return;
+        }
+        isProgressScrubbing = true;
+        scrubPointerId = event.pointerId !== undefined ? event.pointerId : null;
+        scrubRatio = ratio;
+        if (progressEl.classList) {
+          progressEl.classList.add('is-scrubbing');
+        }
+        if (scrubPointerId !== null && typeof progressEl.setPointerCapture === 'function') {
+          try {
+            progressEl.setPointerCapture(scrubPointerId);
+          } catch (e) {}
+        }
+        previewScrub(ratio);
+      });
+
+      progressEl.addEventListener('pointermove', function (event) {
+        if (!isProgressScrubbing || (scrubPointerId !== null && event.pointerId !== scrubPointerId)) {
+          return;
+        }
+        var ratio = ratioFromClientX(event.clientX);
+        if (ratio === null) {
+          return;
+        }
+        scrubRatio = ratio;
+        previewScrub(scrubRatio);
+      });
+
+      progressEl.addEventListener('pointerup', function (event) {
+        if (!isProgressScrubbing || (scrubPointerId !== null && event.pointerId !== scrubPointerId)) {
+          return;
+        }
+        var finalRatio = ratioFromClientX(event.clientX);
+        if (finalRatio === null) {
+          finalRatio = scrubRatio;
+        }
+        endScrubState();
+        suppressNextClick = true;
+        setTimeout(function () {
+          suppressNextClick = false;
+        }, 0);
+        seekToRatio(finalRatio, 'mini_player_scrub');
+      });
+
+      function cancelScrub() {
+        if (!isProgressScrubbing) {
+          return;
+        }
+        endScrubState();
+        syncMiniPlayerUi();
+      }
+
+      progressEl.addEventListener('pointercancel', cancelScrub);
+      progressEl.addEventListener('lostpointercapture', cancelScrub);
+
+      progressEl.addEventListener('click', function (event) {
+        if (suppressNextClick) {
+          suppressNextClick = false;
+          return;
+        }
+        var ratio = ratioFromClientX(event.clientX);
+        if (ratio === null) {
+          return;
+        }
         seekToRatio(ratio, 'mini_player_scrub');
       });
       progressEl.addEventListener('keydown', function (event) {
@@ -811,7 +911,7 @@
       ? formatTime(currentSec || 0) + ' / ' + durLabel
       : formatTime(currentSec || 0);
 
-    if (barRefs) {
+    if (barRefs && !isProgressScrubbing) {
       if (barRefs.progressFillEl) {
         barRefs.progressFillEl.style.width = (ratio * 100).toFixed(2) + '%';
       }

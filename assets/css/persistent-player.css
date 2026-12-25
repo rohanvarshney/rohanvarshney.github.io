@@ -31,6 +31,19 @@
   display: flex;
   align-items: flex-start;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.site-player-progress::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  bottom: -4px;
+  z-index: 2;
 }
 
 .site-player-progress:focus-visible {
@@ -51,12 +64,20 @@
   height: 5px;
 }
 
+.site-player-progress.is-scrubbing .site-player-progress-track {
+  height: 6px;
+}
+
 .site-player-progress-fill {
   position: relative;
   width: 0%;
   height: 100%;
   background: var(--red, #dc143c);
   transition: width 0.08s linear;
+}
+
+.site-player-progress.is-scrubbing .site-player-progress-fill {
+  transition: none;
 }
 
 .site-player-progress-fill::after {
@@ -76,6 +97,10 @@
 .site-player-progress:hover .site-player-progress-fill::after,
 .site-player-progress:focus-visible .site-player-progress-fill::after {
   transform: translateY(-50%) scale(1);
+}
+
+.site-player-progress.is-scrubbing .site-player-progress-fill::after {
+  transform: translateY(-50%) scale(1.35);
 }
 
 /* Main bar inner layout */
@@ -328,6 +353,32 @@ body.has-site-player {
 
 body.has-site-player .toast {
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  .site-player-progress::before {
+    top: -22px;
+    bottom: -4px;
+  }
+
+  .site-player-progress-track {
+    height: 4px;
+  }
+
+  .site-player-progress-fill::after {
+    width: 12px;
+    height: 12px;
+    right: -6px;
+    transform: translateY(-50%) scale(1);
+  }
+
+  .site-player-progress.is-scrubbing .site-player-progress-track {
+    height: 6px;
+  }
+
+  .site-player-progress.is-scrubbing .site-player-progress-fill::after {
+    transform: translateY(-50%) scale(1.35);
+  }
 }
 
 @media (max-width: 720px) {

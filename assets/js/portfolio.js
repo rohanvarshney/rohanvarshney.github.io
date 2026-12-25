@@ -660,6 +660,134 @@
     }
   }
 
+  function bindWaveformScrub(waveEl, handlers) {
+    if (!waveEl) {
+      return;
+    }
+    var isScrubbing = false;
+    var pointerId = null;
+    var startX = 0;
+    var lastRatio = 0;
+    var didDrag = false;
+    var suppressNextClick = false;
+
+    function ratioFromClientX(clientX) {
+      var rect = waveEl.getBoundingClientRect ? waveEl.getBoundingClientRect() : null;
+      if (!rect || !rect.width || typeof clientX !== 'number') {
+        return null;
+      }
+      return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    }
+
+    function endScrub() {
+      isScrubbing = false;
+      if (waveEl.classList) {
+        waveEl.classList.remove('is-scrubbing');
+      }
+      if (pointerId !== null && typeof waveEl.releasePointerCapture === 'function') {
+        try {
+          waveEl.releasePointerCapture(pointerId);
+        } catch (e) {}
+      }
+      pointerId = null;
+      if (handlers.onScrubChange) {
+        handlers.onScrubChange(false);
+      }
+    }
+
+    waveEl.addEventListener('pointerdown', function (event) {
+      if (event.pointerType === 'mouse' && event.button !== 0) {
+        return;
+      }
+      var ratio = ratioFromClientX(event.clientX);
+      if (ratio === null) {
+        return;
+      }
+      isScrubbing = true;
+      pointerId = event.pointerId !== undefined ? event.pointerId : null;
+      startX = event.clientX;
+      lastRatio = ratio;
+      didDrag = false;
+      if (waveEl.classList) {
+        waveEl.classList.add('is-scrubbing');
+      }
+      if (pointerId !== null && typeof waveEl.setPointerCapture === 'function') {
+        try {
+          waveEl.setPointerCapture(pointerId);
+        } catch (e) {}
+      }
+      if (handlers.onScrubChange) {
+        handlers.onScrubChange(true);
+      }
+      if (handlers.onPreview) {
+        handlers.onPreview(ratio);
+      }
+    });
+
+    waveEl.addEventListener('pointermove', function (event) {
+      if (!isScrubbing || (pointerId !== null && event.pointerId !== pointerId)) {
+        return;
+      }
+      var ratio = ratioFromClientX(event.clientX);
+      if (ratio === null) {
+        return;
+      }
+      if (Math.abs(event.clientX - startX) > 4) {
+        didDrag = true;
+      }
+      lastRatio = ratio;
+      if (handlers.onPreview) {
+        handlers.onPreview(lastRatio);
+      }
+    });
+
+    waveEl.addEventListener('pointerup', function (event) {
+      if (!isScrubbing || (pointerId !== null && event.pointerId !== pointerId)) {
+        return;
+      }
+      var finalRatio = ratioFromClientX(event.clientX);
+      if (finalRatio === null) {
+        finalRatio = lastRatio;
+      }
+      var wasDrag = didDrag;
+      endScrub();
+      suppressNextClick = true;
+      setTimeout(function () {
+        suppressNextClick = false;
+      }, 0);
+      if (handlers.onCommit) {
+        handlers.onCommit(finalRatio, wasDrag);
+      }
+    });
+
+    function cancelScrub() {
+      if (!isScrubbing) {
+        return;
+      }
+      endScrub();
+      if (handlers.onCancel) {
+        handlers.onCancel();
+      }
+    }
+
+    waveEl.addEventListener('pointercancel', cancelScrub);
+    waveEl.addEventListener('lostpointercapture', cancelScrub);
+
+    waveEl.addEventListener('click', function (event) {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
+      var ratio = ratioFromClientX(event.clientX);
+      if (ratio === null) {
+        return;
+      }
+      if (handlers.onCommit) {
+        handlers.onCommit(ratio, false);
+      }
+    });
+  }
+
   function initPersistentPagePlayer(player) {
     var sitePlayer = window.SitePlayer;
     var audioBase = player.getAttribute('data-audio-base') || '';
@@ -1018,6 +1146,7 @@
       return Boolean(st && st.isActive && st.source && st.source.pagePath === sourceInfo.pagePath && st.track);
     }
 
+    var isWaveScrubbing = false;
     var adapter = {
       pagePath: sourceInfo.pagePath,
       syncFromState: function (st) {
@@ -1031,14 +1160,16 @@
         }
         syncModeButtons(playbackMode);
         applyTrackMetadataToDom(st.track);
-        setWaveformProgress(wave, st.progressRatio || 0);
-        if (timeEl) {
-          var durLabel = isFinite(st.duration) && st.duration > 0
-            ? formatTime(st.duration)
-            : (st.track.durationLabel || localDurationLabel);
-          timeEl.textContent = durLabel
-            ? formatTime(st.currentTime || 0) + ' / ' + durLabel
-            : formatTime(st.currentTime || 0);
+        if (!isWaveScrubbing) {
+          setWaveformProgress(wave, st.progressRatio || 0);
+          if (timeEl) {
+            var durLabel = isFinite(st.duration) && st.duration > 0
+              ? formatTime(st.duration)
+              : (st.track.durationLabel || localDurationLabel);
+            timeEl.textContent = durLabel
+              ? formatTime(st.currentTime || 0) + ' / ' + durLabel
+              : formatTime(st.currentTime || 0);
+          }
         }
         syncButtonStates(Boolean(st.isPlaying), Boolean(st.isLoading));
       },
@@ -1100,18 +1231,36 @@
     }
 
     if (wave) {
-      wave.addEventListener('click', function (event) {
-        var rect = wave.getBoundingClientRect ? wave.getBoundingClientRect() : null;
-        if (!rect || !rect.width) {
-          return;
-        }
-        var ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-        var st = sitePlayer.getState();
-        if (isThisPageActiveSource(st)) {
-          sitePlayer.seekToRatio(ratio, 'waveform_click');
-        } else {
-          playTargetRow(activeRow, 'waveform_seek', ratio);
-        }
+      bindWaveformScrub(wave, {
+        onScrubChange: function (active) {
+          isWaveScrubbing = active;
+        },
+        onPreview: function (ratio) {
+          setWaveformProgress(wave, ratio);
+          var st = sitePlayer.getState();
+          if (timeEl && isThisPageActiveSource(st) && isFinite(st.duration) && st.duration > 0) {
+            timeEl.textContent = formatTime(ratio * st.duration) + ' / ' + formatTime(st.duration);
+          }
+        },
+        onCommit: function (ratio, didDrag) {
+          var st = sitePlayer.getState();
+          if (isThisPageActiveSource(st)) {
+            sitePlayer.seekToRatio(ratio, didDrag ? 'waveform_scrub' : 'waveform_click');
+          } else {
+            playTargetRow(activeRow, 'waveform_seek', ratio);
+          }
+        },
+        onCancel: function () {
+          var st = sitePlayer.getState();
+          if (isThisPageActiveSource(st)) {
+            adapter.syncFromState(st);
+          } else {
+            setWaveformProgress(wave, 0);
+            if (timeEl && localDurationLabel) {
+              timeEl.textContent = '0:00 / ' + localDurationLabel;
+            }
+          }
+        },
       });
       wave.addEventListener('keydown', function (event) {
         var st = sitePlayer.getState();
@@ -1265,6 +1414,7 @@
       var initialActiveRow = activeRow;
       var initialKicker = kickerEl ? kickerEl.textContent.trim() : 'Featured Track';
       var isLoading = false;
+      var isWaveScrubbing = false;
       var pendingSeekRatio = null;
       var pendingResumeTime = null;
       var retriedExpiredUrl = false;
@@ -1665,7 +1815,7 @@
           updateMediaSessionPosition();
         });
         audio.addEventListener('timeupdate', function () {
-          if (isFinite(audio.duration) && audio.duration > 0) {
+          if (!isWaveScrubbing && isFinite(audio.duration) && audio.duration > 0) {
             setWaveformProgress(wave, audio.currentTime / audio.duration);
             updateTimeDisplay(audio.currentTime, audio.duration);
           }
@@ -1938,13 +2088,28 @@
       }
 
       if (wave) {
-        wave.addEventListener('click', function (event) {
-          var rect = wave.getBoundingClientRect ? wave.getBoundingClientRect() : null;
-          if (!rect || !rect.width) {
-            return;
-          }
-          var ratio = (event.clientX - rect.left) / rect.width;
-          seekToRatio(ratio, 'waveform_click');
+        bindWaveformScrub(wave, {
+          onScrubChange: function (active) {
+            isWaveScrubbing = active;
+          },
+          onPreview: function (ratio) {
+            setWaveformProgress(wave, ratio);
+            if (audio && loadedUrl === currentUrl && isFinite(audio.duration) && audio.duration > 0) {
+              updateTimeDisplay(ratio * audio.duration, audio.duration);
+            }
+          },
+          onCommit: function (ratio, didDrag) {
+            seekToRatio(ratio, didDrag ? 'waveform_scrub' : 'waveform_click');
+          },
+          onCancel: function () {
+            if (audio && loadedUrl === currentUrl && isFinite(audio.duration) && audio.duration > 0) {
+              setWaveformProgress(wave, audio.currentTime / audio.duration);
+              updateTimeDisplay(audio.currentTime, audio.duration);
+            } else {
+              setWaveformProgress(wave, 0);
+              updateTimeDisplay(0, NaN);
+            }
+          },
         });
         wave.addEventListener('keydown', function (event) {
           if (event.key === ' ' || event.key === 'Enter') {

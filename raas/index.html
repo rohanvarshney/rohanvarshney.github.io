@@ -1447,8 +1447,17 @@
     [data-audio-player] .waveform {
       cursor: pointer;
       user-select: none;
-      touch-action: manipulation;
+      -webkit-user-select: none;
+      touch-action: pan-y;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    [data-audio-player] .waveform.is-scrubbing {
+      cursor: grabbing;
+    }
+
+    [data-audio-player] .waveform.is-scrubbing span {
+      transition: none;
     }
 
     .waveform span {

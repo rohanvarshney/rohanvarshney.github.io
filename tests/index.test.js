@@ -2575,7 +2575,8 @@ test('waveform downsamples to mobile width so finger tap aligns with played bars
 
         const audioWaveMatch = content.match(/\[data-audio-player\]\s*\.waveform\s*\{([^}]*)\}/);
         assert.ok(audioWaveMatch, `${label} defines [data-audio-player] .waveform`);
-        assert.match(audioWaveMatch[1], /touch-action:\s*manipulation;/, `${label} sets touch-action: manipulation on interactive waveform`);
+        assert.match(audioWaveMatch[1], /touch-action:\s*pan-y;/, `${label} sets touch-action: pan-y on interactive waveform`);
+        assert.match(content, /\[data-audio-player\]\s*\.waveform\.is-scrubbing\s*\{/, `${label} styles active .waveform.is-scrubbing state`);
     });
 
     const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portfolio.js');
@@ -6965,6 +6966,26 @@ test('assets/css/persistent-player.css hides source badge and runtime on mobile 
         /\.site-player-title\s*\{[^}]*white-space:\s*normal;[^}]*-webkit-line-clamp:\s*2;/,
         'Allows .site-player-title to wrap up to 2 lines on mobile'
     );
+    assert.match(
+        css,
+        /\.site-player-progress::before\s*\{[^}]*top:\s*-16px;[^}]*bottom:\s*-4px;/,
+        'Adds overhanging touch hit-zone ::before on .site-player-progress'
+    );
+    assert.match(
+        css,
+        /@media \(pointer:\s*coarse\),\s*\(max-width:\s*720px\)[\s\S]*?\.site-player-progress::before\s*\{[^}]*top:\s*-22px;[^}]*bottom:\s*-4px;/,
+        'Expands overhanging touch hit-zone on coarse/mobile viewports'
+    );
+    assert.match(
+        css,
+        /@media \(pointer:\s*coarse\),\s*\(max-width:\s*720px\)[\s\S]*?\.site-player-progress-fill::after\s*\{[^}]*transform:\s*translateY\(-50%\)\s*scale\(1\);/,
+        'Keeps scrub thumb always visible on touch devices'
+    );
+    assert.match(
+        css,
+        /\.site-player-progress\.is-scrubbing\s+\.site-player-progress-fill::after\s*\{[^}]*scale\(1\.35\)/,
+        'Enlarges scrub thumb while actively scrubbing'
+    );
 });
 
 test('assets/js/site-player.js SitePlayer lazy-loads audio, stays visible when paused, dismisses on ×, steps queue, and scrubs', () => {
@@ -8766,4 +8787,356 @@ test('SitePlayer handles Safari pause-at-end fallback, resets ended UI to 0:00 i
     const bar = mockDoc.getElementById('site-player-bar');
     assert.strictEqual(bar.querySelector('[data-sp-time]').textContent, '0:00 / 1:54', 'Resets mini-player time to 0:00 on ended in off mode');
     assert.strictEqual(bar.querySelector('[data-sp-progress-fill]').style.width, '0.00%', 'Resets mini-player progress fill to 0% on ended in off mode');
+});
+
+test('SitePlayer mini-player supports pointer drag scrubbing without timeupdate fighting the thumb', () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            contains(cls) { return set.has(cls); },
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (set.has(cls)) { set.delete(cls); return false; }
+                    set.add(cls); return true;
+                }
+                if (force) set.add(cls); else set.delete(cls);
+                return Boolean(force);
+            },
+        };
+    }
+
+    function makeNode(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        return {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            children: [],
+            childNodes: [],
+            style: {},
+            hidden: false,
+            disabled: false,
+            parentNode: null,
+            classList: makeClassList(),
+            _text: '',
+            get textContent() { return this._text; },
+            set textContent(v) { this._text = String(v); },
+            set innerHTML(html) {
+                this._byAttr = {
+                    '[data-sp-progress]': makeNode('div', { 'data-sp-progress': '' }),
+                    '[data-sp-progress-fill]': makeNode('div', { 'data-sp-progress-fill': '' }),
+                    '[data-sp-prev]': makeNode('button', { 'data-sp-prev': '' }),
+                    '[data-sp-play]': makeNode('button', { 'data-sp-play': '' }),
+                    '[data-sp-next]': makeNode('button', { 'data-sp-next': '' }),
+                    '[data-sp-cover]': makeNode('div', { 'data-sp-cover': '' }),
+                    '[data-sp-title]': makeNode('span', { 'data-sp-title': '' }),
+                    '[data-sp-source]': makeNode('a', { 'data-sp-source': '' }),
+                    '[data-sp-meta]': makeNode('div', { 'data-sp-meta': '' }),
+                    '[data-sp-time]': makeNode('span', { 'data-sp-time': '' }),
+                    '[data-sp-close]': makeNode('button', { 'data-sp-close': '' }),
+                };
+                this._modeButtons = [
+                    makeNode('button', { 'data-sp-mode': 'loop', 'aria-pressed': 'false' }),
+                    makeNode('button', { 'data-sp-mode': 'continue', 'aria-pressed': 'true' }),
+                ];
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); if (k === 'id') this.id = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+            removeChild(child) { this.children = this.children.filter((c) => c !== child); },
+            addEventListener(type, fn) { listeners[type] = listeners[type] || []; listeners[type].push(fn); },
+            trigger(type, ev = {}) { (listeners[type] || []).forEach((fn) => fn(ev)); },
+            getBoundingClientRect() { return { left: 0, width: 200 }; },
+            setPointerCapture() {},
+            releasePointerCapture() {},
+            querySelector(sel) { return this._byAttr ? this._byAttr[sel] || null : null; },
+            querySelectorAll(sel) { return sel === '[data-sp-mode]' ? this._modeButtons || [] : []; },
+        };
+    }
+
+    const audioInstances = [];
+    class MockAudio {
+        constructor() {
+            this.src = '';
+            this.preload = '';
+            this.loop = false;
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 20;
+            this.duration = 200;
+            this._listeners = {};
+            audioInstances.push(this);
+        }
+        load() {}
+        addEventListener(type, fn) { this._listeners[type] = this._listeners[type] || []; this._listeners[type].push(fn); }
+        emit(type) { (this._listeners[type] || []).forEach((fn) => fn()); }
+        play() { this.paused = false; this.ended = false; this.emit('playing'); return Promise.resolve(); }
+        pause() { this.paused = true; this.emit('pause'); }
+    }
+
+    const trackedEvents = [];
+    const body = makeNode('body');
+    const mockDoc = {
+        readyState: 'loading',
+        title: 'ROVA Production',
+        body,
+        head: makeNode('head'),
+        documentElement: { style: {} },
+        createElement: (tag) => makeNode(tag),
+        getElementById: (id) => body.children.find((c) => c.id === id) || null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+    };
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        Audio: MockAudio,
+        URL,
+        setTimeout,
+        clearTimeout,
+        trackAnalyticsEvent(name, params) { trackedEvents.push({ name, params }); },
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(sitePlayerJs, sandbox);
+
+    sandbox.SitePlayer.playFromPage({
+        source: { pagePath: '/production/', pageLabel: 'Production', sectionHash: '#releases', audioEventPrefix: 'production_audio' },
+        track: { url: 'https://example.com/a.mp3', trackFile: 'a.mp3', title: 'Track A', durationLabel: '3:20' },
+        queue: [{ url: 'https://example.com/a.mp3', trackFile: 'a.mp3', title: 'Track A', durationLabel: '3:20' }],
+        queueIndex: 0,
+        playbackMode: 'loop',
+    });
+
+    const bar = mockDoc.getElementById('site-player-bar');
+    const progressEl = bar.querySelector('[data-sp-progress]');
+    const fillEl = bar.querySelector('[data-sp-progress-fill]');
+    const timeEl = bar.querySelector('[data-sp-time]');
+    const audio = audioInstances[0];
+    audio.currentTime = 20;
+
+    // 1. pointerdown + pointermove previews without mutating audio.currentTime
+    progressEl.trigger('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 50 });
+    assert.strictEqual(progressEl.classList.contains('is-scrubbing'), true, 'Adds is-scrubbing class on pointerdown');
+    assert.strictEqual(fillEl.style.width, '25.00%', 'Previews 25% fill on pointerdown');
+    assert.strictEqual(audio.currentTime, 20, 'Does not seek audio mid-drag on pointerdown');
+
+    progressEl.trigger('pointermove', { pointerType: 'touch', pointerId: 1, clientX: 150 });
+    assert.strictEqual(fillEl.style.width, '75.00%', 'Updates fill to 75% on pointermove');
+    assert.strictEqual(progressEl.getAttribute('aria-valuenow'), '75', 'Updates aria-valuenow during drag');
+    assert.strictEqual(timeEl.textContent, '2:30 / 3:20', 'Previews target time during drag');
+    assert.strictEqual(audio.currentTime, 20, 'Does not seek audio mid-drag on pointermove');
+
+    // timeupdate during active scrub must not overwrite finger preview
+    audio.emit('timeupdate');
+    assert.strictEqual(fillEl.style.width, '75.00%', 'timeupdate does not fight active scrub preview');
+
+    // 2. pointerup commits seek and suppresses trailing synthetic click
+    progressEl.trigger('pointerup', { pointerType: 'touch', pointerId: 1, clientX: 150 });
+    assert.strictEqual(progressEl.classList.contains('is-scrubbing'), false, 'Removes is-scrubbing class on pointerup');
+    assert.strictEqual(audio.currentTime, 150, 'Commits seek to 75% (150s) on pointerup');
+    const seeksAfterUp = trackedEvents.filter((e) => e.name === 'production_audio_seek').length;
+    progressEl.trigger('click', { clientX: 10 });
+    assert.strictEqual(audio.currentTime, 150, 'Trailing click after pointerup is suppressed');
+    assert.strictEqual(trackedEvents.filter((e) => e.name === 'production_audio_seek').length, seeksAfterUp, 'No duplicate seek event from trailing click');
+
+    // 3. pointercancel restores live progress without seeking
+    progressEl.trigger('pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 20 });
+    assert.strictEqual(fillEl.style.width, '10.00%');
+    progressEl.trigger('pointercancel', { pointerType: 'touch', pointerId: 2 });
+    assert.strictEqual(progressEl.classList.contains('is-scrubbing'), false, 'Clears is-scrubbing on pointercancel');
+    assert.strictEqual(audio.currentTime, 150, 'pointercancel does not seek audio');
+    assert.strictEqual(fillEl.style.width, '75.00%', 'pointercancel restores live progress fill');
+});
+
+test('assets/js/portfolio.js in-page waveform supports pointer drag scrubbing in both SitePlayer and fallback modes', () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            contains(cls) { return set.has(cls); },
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (set.has(cls)) { set.delete(cls); return false; }
+                    set.add(cls); return true;
+                }
+                if (force) set.add(cls); else set.delete(cls);
+                return Boolean(force);
+            },
+        };
+    }
+
+    function makeEl(tag, { attrs = {}, classes = [], textContent = '' } = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        const node = {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            children: [],
+            childNodes: [],
+            style: {},
+            hidden: false,
+            disabled: false,
+            parentNode: null,
+            classList: makeClassList(classes),
+            _text: textContent,
+            get textContent() { return this._text; },
+            set textContent(v) {
+                this._text = String(v);
+                if (v === '') {
+                    this.children = [];
+                    this.childNodes = [];
+                }
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); if (k === 'id') this.id = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                if (child && child._isFragment) {
+                    child.children.forEach((c) => this.appendChild(c));
+                    return child;
+                }
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) { this.children = this.children.filter((c) => c !== child); },
+            addEventListener(type, fn) { listeners[type] = listeners[type] || []; listeners[type].push(fn); },
+            trigger(type, ev = {}) { (listeners[type] || []).forEach((fn) => fn(ev)); },
+            getBoundingClientRect() { return { left: 0, width: 200 }; },
+            setPointerCapture() {},
+            releasePointerCapture() {},
+            querySelector() { return null; },
+            querySelectorAll(sel) { return sel === 'span' ? this.children : []; },
+        };
+        return node;
+    }
+
+    function runMode({ withSitePlayer }) {
+        const audioInstances = [];
+        class MockAudio {
+            constructor() {
+                this.src = '';
+                this.preload = '';
+                this.loop = false;
+                this.paused = true;
+                this.ended = false;
+                this.currentTime = 20;
+                this.duration = 100;
+                this._listeners = {};
+                audioInstances.push(this);
+            }
+            load() {}
+            addEventListener(type, fn) { this._listeners[type] = this._listeners[type] || []; this._listeners[type].push(fn); }
+            emit(type) { (this._listeners[type] || []).forEach((fn) => fn()); }
+            play() { this.paused = false; this.ended = false; this.emit('playing'); return Promise.resolve(); }
+            pause() { this.paused = true; this.emit('pause'); }
+        }
+
+        const trackedEvents = [];
+        const playBtn = makeEl('button', { attrs: { 'data-play-toggle': '' } });
+        const wave = makeEl('div', { attrs: { 'data-waveform': '', 'data-bars': '10', 'data-progress': '0' } });
+        const titleEl = makeEl('h3', { attrs: { 'data-player-title': '' }, textContent: 'Move Like I Do' });
+        const timeEl = makeEl('span', { attrs: { 'data-player-time': '' }, textContent: '0:00 / 1:40' });
+        const player = makeEl('article', {
+            attrs: {
+                'data-audio-player': '',
+                'data-audio-base': '../assets/audio/',
+                'data-audio-file': 'mashups/western/move-like-i-do.mp3',
+                'data-track-title': 'Move Like I Do',
+                'data-track-duration': '1:40',
+            },
+        });
+        player.querySelector = (sel) => {
+            if (sel === '[data-play-toggle]') return playBtn;
+            if (sel === '[data-waveform]') return wave;
+            if (sel === '[data-player-title]') return titleEl;
+            if (sel === '[data-player-time]') return timeEl;
+            return null;
+        };
+        player.querySelectorAll = () => [];
+
+        const body = makeEl('body');
+        const mockDoc = {
+            readyState: 'loading',
+            title: 'ROVA Production',
+            body,
+            head: makeEl('head'),
+            documentElement: { style: {} },
+            createElement: (tag) => makeEl(tag),
+            createDocumentFragment: () => ({ _isFragment: true, children: [], appendChild(c) { this.children.push(c); } }),
+            getElementById: (id) => body.children.find((c) => c.id === id) || null,
+            querySelector: () => null,
+            querySelectorAll(sel) {
+                if (sel === '[data-waveform]') return [wave];
+                if (sel === '[data-audio-player]') return [player];
+                return [];
+            },
+            addEventListener: () => {},
+        };
+
+        const sandbox = {
+            window: null,
+            document: mockDoc,
+            navigator: { userAgent: 'Mozilla/5.0' },
+            location: new URL('https://rohanvarshney.github.io/production/'),
+            Audio: MockAudio,
+            URL,
+            setTimeout,
+            clearTimeout,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            trackAnalyticsEvent(name, params) { trackedEvents.push({ name, params }); },
+        };
+        sandbox.window = sandbox;
+        if (withSitePlayer) {
+            vm.runInNewContext(sitePlayerJs, sandbox);
+        }
+        vm.runInNewContext(portfolioJs, sandbox);
+        sandbox.PortfolioPage.mount();
+
+        playBtn.trigger('click');
+        const audio = audioInstances[0];
+        audio.currentTime = 20;
+
+        // Drag from 25% (50px) to 80% (160px)
+        wave.trigger('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 50 });
+        assert.strictEqual(wave.classList.contains('is-scrubbing'), true, 'Waveform adds is-scrubbing on pointerdown');
+        assert.strictEqual(audio.currentTime, 20, 'Waveform pointerdown does not seek mid-drag');
+
+        wave.trigger('pointermove', { pointerType: 'touch', pointerId: 1, clientX: 160 });
+        const playedCount = wave.children.filter((s) => s.classList.contains('played')).length;
+        assert.strictEqual(playedCount, 8, 'Waveform previews 8/10 played bars during drag');
+        assert.strictEqual(timeEl.textContent, '1:20 / 1:40', 'Waveform previews target time during drag');
+        assert.strictEqual(audio.currentTime, 20, 'Waveform pointermove does not seek mid-drag');
+
+        wave.trigger('pointerup', { pointerType: 'touch', pointerId: 1, clientX: 160 });
+        assert.strictEqual(wave.classList.contains('is-scrubbing'), false, 'Waveform removes is-scrubbing on pointerup');
+        assert.strictEqual(audio.currentTime, 80, 'Waveform commits seek to 80% (80s) on pointerup');
+        const lastSeek = trackedEvents.filter((e) => e.name === 'production_audio_seek').pop();
+        assert.strictEqual(lastSeek.params.seek_source, 'waveform_scrub', 'Tracks drag seek as waveform_scrub');
+
+        // pointercancel restores live progress without seeking
+        wave.trigger('pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 20 });
+        wave.trigger('pointercancel', { pointerType: 'touch', pointerId: 2 });
+        assert.strictEqual(wave.classList.contains('is-scrubbing'), false);
+        assert.strictEqual(audio.currentTime, 80, 'Waveform pointercancel does not seek');
+        assert.strictEqual(wave.children.filter((s) => s.classList.contains('played')).length, 8, 'Waveform pointercancel restores live bars');
+    }
+
+    runMode({ withSitePlayer: true });
+    runMode({ withSitePlayer: false });
 });
