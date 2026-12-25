@@ -680,6 +680,10 @@ test('dj/index.html structure and content', () => {
     assert.ok(djContent.includes('src="../assets/logo-transparent.png"'), 'Has main logo in header');
     assert.ok(djContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo in header');
     assert.ok(djContent.includes('href="../production/"'), 'Cross-links to Production');
+    assert.ok(
+        djContent.includes('href="../production/#collab"') && djContent.includes('data-analytics-label="Booking Production Link"'),
+        'DJ booking form cross-links to Production collab form'
+    );
     assert.ok(djContent.includes('class="nav-switcher" data-nav-dropdown'), 'DJ topnav includes page switcher dropdown');
     assert.ok(djContent.includes('data-analytics-label="Switcher Resume PDF"'), 'DJ page switcher includes Résumé PDF link');
     const djSwitcherMatch = djContent.match(/id="dj-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
