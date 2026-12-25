@@ -2824,6 +2824,142 @@
     });
   }
 
+  function hydrateAudioCatalogs() {
+    var catalog = typeof window !== 'undefined' ? window.__ROVA_AUDIO_CATALOG : null;
+    if (!catalog) {
+      return;
+    }
+
+    document.querySelectorAll('[data-audio-player][data-catalog-section]').forEach(function (player) {
+      var section = player.getAttribute('data-catalog-section');
+      var tracks = section && Array.isArray(catalog[section]) ? catalog[section] : null;
+      if (!tracks || !tracks.length) {
+        return;
+      }
+
+      var featured = tracks[0];
+      for (var i = 0; i < tracks.length; i++) {
+        if (tracks[i].featured) {
+          featured = tracks[i];
+          break;
+        }
+      }
+
+      player.setAttribute('data-audio-file', featured.file);
+      player.setAttribute('data-track-title', featured.title);
+      player.setAttribute('data-track-duration', featured.duration);
+
+      var coverEl = player.querySelector('[data-player-cover]');
+      if (coverEl) {
+        coverEl.textContent = featured.cover;
+      }
+      var titleEl = player.querySelector('[data-player-title]');
+      if (titleEl) {
+        titleEl.textContent = featured.title;
+      }
+      var metaEl = player.querySelector('[data-player-meta]');
+      if (metaEl) {
+        metaEl.textContent = featured.meta;
+      }
+      var playBtn = player.querySelector('[data-play-toggle]');
+      if (playBtn) {
+        playBtn.setAttribute('aria-label', 'Play ' + featured.title);
+      }
+      var wave = player.querySelector('[data-waveform]');
+      if (wave) {
+        wave.setAttribute('data-seed', String(featured.seed));
+        wave.setAttribute('data-peaks', featured.peaks);
+        wave.setAttribute('data-progress', '0');
+      }
+      var timeEl = player.querySelector('[data-player-time]');
+      if (timeEl) {
+        timeEl.textContent = '0:00 / ' + featured.duration;
+      }
+    });
+
+    document.querySelectorAll('[data-catalog-list]').forEach(function (listEl) {
+      var section = listEl.getAttribute('data-catalog-list');
+      var tracks = section && Array.isArray(catalog[section]) ? catalog[section] : null;
+      if (!tracks || !tracks.length) {
+        return;
+      }
+
+      var existingGenerated = listEl.querySelectorAll
+        ? Array.prototype.slice.call(listEl.querySelectorAll('[data-catalog-generated="true"]'))
+        : [];
+      for (var r = 0; r < existingGenerated.length; r++) {
+        if (existingGenerated[r].parentNode) {
+          existingGenerated[r].parentNode.removeChild(existingGenerated[r]);
+        }
+      }
+
+      var fragment = document.createDocumentFragment();
+      for (var i = 0; i < tracks.length; i++) {
+        var trackItem = tracks[i];
+        var li = document.createElement('li');
+        li.className = trackItem.featured ? 'release is-active' : 'release';
+        li.setAttribute('data-catalog-generated', 'true');
+        li.setAttribute('data-category', trackItem.category);
+        if (trackItem.subcategory) {
+          li.setAttribute('data-subcategory', trackItem.subcategory);
+        }
+        li.setAttribute('data-audio-file', trackItem.file);
+        li.setAttribute('data-track-duration', trackItem.duration);
+        li.setAttribute('data-seed', String(trackItem.seed));
+        li.setAttribute('data-peaks', trackItem.peaks);
+
+        var coverDiv = document.createElement('div');
+        coverDiv.className = 'cover';
+        coverDiv.setAttribute('aria-hidden', 'true');
+        coverDiv.textContent = trackItem.cover;
+        li.appendChild(coverDiv);
+
+        var infoDiv = document.createElement('div');
+        if (trackItem.subLabel) {
+          var headDiv = document.createElement('div');
+          headDiv.className = 'release-head';
+          var titleDiv = document.createElement('div');
+          titleDiv.className = 'release-title';
+          titleDiv.textContent = trackItem.title;
+          var genreSpan = document.createElement('span');
+          genreSpan.className = 'release-genre';
+          genreSpan.textContent = trackItem.subLabel;
+          headDiv.appendChild(titleDiv);
+          headDiv.appendChild(genreSpan);
+          infoDiv.appendChild(headDiv);
+        } else {
+          var plainTitleDiv = document.createElement('div');
+          plainTitleDiv.className = 'release-title';
+          plainTitleDiv.textContent = trackItem.title;
+          infoDiv.appendChild(plainTitleDiv);
+        }
+        var metaDiv = document.createElement('div');
+        metaDiv.className = 'release-meta';
+        metaDiv.textContent = trackItem.meta;
+        infoDiv.appendChild(metaDiv);
+        li.appendChild(infoDiv);
+
+        var linksDiv = document.createElement('div');
+        linksDiv.className = 'release-links';
+        var rowPlayBtn = document.createElement('button');
+        rowPlayBtn.type = 'button';
+        rowPlayBtn.className = 'release-play-btn';
+        rowPlayBtn.setAttribute('data-release-play', '');
+        rowPlayBtn.setAttribute('aria-label', 'Play ' + trackItem.title);
+        rowPlayBtn.setAttribute('aria-pressed', 'false');
+        var icon = document.createElement('i');
+        icon.className = 'fa fa-play';
+        icon.setAttribute('aria-hidden', 'true');
+        rowPlayBtn.appendChild(icon);
+        linksDiv.appendChild(rowPlayBtn);
+        li.appendChild(linksDiv);
+
+        fragment.appendChild(li);
+      }
+      listEl.appendChild(fragment);
+    });
+  }
+
   function mountPage() {
     unmountPage();
     initEmailLinks();
@@ -2832,6 +2968,7 @@
     initCopy();
     initBioTabs();
     initForms();
+    hydrateAudioCatalogs();
     initWaveforms();
     initAudioPlayers();
     initFilters();

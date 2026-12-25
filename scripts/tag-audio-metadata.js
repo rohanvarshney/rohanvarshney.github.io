@@ -1,0 +1,429 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+function decodeSynchsafe(b, offset) {
+  return (
+    ((b[offset] & 0x7f) << 21) |
+    ((b[offset + 1] & 0x7f) << 14) |
+    ((b[offset + 2] & 0x7f) << 7) |
+    (b[offset + 3] & 0x7f)
+  );
+}
+
+function encodeSynchsafe(num) {
+  const out = Buffer.alloc(4);
+  out[0] = (num >> 21) & 0x7f;
+  out[1] = (num >> 14) & 0x7f;
+  out[2] = (num >> 7) & 0x7f;
+  out[3] = num & 0x7f;
+  return out;
+}
+
+function decodeTextPayload(payload, encodingByte) {
+  if (encodingByte === 0) {
+    return payload.toString('latin1');
+  }
+  if (encodingByte === 1) {
+    let start = 0;
+    let isBE = false;
+    if (payload.length >= 2 && payload[0] === 0xfe && payload[1] === 0xff) {
+      isBE = true;
+      start = 2;
+    } else if (payload.length >= 2 && payload[0] === 0xff && payload[1] === 0xfe) {
+      start = 2;
+    }
+    const slice = payload.subarray(start);
+    if (isBE) {
+      const swapped = Buffer.from(slice);
+      for (let i = 0; i + 1 < swapped.length; i += 2) {
+        const tmp = swapped[i];
+        swapped[i] = swapped[i + 1];
+        swapped[i + 1] = tmp;
+      }
+      return swapped.toString('utf16le');
+    }
+    return slice.toString('utf16le');
+  }
+  if (encodingByte === 2) {
+    const swapped = Buffer.from(payload);
+    for (let i = 0; i + 1 < swapped.length; i += 2) {
+      const tmp = swapped[i];
+      swapped[i] = swapped[i + 1];
+      swapped[i + 1] = tmp;
+    }
+    return swapped.toString('utf16le');
+  }
+  return payload.toString('utf8');
+}
+
+function splitNullTerminated(buf, encodingByte) {
+  if (encodingByte === 1 || encodingByte === 2) {
+    for (let i = 0; i + 1 < buf.length; i += 2) {
+      if (buf[i] === 0 && buf[i + 1] === 0) {
+        return [buf.subarray(0, i), buf.subarray(i + 2)];
+      }
+    }
+    return [buf, Buffer.alloc(0)];
+  }
+  const idx = buf.indexOf(0);
+  if (idx === -1) {
+    return [buf, Buffer.alloc(0)];
+  }
+  return [buf.subarray(0, idx), buf.subarray(idx + 1)];
+}
+
+/**
+ * Parse frames from an ID3v2 header block (supports v2.2, v2.3, and v2.4).
+ */
+function parseId3v2Frames(buf) {
+  const frames = [];
+  if (!Buffer.isBuffer(buf) || buf.length < 10 || buf.subarray(0, 3).toString('ascii') !== 'ID3') {
+    return frames;
+  }
+  const ver = buf[3];
+  const tagSize = decodeSynchsafe(buf, 6);
+  const tagEnd = Math.min(buf.length, 10 + tagSize);
+  let offset = 10;
+
+  if (ver === 2) {
+    while (offset + 6 <= tagEnd) {
+      const id = buf.subarray(offset, offset + 3).toString('ascii');
+      if (!/^[A-Z0-9]{3}$/.test(id)) {
+        break;
+      }
+      const fsize = (buf[offset + 3] << 16) | (buf[offset + 4] << 8) | buf[offset + 5];
+      if (fsize <= 0 || offset + 6 + fsize > tagEnd) {
+        break;
+      }
+      frames.push({ id, version: 2, payload: buf.subarray(offset + 6, offset + 6 + fsize) });
+      offset += 6 + fsize;
+    }
+  } else {
+    while (offset + 10 <= tagEnd) {
+      const id = buf.subarray(offset, offset + 4).toString('ascii');
+      if (!/^[A-Z0-9]{4}$/.test(id)) {
+        break;
+      }
+      const fsize = ver === 4 ? decodeSynchsafe(buf, offset + 4) : buf.readUInt32BE(offset + 4);
+      if (fsize <= 0 || offset + 10 + fsize > tagEnd) {
+        break;
+      }
+      frames.push({ id, version: ver, payload: buf.subarray(offset + 10, offset + 10 + fsize) });
+      offset += 10 + fsize;
+    }
+  }
+  return frames;
+}
+
+function extractItunSmpb(buf) {
+  let offset = 0;
+  while (offset + 10 <= buf.length && buf.subarray(offset, offset + 3).toString('ascii') === 'ID3') {
+    const ver = buf[offset + 3];
+    const flags = buf[offset + 5];
+    const tagSize = decodeSynchsafe(buf, offset + 6);
+    const totalLen = 10 + tagSize + (ver === 4 && (flags & 0x10) ? 10 : 0);
+    const tagSlice = buf.subarray(offset, Math.min(buf.length, offset + totalLen));
+    const frames = parseId3v2Frames(tagSlice);
+    for (const frame of frames) {
+      if ((frame.id === 'COM' || frame.id === 'COMM') && frame.payload.length >= 4) {
+        const enc = frame.payload[0];
+        const lang = frame.payload.subarray(1, 4).toString('ascii');
+        const [descBuf, textBuf] = splitNullTerminated(frame.payload.subarray(4), enc);
+        const desc = decodeTextPayload(descBuf, enc).replace(/\0+$/g, '');
+        if (desc === 'iTunSMPB') {
+          return {
+            lang: /^[a-zA-Z]{3}$/.test(lang) ? lang : 'eng',
+            value: decodeTextPayload(textBuf, enc).replace(/\0+$/g, ''),
+          };
+        }
+      }
+    }
+    offset += totalLen;
+  }
+  return null;
+}
+
+/**
+ * Strip all leading ID3v2 headers and trailing ID3v1 tag, returning raw MPEG audio bytes
+ * plus any preserved iTunSMPB gapless metadata.
+ */
+function stripId3Tags(buf) {
+  if (!Buffer.isBuffer(buf)) {
+    throw new TypeError('Expected a Buffer');
+  }
+  const itunSmpb = extractItunSmpb(buf);
+  let start = 0;
+  while (start + 10 <= buf.length && buf.subarray(start, start + 3).toString('ascii') === 'ID3') {
+    const ver = buf[start + 3];
+    const flags = buf[start + 5];
+    const tagSize = decodeSynchsafe(buf, start + 6);
+    const blockLen = 10 + tagSize + (ver === 4 && (flags & 0x10) ? 10 : 0);
+    start = Math.min(buf.length, start + blockLen);
+  }
+
+  let end = buf.length;
+  if (end - start >= 128 && buf.subarray(end - 128, end - 125).toString('ascii') === 'TAG') {
+    end -= 128;
+  }
+
+  const audioPayload = buf.subarray(start, end);
+  if (audioPayload.length <= 4 || audioPayload[0] !== 0xff || (audioPayload[1] & 0xe0) !== 0xe0) {
+    throw new Error('Stripped audio payload does not begin with a valid MPEG frame sync');
+  }
+
+  return { audioPayload, itunSmpb };
+}
+
+function encodeId3String(str) {
+  const text = String(str || '');
+  let allLatin1 = true;
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) > 0xff) {
+      allLatin1 = false;
+      break;
+    }
+  }
+  if (allLatin1) {
+    return {
+      encodingByte: 0x00,
+      bytes: Buffer.from(text, 'latin1'),
+      nullTerm: Buffer.from([0x00]),
+    };
+  }
+  return {
+    encodingByte: 0x01,
+    bytes: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]),
+    nullTerm: Buffer.from([0x00, 0x00]),
+  };
+}
+
+function encodeTextFramePayload(text) {
+  const enc = encodeId3String(text);
+  return Buffer.concat([Buffer.from([enc.encodingByte]), enc.bytes]);
+}
+
+function encodeUrlFramePayload(url) {
+  return Buffer.from(String(url || ''), 'latin1');
+}
+
+function encodeCommFramePayload(lang, description, text) {
+  const descText = String(description || '');
+  const bodyText = String(text || '');
+  const combined = descText + bodyText;
+  let allLatin1 = true;
+  for (let i = 0; i < combined.length; i++) {
+    if (combined.charCodeAt(i) > 0xff) {
+      allLatin1 = false;
+      break;
+    }
+  }
+  const langBytes = Buffer.from(/^[a-zA-Z]{3}$/.test(lang || '') ? lang : 'eng', 'ascii');
+  if (allLatin1) {
+    return Buffer.concat([
+      Buffer.from([0x00]),
+      langBytes,
+      Buffer.from(descText, 'latin1'),
+      Buffer.from([0x00]),
+      Buffer.from(bodyText, 'latin1'),
+    ]);
+  }
+  return Buffer.concat([
+    Buffer.from([0x01]),
+    langBytes,
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from(descText, 'utf16le'),
+    Buffer.from([0x00, 0x00]),
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from(bodyText, 'utf16le'),
+  ]);
+}
+
+function encodeTxxxFramePayload(description, value) {
+  const descText = String(description || '');
+  const valText = String(value || '');
+  const combined = descText + valText;
+  let allLatin1 = true;
+  for (let i = 0; i < combined.length; i++) {
+    if (combined.charCodeAt(i) > 0xff) {
+      allLatin1 = false;
+      break;
+    }
+  }
+  if (allLatin1) {
+    return Buffer.concat([
+      Buffer.from([0x00]),
+      Buffer.from(descText, 'latin1'),
+      Buffer.from([0x00]),
+      Buffer.from(valText, 'latin1'),
+    ]);
+  }
+  return Buffer.concat([
+    Buffer.from([0x01]),
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from(descText, 'utf16le'),
+    Buffer.from([0x00, 0x00]),
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from(valText, 'utf16le'),
+  ]);
+}
+
+/**
+ * Build a complete ID3v2.3 tag Buffer from frame descriptors:
+ * [{ id, type: 'text'|'url'|'comm'|'txxx', text, url, lang, description, value }]
+ */
+function buildId3v23Tag(frames) {
+  const encodedFrames = frames.map((frame) => {
+    if (!/^[A-Z0-9]{4}$/.test(frame.id)) {
+      throw new Error(`Invalid ID3v2.3 frame id: ${frame.id}`);
+    }
+    let payload;
+    if (frame.type === 'url') {
+      payload = encodeUrlFramePayload(frame.url);
+    } else if (frame.type === 'comm') {
+      payload = encodeCommFramePayload(frame.lang || 'eng', frame.description || '', frame.text || '');
+    } else if (frame.type === 'txxx') {
+      payload = encodeTxxxFramePayload(frame.description || '', frame.value || '');
+    } else {
+      payload = encodeTextFramePayload(frame.text || '');
+    }
+    const header = Buffer.alloc(10);
+    header.write(frame.id, 0, 4, 'ascii');
+    header.writeUInt32BE(payload.length, 4);
+    header[8] = 0x00;
+    header[9] = 0x00;
+    return Buffer.concat([header, payload]);
+  });
+
+  const body = Buffer.concat(encodedFrames);
+  const topHeader = Buffer.alloc(10);
+  topHeader.write('ID3', 0, 3, 'ascii');
+  topHeader[3] = 0x03;
+  topHeader[4] = 0x00;
+  topHeader[5] = 0x00;
+  encodeSynchsafe(body.length).copy(topHeader, 6);
+  return Buffer.concat([topHeader, body]);
+}
+
+function buildTagsForTrack(trackInfo, itunSmpb) {
+  const isRaas = Boolean(trackInfo && trackInfo.isRaas);
+  const title = (trackInfo && trackInfo.title) || 'Untitled';
+  const desc = (trackInfo && trackInfo.description) || '';
+  const commentText = desc
+    ? `${desc}. Portfolio preview only - not for sale or redistribution. Rights holders: rohanvar@gmail.com`
+    : 'Portfolio preview only - not for sale or redistribution. Rights holders: rohanvar@gmail.com';
+
+  const frames = [
+    { id: 'TIT2', type: 'text', text: title },
+    { id: 'TPE1', type: 'text', text: 'ROVA' },
+    { id: 'TALB', type: 'text', text: isRaas ? 'ROVA Raas Archive' : 'ROVA Portfolio Previews' },
+    { id: 'TCOP', type: 'text', text: 'Portfolio preview only - all original rights belong to their respective owners.' },
+    {
+      id: 'WOAR',
+      type: 'url',
+      url: isRaas ? 'https://rohanvarshney.github.io/raas/' : 'https://rohanvarshney.github.io/production/',
+    },
+    { id: 'COMM', type: 'comm', lang: 'eng', description: '', text: commentText },
+    { id: 'TXXX', type: 'txxx', description: 'SOURCE_SITE', value: 'rohanvarshney.github.io' },
+    { id: 'TXXX', type: 'txxx', description: 'RIGHTS_CONTACT', value: 'rohanvar@gmail.com' },
+    { id: 'TXXX', type: 'txxx', description: 'USAGE', value: 'Portfolio preview only - not for sale or distribution' },
+  ];
+
+  if (itunSmpb && itunSmpb.value) {
+    frames.push({
+      id: 'COMM',
+      type: 'comm',
+      lang: itunSmpb.lang || 'eng',
+      description: 'iTunSMPB',
+      text: itunSmpb.value,
+    });
+  }
+
+  return frames;
+}
+
+function sha256(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+/**
+ * Losslessly strip DAW/Music metadata from an MP3 file and write clean ID3v2.3 portfolio tags.
+ * Verifies the MPEG audio payload SHA-256 is bit-for-bit identical before and after writing.
+ */
+function tagMp3File(filePath, trackInfo, options = {}) {
+  const checkOnly = Boolean(options && options.checkOnly);
+  const originalBuf = fs.readFileSync(filePath);
+  const { audioPayload, itunSmpb } = stripId3Tags(originalBuf);
+  const audioShaBefore = sha256(audioPayload);
+
+  const frames = buildTagsForTrack(trackInfo, itunSmpb);
+  const newTag = buildId3v23Tag(frames);
+  const expectedBuf = Buffer.concat([newTag, audioPayload]);
+
+  const upToDate = originalBuf.equals(expectedBuf);
+  if (checkOnly) {
+    return { changed: !upToDate, audioSha: audioShaBefore };
+  }
+
+  if (!upToDate) {
+    fs.writeFileSync(filePath, expectedBuf);
+    const verifyBuf = fs.readFileSync(filePath);
+    const { audioPayload: verifiedPayload } = stripId3Tags(verifyBuf);
+    const audioShaAfter = sha256(verifiedPayload);
+    if (audioShaAfter !== audioShaBefore) {
+      throw new Error(`Audio payload SHA-256 mismatch after tagging ${filePath}`);
+    }
+  }
+
+  return { changed: !upToDate, audioSha: audioShaBefore };
+}
+
+function runCli() {
+  const checkOnly = process.argv.includes('--check');
+  const syncMod = require('./sync-audio-releases');
+  const audioDir = path.resolve(__dirname, '..', 'assets', 'audio');
+  const files = syncMod.collectMp3Files(audioDir).sort();
+
+  let changedCount = 0;
+  for (const fullPath of files) {
+    const relPath = path.relative(audioDir, fullPath).split(path.sep).join('/');
+    const parts = relPath.split('/');
+    const isRaas = parts[0] === 'mashups' && parts[1] === 'raas';
+    const curated = syncMod.CURATED_TRACKS[relPath];
+    const title = curated ? curated.title : syncMod.toTitleCase(parts[parts.length - 1]);
+    const description = curated ? curated.description : '';
+
+    const result = tagMp3File(fullPath, { title, description, isRaas }, { checkOnly });
+    if (result.changed) {
+      changedCount++;
+      if (checkOnly) {
+        console.error(`Outdated ID3v2.3 tags: ${relPath}`);
+      }
+    }
+  }
+
+  if (checkOnly) {
+    if (changedCount > 0) {
+      console.error(`${changedCount} of ${files.length} MP3 files need metadata re-tagging.`);
+      process.exit(1);
+    }
+    console.log(`Verified ${files.length} MP3 files: all ID3v2.3 tags clean and audio payloads valid.`);
+  } else {
+    console.log(`Tagged ${files.length} MP3 files (${changedCount} updated, ${files.length - changedCount} already clean).`);
+  }
+}
+
+module.exports = {
+  stripId3Tags,
+  parseId3v2Frames,
+  buildId3v23Tag,
+  buildTagsForTrack,
+  tagMp3File,
+};
+
+if (require.main === module) {
+  runCli();
+}

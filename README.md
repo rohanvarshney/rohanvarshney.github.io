@@ -11,8 +11,8 @@ Personal website and ROVA music portfolio hosted on GitHub Pages at [rohanvarshn
 
 ## Adding Audio Tracks
 
-1. Drop `.mp3` files into `assets/audio/mashups/` (subfolders `western/`, `indo-western-fusion/`, `desi/` sync to `production/index.html`; `raas/` syncs to `raas/index.html`), `assets/audio/remixes/`, or `assets/audio/performances/`.
-2. Run the sync script (uses macOS `afinfo` and `afconvert`) to extract durations, compute 80-bar waveform peaks, and update `production/index.html` and `raas/index.html`:
+1. Drop `.mp3` files into `assets/audio/mashups/` (subfolders `western/`, `indo-western-fusion/`, `desi/` sync to `production`; `raas/` syncs to `raas`), `assets/audio/remixes/`, or `assets/audio/performances/`.
+2. Run the sync script (uses macOS `afinfo` and `afconvert`, plus `scripts/tag-audio-metadata.js`) to losslessly strip DAW/Music metadata, write clean ID3v2.3 portfolio tags, extract durations, compute 80-bar waveform peaks, and generate `assets/audio/catalog.js` (under `/assets/audio/`, disallowed in `robots.txt`):
 
 ```bash
 node scripts/sync-audio-releases.js

@@ -440,20 +440,28 @@ test('raas/index.html structure and content', () => {
         'Sections appear in order: Statistics -> Hall Of Fame -> Mashups -> Resources'
     );
 
+    assert.ok(raasContent.includes('src="../assets/audio/catalog.js"'), 'Raas page loads catalog.js');
     assert.ok(raasContent.includes('src="../assets/js/portfolio.js"'), 'Raas page includes portfolio.js for audio player');
+    assert.ok(
+        raasContent.indexOf('../assets/audio/catalog.js') < raasContent.indexOf('../assets/js/portfolio.js'),
+        'Raas page loads catalog.js before portfolio.js'
+    );
     assert.ok(raasContent.includes('href="#mashups"'), 'Topnav links to Mashups section');
     assert.ok(raasContent.includes('data-audio-player'), 'Raas page has declarative audio player');
     assert.ok(raasContent.includes('data-audio-base="../assets/audio/"'), 'Raas player points to ../assets/audio/');
     assert.ok(!/<audio\b/i.test(raasContent), 'Raas page omits eager <audio> tags so initial load downloads 0 audio bytes');
-    assert.strictEqual((raasContent.match(/<!-- RAAS-AUDIO:START -->/g) || []).length, 1, 'Has exactly one RAAS-AUDIO:START marker');
-    assert.strictEqual((raasContent.match(/<!-- RAAS-AUDIO:END -->/g) || []).length, 1, 'Has exactly one RAAS-AUDIO:END marker');
+    assert.ok(!/data-audio-file="[^"]*\.mp3"|\.mp3["']/i.test(raasContent), 'Raas HTML omits static .mp3 paths to reduce crawler exposure');
+    for (const leaked of ['Chunalida', 'Chunari', 'Himali Vyas Naik', 'Post Malone', 'Calvin Harris']) {
+        assert.ok(!raasContent.includes(leaked), `Raas HTML omits static unlicensed title/artist string: ${leaked}`);
+    }
 
     const raasPlayerMatch = raasContent.match(/<article class="player"[\s\S]*?<\/article>/);
     assert.ok(raasPlayerMatch, 'Raas page has featured player article');
-    assert.ok(raasPlayerMatch[0].includes('data-audio-file="mashups/raas/chunalida.mp3"'), 'Raas featured player wires chunalida.mp3');
+    assert.ok(raasPlayerMatch[0].includes('data-catalog-section="raas"'), 'Raas featured player declares data-catalog-section="raas"');
+    assert.ok(raasPlayerMatch[0].includes('data-nosnippet'), 'Raas featured player marks data-nosnippet');
     assert.ok(raasPlayerMatch[0].includes('aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>'), 'Raas featured player waveform div is intact');
-    assert.ok(raasPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00 / 2:38</span>'), 'Raas featured player time span is intact');
-    assert.ok(!raasPlayerMatch[0].includes('<li') && !raasPlayerMatch[0].includes('RAAS-AUDIO:'), 'Raas featured player contains no list items or sync markers');
+    assert.ok(raasPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00</span>'), 'Raas featured player time span is intact');
+    assert.ok(!raasPlayerMatch[0].includes('<li'), 'Raas featured player contains no list items');
     assert.ok(raasPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="false"'), 'Raas player includes Loop toggle defaulting to off');
     assert.ok(raasPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="true"'), 'Raas player includes Continue toggle defaulting to on');
     assert.ok(raasContent.includes('.player-mode-btn[aria-pressed="true"]'), 'Raas CSS styles active playback mode toggle');
@@ -461,15 +469,15 @@ test('raas/index.html structure and content', () => {
     const raasListMatch = raasContent.match(/<ul class="release-list(?:\s+[^"]*)?" id="raas-release-list"[^>]*>([\s\S]*?)<\/ul>/);
     assert.ok(raasListMatch, 'Raas page has #raas-release-list container');
     assert.ok(
-        raasContent.includes('class="release-list is-scrollable" id="raas-release-list"'),
-        'Marks Raas Mashups release list as scrollable'
+        raasContent.includes('class="release-list is-scrollable" id="raas-release-list" data-catalog-list="raas"'),
+        'Marks Raas Mashups release list as scrollable and dynamically hydrated'
     );
     assert.ok(
-        raasContent.includes('data-release-scroll-wrap') &&
+        raasContent.includes('class="release-scroll-wrap is-scrollable" data-release-scroll-wrap data-nosnippet') &&
         raasContent.includes('data-release-scroll-cue') &&
         raasContent.includes('data-release-scroll-more') &&
         raasContent.includes('Scroll for more'),
-        'Wraps Raas #raas-release-list with scroll-cue fade and clickable Scroll for more button'
+        'Wraps Raas #raas-release-list with data-nosnippet, scroll-cue fade, and clickable Scroll for more button'
     );
     assert.ok(
         raasContent.includes('.release-list.is-scrollable::-webkit-scrollbar') &&
@@ -487,43 +495,41 @@ test('raas/index.html structure and content', () => {
         .map((f) => `mashups/raas/${f}`);
     assert.strictEqual(raasDiskMp3s.length, 12, 'Discovers all 12 Raas MP3 files under assets/audio/mashups/raas/');
 
-    const raasRowMatches = [...raasListMatch[1].matchAll(/<li class="release(?:\s+is-active)?"[^>]*data-audio-file="([^"]+)"[^>]*>[\s\S]*?<\/li>/g)];
-    assert.strictEqual(raasRowMatches.length, raasDiskMp3s.length, 'Raas #raas-release-list renders one card per Raas MP3 on disk');
+    const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'audio', 'catalog.js'), 'utf8');
+    const catalogSandbox = { window: {} };
+    catalogSandbox.window = catalogSandbox;
+    vm.runInContext(catalogJs, vm.createContext(catalogSandbox));
+    const raasCatalog = catalogSandbox.__ROVA_AUDIO_CATALOG.raas;
+    assert.strictEqual(raasCatalog.length, raasDiskMp3s.length, 'catalog.js raas list has one entry per Raas MP3 on disk');
 
     const raasRenderedFiles = new Set();
-    for (const [cardHtml, relFile] of raasRowMatches) {
-        assert.ok(relFile.startsWith('mashups/raas/'), `Raas page only renders mashups/raas/ files: ${relFile}`);
-        raasRenderedFiles.add(relFile);
-        const fullMp3Path = path.join(__dirname, '..', 'assets', 'audio', ...relFile.split('/'));
-        assert.ok(fs.existsSync(fullMp3Path), `Raas audio file exists on disk: ${relFile}`);
+    for (const track of raasCatalog) {
+        assert.ok(track.file.startsWith('mashups/raas/'), `Raas catalog only includes mashups/raas/ files: ${track.file}`);
+        raasRenderedFiles.add(track.file);
+        const fullMp3Path = path.join(__dirname, '..', 'assets', 'audio', ...track.file.split('/'));
+        assert.ok(fs.existsSync(fullMp3Path), `Raas audio file exists on disk: ${track.file}`);
         const mp3Header = fs.readFileSync(fullMp3Path).subarray(0, 3).toString('ascii');
-        assert.ok(mp3Header === 'ID3' || mp3Header.charCodeAt(0) === 0xff, `${relFile} has valid MP3/ID3 header`);
-        assert.match(cardHtml, /data-track-duration="\d+:\d{2}"/, `${relFile} card has formatted duration`);
-        assert.match(cardHtml, /<div class="release-title">[^<]+<\/div>/, `${relFile} card has non-empty title`);
-        assert.match(cardHtml, /<div class="release-meta">[^<]+<\/div>/, `${relFile} card has non-empty meta`);
-        assert.ok(cardHtml.includes('data-release-play'), `${relFile} card has play button`);
+        assert.ok(mp3Header === 'ID3' || mp3Header.charCodeAt(0) === 0xff, `${track.file} has valid MP3/ID3 header`);
+        assert.match(track.duration, /^\d+:\d{2}$/, `${track.file} has formatted duration`);
+        assert.ok(track.title.length > 0, `${track.file} has non-empty title`);
+        assert.ok(track.meta.length > 0, `${track.file} has non-empty meta`);
+        assert.ok(!track.meta.includes('Raas Mashup ·'), `${track.file} omits redundant Raas Mashup prefix`);
+        const peaks = track.peaks.split(',').map((n) => Number(n.trim()));
+        assert.strictEqual(peaks.length, 80, `${track.file} data-peaks has 80 bars`);
+        assert.ok(peaks.every((n) => Number.isInteger(n) && n >= 12 && n <= 100), `${track.file} peaks are integers in 12..100`);
     }
     for (const relFile of raasDiskMp3s) {
-        assert.ok(raasRenderedFiles.has(relFile), `Every Raas MP3 on disk is rendered in raas/index.html: ${relFile}`);
+        assert.ok(raasRenderedFiles.has(relFile), `Every Raas MP3 on disk is in catalog.js: ${relFile}`);
     }
 
-    const raasFiles = raasRowMatches.map(([, relFile]) => relFile);
+    const raasFiles = raasCatalog.map((t) => t.file);
     assert.strictEqual(raasFiles[0], 'mashups/raas/chunalida.mp3', 'Chunalida is first in Raas mashups');
     assert.strictEqual(raasFiles[1], 'mashups/raas/tongue-tied-greedy.mp3', 'Tongue Tied Greedy is second in Raas mashups');
     assert.strictEqual(raasFiles[5], 'mashups/raas/besharam-divya.mp3', 'Besharam Rang × Aavya Divya is sixth in Raas mashups');
-    assert.ok(raasContent.includes('<div class="release-title">Besharam Rang &times; Aavya Divya</div>'), 'Besharam Rang × Aavya Divya title is rendered in Raas mashups');
-    assert.ok(raasContent.includes('<div class="release-title">Phool Phool &times; Jai Jai</div>'), 'Phool Phool × Jai Jai title is rendered in Raas mashups');
-    assert.ok(raasContent.includes('<div class="release-title">Sachi Re Mari (Live EDM Remix)</div>'), 'Sachi Re Mari (Live EDM Remix) title is rendered in Raas mashups');
+    assert.ok(raasCatalog.some((t) => t.title === 'Besharam Rang × Aavya Divya'), 'Besharam Rang × Aavya Divya title is in catalog');
+    assert.ok(raasCatalog.some((t) => t.title === 'Phool Phool × Jai Jai'), 'Phool Phool × Jai Jai title is in catalog');
+    assert.ok(raasCatalog.some((t) => t.title === 'Sachi Re Mari (Live EDM Remix)'), 'Sachi Re Mari (Live EDM Remix) title is in catalog');
     assert.strictEqual(raasFiles[6], 'mashups/raas/vari-dna.mp3', 'VariD(o)NA is seventh in Raas mashups');
-    assert.ok(!raasContent.includes('Raas Mashup &middot;'), 'Raas player and cards omit redundant Raas Mashup prefix');
-
-    const raasPeakMatches = [...raasContent.matchAll(/data-peaks="([0-9,]+)"/g)];
-    assert.strictEqual(raasPeakMatches.length, raasDiskMp3s.length + 1, 'Raas page has real data-peaks on featured waveform and all 12 rows');
-    for (const match of raasPeakMatches) {
-        const peaks = match[1].split(',').map((n) => Number(n.trim()));
-        assert.strictEqual(peaks.length, 80, 'Each Raas data-peaks attribute has 80 bars');
-        assert.ok(peaks.every((n) => Number.isInteger(n) && n >= 12 && n <= 100), 'All Raas peaks are integers in 12..100');
-    }
 
     assert.ok(raasContent.includes('<span class="resource-title">All Project Files &amp; Hall of Fame</span>'), 'Has All Project Files & Hall of Fame section');
     assert.ok(raasContent.includes('Hall of Fame MP3s and Logic Pro X project files'), 'All Project Files description mentions Hall of Fame MP3s');
@@ -597,10 +603,10 @@ test('raas/index.html structure and content', () => {
     );
     assert.ok(
         raasContent.includes('class="footer-disclaimer"') &&
-        raasContent.includes('Non-commercial portfolio previews only') &&
-        raasContent.includes('no downloads or monetization') &&
+        raasContent.includes('unmonetized portfolio previews demonstrating historical collegiate mixing work') &&
+        raasContent.includes('not for sale, licensing, or redistribution') &&
         raasContent.includes('mailto:rohanvar@gmail.com?subject=Audio%20Removal%20Request'),
-        'Raas footer includes non-monetized copyright & removal notice'
+        'Raas footer includes aligned portfolio preview copyright & removal notice'
     );
 });
 
@@ -844,13 +850,19 @@ test('production/index.html structure and content', () => {
     assert.ok(!prodContent.includes('href="../raas/"') && !prodContent.includes('/raas/'), 'Does not link to Raas / Garba from Production page');
     assert.ok(
         prodContent.includes('class="footer-disclaimer"') &&
-        prodContent.includes('Non-commercial portfolio previews only') &&
-        prodContent.includes('no downloads or monetization') &&
+        prodContent.includes('unmonetized portfolio previews demonstrating arrangement and production work') &&
+        prodContent.includes('not for sale, licensing, or redistribution') &&
+        prodContent.includes('Paid services apply to original work or client-cleared stems only') &&
         prodContent.includes('mailto:rohanvar@gmail.com?subject=Audio%20Removal%20Request'),
-        'Production footer includes non-monetized copyright & removal notice'
+        'Production footer includes aligned portfolio preview copyright & removal notice'
     );
     assert.ok(prodContent.includes('src="../assets/js/analytics.js"'), 'Includes analytics script');
+    assert.ok(prodContent.includes('src="../assets/audio/catalog.js"'), 'Includes audio catalog script');
     assert.ok(prodContent.includes('src="../assets/js/portfolio.js"'), 'Includes portfolio script');
+    assert.ok(
+        prodContent.indexOf('../assets/audio/catalog.js') < prodContent.indexOf('../assets/js/portfolio.js'),
+        'Production page loads catalog.js before portfolio.js'
+    );
     assert.ok(
         prodContent.includes('Originals, remixes, mashups &amp; edits &mdash; <strong>crafted with headphones, built for speakers.</strong>'),
         'Production hero lead uses updated copy'
@@ -867,8 +879,12 @@ test('production/index.html structure and content', () => {
     assert.ok(!prodContent.includes('Start with the featured track.'), 'Removes static featured-track kicker copy');
     assert.ok(!prodContent.includes('Press play on any track or browse by category.'), 'Releases section omits redundant kicker copy');
     assert.ok(!prodContent.includes('Desi melodies over club-ready drums.'), 'Removes Desi melodies over club-ready drums sentence');
-    assert.ok(prodContent.includes('Official remixes and DJ-friendly club/extended edits.'), 'Remixes & Edits card uses concise copy');
-    assert.ok(prodContent.includes('Key-matched mashups and transitions for live sets.'), 'Mashups for DJs card uses concise copy');
+    assert.ok(prodContent.includes('Official remixes and club/extended edits using artist- or label-supplied stems.'), 'Remixes & Edits card specifies client/label-supplied stems');
+    assert.ok(prodContent.includes('<div class="tile-title">DJ Tools &amp; Transitions</div>'), 'Uses DJ Tools & Transitions service title');
+    assert.ok(prodContent.includes('Key-matched transitions, intro/outro edits, and live-set blends from client-supplied tracks.'), 'DJ Tools & Transitions card specifies client-supplied tracks');
+    assert.ok(prodContent.includes('<option>Official remix or edit (with stems)</option>'), 'Collab form clarifies official remix/edit with stems');
+    assert.ok(prodContent.includes('<option>DJ transition / live-set tool</option>'), 'Collab form uses DJ transition / live-set tool option');
+    assert.ok(prodContent.includes('"DJ Transitions & Live-Set Tools"'), 'JSON-LD serviceType uses DJ Transitions & Live-Set Tools');
     assert.ok(
         prodContent.includes('Show openers, mixtape intros, and custom SFX.'),
         'Intros & Sound Design card uses updated copy'
@@ -896,26 +912,23 @@ test('production/index.html structure and content', () => {
     assert.ok(prodContent.includes('ROVA_session_final_v44.logicx'), 'Arrangement visual uses .logicx project file');
     assert.ok(!/ableton|fl studio|\.als\b/i.test(prodContent), 'Removes Ableton Live, FL Studio, and .als references');
 
-    // Featured player (always Move Like I Do) + Spotify embeds for Originals + all synced audio cards
+    // Featured player shell + Spotify embeds for Originals + dynamic catalog.js hydration
     assert.ok(prodContent.includes('data-player-kicker>Featured Track</div>'), 'Emphasizes featured player as Featured Track');
-    assert.ok(prodContent.includes('data-audio-file="mashups/western/move-like-i-do.mp3"'), 'Wires mashups/western/move-like-i-do.mp3 on featured player');
-    assert.ok(prodContent.includes('data-track-title="Move Like I Do"'), 'Sets Move Like I Do as featured track title');
-    assert.ok(prodContent.includes('data-track-duration="2:52"'), 'Sets 2:52 duration for Move Like I Do');
-    assert.ok(prodContent.includes('<h3 class="player-title" data-player-title>Move Like I Do</h3>'), 'Displays Move Like I Do in featured player');
-    assert.ok(prodContent.includes('aria-label="Play Move Like I Do"'), 'Featured play button labels Move Like I Do');
-    assert.ok(prodContent.includes('0:00 / 2:52'), 'Displays 0:00 / 2:52 on featured player');
     assert.ok(prodContent.includes('<div class="cover" data-player-cover aria-hidden="true">MASHUP</div>'), 'Featured player shows MASHUP cover');
+    assert.ok(!prodContent.includes('.mp3'), 'Production HTML omits static .mp3 paths to reduce crawler exposure');
+    for (const leaked of ['Move Like I Do', 'Moves Like Jagger', 'Maroon 5', 'Aaj Ki Raat', 'Linkin Park', 'Kendrick Lamar']) {
+        assert.ok(!prodContent.includes(leaked), `Production HTML omits static unlicensed title/artist string: ${leaked}`);
+    }
     const featuredPlayerMatch = prodContent.match(/<article class="player"[\s\S]*?<\/article>/);
     assert.ok(featuredPlayerMatch, 'Has featured player article');
-    assert.ok(featuredPlayerMatch[0].includes('data-audio-file="mashups/western/move-like-i-do.mp3"'), 'Featured player article itself wires mashups/western/move-like-i-do.mp3');
+    assert.ok(featuredPlayerMatch[0].includes('data-catalog-section="production"'), 'Featured player declares data-catalog-section="production"');
+    assert.ok(featuredPlayerMatch[0].includes('data-nosnippet'), 'Featured player marks data-nosnippet');
     assert.ok(featuredPlayerMatch[0].includes('aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>'), 'Featured player waveform div is intact');
-    assert.ok(featuredPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00 / 2:52</span>'), 'Featured player time span is intact');
-    assert.ok(!featuredPlayerMatch[0].includes('<li') && !featuredPlayerMatch[0].includes('AUDIO-RELEASES:'), 'Featured player contains no list items or sync markers');
+    assert.ok(featuredPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00</span>'), 'Featured player time span is intact');
+    assert.ok(!featuredPlayerMatch[0].includes('<li'), 'Featured player contains no list items');
     assert.ok(!featuredPlayerMatch[0].includes('data-category='), 'Featured player has no data-category so category filters never hide it');
     assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="true"'), 'Production player includes Loop toggle defaulting to on');
     assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="false"'), 'Production player includes Continue toggle defaulting to off');
-    assert.strictEqual((prodContent.match(/<!-- AUDIO-RELEASES:START -->/g) || []).length, 1, 'Has exactly one AUDIO-RELEASES:START marker');
-    assert.strictEqual((prodContent.match(/<!-- AUDIO-RELEASES:END -->/g) || []).length, 1, 'Has exactly one AUDIO-RELEASES:END marker');
     assert.ok(
         prodContent.indexOf('<article class="player"') < prodContent.indexOf('id="release-list"'),
         'Featured player appears above the filterable release list'
@@ -925,24 +938,19 @@ test('production/index.html structure and content', () => {
         'Removes mashup sub-filter subsection in favor of a single scrollable list'
     );
     assert.ok(
-        prodContent.includes('class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup"'),
-        'Marks release list as scrollable when viewing Originals or Mashups'
+        prodContent.includes('class="release-list is-scrollable" id="release-list" data-scroll-categories="original mashup" data-catalog-list="production"'),
+        'Marks release list as scrollable and dynamically hydrated'
     );
     assert.ok(
         prodContent.includes('class="chips release-filters"') && !prodContent.includes('style="margin:22px 0 14px"'),
         'Uses .chips.release-filters CSS class instead of inline margin for mobile-friendly spacing'
     );
     assert.ok(
-        prodContent.includes('data-release-scroll-wrap') &&
+        prodContent.includes('class="release-scroll-wrap is-scrollable" data-release-scroll-wrap data-nosnippet') &&
         prodContent.includes('data-release-scroll-cue') &&
         prodContent.includes('data-release-scroll-more') &&
         prodContent.includes('Scroll for more'),
-        'Wraps #release-list with scroll-cue fade and clickable Scroll for more button'
-    );
-    assert.ok(
-        prodContent.includes('<span class="release-genre">Indo-Western Fusion</span>') &&
-        prodContent.includes('<span class="release-genre">Western</span>'),
-        'Renders genre annotation badge inside mashup title cards'
+        'Wraps #release-list with data-nosnippet, scroll-cue fade, and clickable Scroll for more button'
     );
     assert.ok(!prodContent.includes('house-pool-party.mp3'), 'Removes all usage of house-pool-party.mp3');
     assert.ok(!prodContent.includes('Featured house pool party Spotify'), 'Removes Featured house pool party Spotify link');
@@ -983,34 +991,6 @@ test('production/index.html structure and content', () => {
         'Lazy-loads all 6 Spotify embed iframes'
     );
 
-    // Move Like I Do mashup card
-    assert.ok(
-        prodContent.includes('<li class="release is-active" data-category="mashup" data-subcategory="western" data-audio-file="mashups/western/move-like-i-do.mp3" data-track-duration="2:52"'),
-        'Marks Move Like I Do mashup card as active under mashup / western category'
-    );
-    assert.ok(prodContent.includes('<div class="release-title">Move Like I Do</div>'), 'Has Move Like I Do title');
-    assert.ok(
-        prodContent.includes('Moves Like Jagger (Maroon 5) &times; Like I Do (David Guetta &amp; Martin Garrix)'),
-        'Describes Move Like I Do mashup tracks'
-    );
-
-    assert.ok(prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x"'), 'Footer links to ROVA Spotify artist profile');
-    assert.ok(prodContent.includes('data-analytics-label="Footer Spotify" data-analytics-status="live"'), 'Tracks Footer Spotify link as live');
-    assert.ok(!prodContent.includes('data-coming-soon="Spotify artist profile"'), 'Removes coming-soon from Footer Spotify link');
-    assert.ok(prodContent.includes('data-contact-email="rohanvar@gmail.com"'), 'Configures rohanvar@gmail.com as Production contact email');
-    assert.ok(!prodContent.includes('collabs@example.com'), 'Removes collabs@example.com placeholder');
-
-    // Audio player & same-origin assets/audio/ wiring (zero eager audio tags on initial load)
-    assert.ok(prodContent.includes('data-audio-player'), 'Has declarative audio player container');
-    assert.ok(
-        prodContent.includes('data-audio-base="../assets/audio/"'),
-        'Points audio player base URL to same-origin ../assets/audio/ directory'
-    );
-    assert.ok(!/<audio\b/i.test(prodContent), 'Omits eager <audio> tags so initial page load downloads 0 audio bytes');
-
-    const removedMp3Path = path.join(__dirname, '..', 'assets', 'audio', 'house-pool-party.mp3');
-    assert.ok(!fs.existsSync(removedMp3Path), 'assets/audio/house-pool-party.mp3 is removed from disk');
-
     const audioRoot = path.join(__dirname, '..', 'assets', 'audio');
     const diskMp3s = [];
     function walkMp3s(dir) {
@@ -1029,10 +1009,20 @@ test('production/index.html structure and content', () => {
     walkMp3s(audioRoot);
     assert.strictEqual(diskMp3s.length, 23, 'Discovers all 23 non-Raas uploaded MP3 files under assets/audio/');
 
-    assert.strictEqual(
-        (prodContent.match(/data-release-play/g) || []).length,
-        diskMp3s.length,
-        'Has one row play button per uploaded MP3 file'
+    const catalogJs = fs.readFileSync(path.join(audioRoot, 'catalog.js'), 'utf8');
+    const catalogSandbox = { window: {} };
+    catalogSandbox.window = catalogSandbox;
+    vm.runInContext(catalogJs, vm.createContext(catalogSandbox));
+    const prodCatalog = catalogSandbox.__ROVA_AUDIO_CATALOG.production;
+    assert.strictEqual(prodCatalog.length, diskMp3s.length, 'catalog.js production list has one entry per non-Raas MP3 on disk');
+
+    const moveLikeIDo = prodCatalog.find((t) => t.file === 'mashups/western/move-like-i-do.mp3');
+    assert.ok(moveLikeIDo && moveLikeIDo.featured, 'Move Like I Do is featured in production catalog');
+    assert.strictEqual(moveLikeIDo.title, 'Move Like I Do', 'Has Move Like I Do title in catalog');
+    assert.strictEqual(moveLikeIDo.duration, '2:52', 'Sets 2:52 duration for Move Like I Do');
+    assert.ok(
+        moveLikeIDo.meta.includes('Moves Like Jagger (Maroon 5) × Like I Do (David Guetta & Martin Garrix)'),
+        'Describes Move Like I Do mashup tracks in catalog'
     );
 
     const expectedCategoryBySection = {
@@ -1042,50 +1032,43 @@ test('production/index.html structure and content', () => {
     };
     const prodListMatch = prodContent.match(/<ul class="release-list(?:\s+[^"]*)?" id="release-list"[^>]*>([\s\S]*?)<\/ul>/);
     assert.ok(prodListMatch, 'Production page has #release-list container');
-    assert.match(prodListMatch[1], /<!-- AUDIO-RELEASES:END -->\s*$/, 'Nothing except whitespace appears between AUDIO-RELEASES:END and </ul>');
-
-    const rowMatches = [...prodListMatch[1].matchAll(/<li class="release(?:\s+is-active)?"[^>]*data-audio-file="([^"]+)"[^>]*>[\s\S]*?<\/li>/g)];
-    assert.strictEqual(rowMatches.length, diskMp3s.length, 'Renders one release card per MP3 on disk inside #release-list');
+    assert.ok(!prodListMatch[1].includes('data-audio-file='), 'Production #release-list HTML contains no static audio rows');
 
     const renderedFiles = new Set();
-    for (const [cardHtml, relFile] of rowMatches) {
-        renderedFiles.add(relFile);
-        const fullMp3Path = path.join(audioRoot, ...relFile.split('/'));
-        assert.ok(fs.existsSync(fullMp3Path), `Audio file exists on disk: ${relFile}`);
+    for (const track of prodCatalog) {
+        renderedFiles.add(track.file);
+        const fullMp3Path = path.join(audioRoot, ...track.file.split('/'));
+        assert.ok(fs.existsSync(fullMp3Path), `Audio file exists on disk: ${track.file}`);
         const mp3Header = fs.readFileSync(fullMp3Path).subarray(0, 3).toString('ascii');
-        assert.ok(mp3Header === 'ID3' || mp3Header.charCodeAt(0) === 0xff, `${relFile} has valid MP3/ID3 header`);
+        assert.ok(mp3Header === 'ID3' || mp3Header.charCodeAt(0) === 0xff, `${track.file} has valid MP3/ID3 header`);
 
-        const parts = relFile.split('/');
+        const parts = track.file.split('/');
         const expectedCategory = expectedCategoryBySection[parts[0]];
-        assert.ok(
-            cardHtml.includes(`data-category="${expectedCategory}"`),
-            `${relFile} card has data-category="${expectedCategory}"`
-        );
+        assert.strictEqual(track.category, expectedCategory, `${track.file} has category="${expectedCategory}"`);
         if (parts[0] === 'mashups' && parts.length > 2) {
             const expectedSub = parts[1].trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-            assert.ok(
-                cardHtml.includes(`data-subcategory="${expectedSub}"`),
-                `${relFile} card has data-subcategory="${expectedSub}"`
-            );
+            assert.strictEqual(track.subcategory, expectedSub, `${track.file} has subcategory="${expectedSub}"`);
         }
-        assert.match(cardHtml, /data-track-duration="\d+:\d{2}"/, `${relFile} card has formatted duration`);
-        assert.match(cardHtml, /<div class="release-title">[^<]+<\/div>/, `${relFile} card has non-empty title`);
-        assert.match(cardHtml, /<div class="release-meta">[^<]+<\/div>/, `${relFile} card has non-empty meta`);
-        assert.ok(cardHtml.includes('data-release-play'), `${relFile} card has play button`);
+        assert.match(track.duration, /^\d+:\d{2}$/, `${track.file} has formatted duration`);
+        assert.ok(track.title.length > 0, `${track.file} has non-empty title`);
+        assert.ok(track.meta.length > 0, `${track.file} has non-empty meta`);
+        const peaks = track.peaks.split(',').map((n) => Number(n.trim()));
+        assert.strictEqual(peaks.length, 80, `${track.file} data-peaks has 80 bars`);
+        assert.ok(peaks.every((n) => Number.isInteger(n) && n >= 12 && n <= 100), `${track.file} peaks are integers in 12..100`);
     }
     for (const relFile of diskMp3s) {
-        assert.ok(renderedFiles.has(relFile), `Every MP3 on disk is rendered in production/index.html: ${relFile}`);
+        assert.ok(renderedFiles.has(relFile), `Every MP3 on disk is in production catalog: ${relFile}`);
     }
 
-    const westernFiles = rowMatches
-        .map(([, relFile]) => relFile)
-        .filter((relFile) => relFile.startsWith('mashups/western/'));
+    const westernFiles = prodCatalog
+        .filter((t) => t.file.startsWith('mashups/western/'))
+        .map((t) => t.file);
     assert.strictEqual(westernFiles[0], 'mashups/western/move-like-i-do.mp3', 'Move Like I Do is first in Western mashups');
     assert.strictEqual(westernFiles[1], 'mashups/western/the-floor-has-levels.mp3', 'The Floor Has Levels is second in Western mashups');
 
-    const fusionFiles = rowMatches
-        .map(([, relFile]) => relFile)
-        .filter((relFile) => relFile.startsWith('mashups/indo-western-fusion/'));
+    const fusionFiles = prodCatalog
+        .filter((t) => t.file.startsWith('mashups/indo-western-fusion/'))
+        .map((t) => t.file);
     assert.strictEqual(fusionFiles[0], 'mashups/indo-western-fusion/beautiful-raat.mp3', 'Beautiful Raat is first in Indo-Western Fusion mashups');
     assert.strictEqual(fusionFiles[2], 'mashups/indo-western-fusion/tere-pyaar-i-want-you.mp3', 'Tere Pyaar × I Want You is third in Indo-Western Fusion mashups');
     assert.strictEqual(fusionFiles[6], 'mashups/indo-western-fusion/ye-mera-dil-enless-summer.mp3', 'Ye Mera Dil × Endless Summer is seventh in Indo-Western Fusion mashups');
@@ -1103,14 +1086,19 @@ test('production/index.html structure and content', () => {
     assert.match(cssContent, /@media\s*\(max-width:\s*560px\)[\s\S]*\.chips\.release-filters[\s\S]*\.release-list\.is-scrollable/, 'CSS includes mobile-friendly margins and scroll container sizing');
     assert.ok(cssContent.includes('.chips[hidden]'), 'CSS hides hidden sub-filter chip groups');
 
-    // Real 80-bar waveform peaks and empty-state banner instead of placeholder cards
-    const peakMatches = [...prodContent.matchAll(/data-peaks="([0-9,]+)"/g)];
-    assert.strictEqual(peakMatches.length, diskMp3s.length + 1, `Has real data-peaks on featured waveform and all ${diskMp3s.length} release rows`);
-    for (const match of peakMatches) {
-        const peaks = match[1].split(',').map((n) => Number(n.trim()));
-        assert.strictEqual(peaks.length, 80, 'Each data-peaks attribute has 80 bars');
-        assert.ok(peaks.every((n) => Number.isInteger(n) && n >= 12 && n <= 100), 'All peaks are integers in 12..100');
-    }
+    // Real 80-bar waveform peaks in catalog and empty-state banner instead of placeholder cards
+    assert.ok(prodContent.includes('href="https://open.spotify.com/artist/4rzG9xC24GurQlOwEtqB7x"'), 'Footer links to ROVA Spotify artist profile');
+    assert.ok(prodContent.includes('data-analytics-label="Footer Spotify" data-analytics-status="live"'), 'Tracks Footer Spotify link as live');
+    assert.ok(!prodContent.includes('data-coming-soon="Spotify artist profile"'), 'Removes coming-soon from Footer Spotify link');
+    assert.ok(prodContent.includes('data-contact-email="rohanvar@gmail.com"'), 'Configures rohanvar@gmail.com as Production contact email');
+    assert.ok(!prodContent.includes('collabs@example.com'), 'Removes collabs@example.com placeholder');
+    assert.ok(prodContent.includes('data-audio-player'), 'Has declarative audio player container');
+    assert.ok(
+        prodContent.includes('data-audio-base="../assets/audio/"'),
+        'Points audio player base URL to same-origin ../assets/audio/ directory'
+    );
+    assert.ok(!/<audio\b/i.test(prodContent), 'Omits eager <audio> tags so initial page load downloads 0 audio bytes');
+    assert.ok(!fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', 'house-pool-party.mp3')), 'assets/audio/house-pool-party.mp3 is removed from disk');
 
     assert.ok(prodContent.includes('data-filter-empty="#release-empty"'), 'Wires empty-state banner to release filter group');
     assert.ok(prodContent.includes('id="release-empty"'), 'Has release-empty coming-soon banner');
@@ -9150,4 +9138,227 @@ test('assets/js/portfolio.js in-page waveform supports pointer drag scrubbing in
 
     runMode({ withSitePlayer: true });
     runMode({ withSitePlayer: false });
+});
+
+test('all 35 MP3s have clean ID3v2.3 portfolio metadata, zero DAW/Music tags, and intact MPEG audio sync', () => {
+    const { stripId3Tags, parseId3v2Frames } = require('../scripts/tag-audio-metadata');
+    const { collectMp3Files } = require('../scripts/sync-audio-releases');
+    const audioRoot = path.join(__dirname, '..', 'assets', 'audio');
+    const mp3s = collectMp3Files(audioRoot).sort();
+    assert.strictEqual(mp3s.length, 35, 'Finds all 35 MP3 files under assets/audio/');
+
+    for (const filePath of mp3s) {
+        const rel = path.relative(audioRoot, filePath).split(path.sep).join('/');
+        const buf = fs.readFileSync(filePath);
+        assert.strictEqual(buf.subarray(0, 3).toString('ascii'), 'ID3', `${rel} starts with ID3 header`);
+        assert.strictEqual(buf[3], 3, `${rel} uses ID3v2.3`);
+        assert.strictEqual(buf[4], 0, `${rel} uses ID3v2.3.0`);
+        assert.notStrictEqual(buf.subarray(buf.length - 128, buf.length - 125).toString('ascii'), 'TAG', `${rel} has no trailing ID3v1 tag`);
+
+        const frames = parseId3v2Frames(buf);
+        const frameIds = frames.map((f) => f.id);
+        for (const requiredId of ['TIT2', 'TPE1', 'TALB', 'TCOP', 'WOAR', 'COMM', 'TXXX']) {
+            assert.ok(frameIds.includes(requiredId), `${rel} contains ${requiredId} frame`);
+        }
+        for (const forbiddenId of ['TSS', 'TEN', 'TT2', 'TSSE', 'TENC']) {
+            assert.ok(!frameIds.includes(forbiddenId), `${rel} omits DAW/encoder frame ${forbiddenId}`);
+        }
+
+        const headerSize = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f);
+        const headerText = buf.subarray(0, 10 + headerSize).toString('latin1');
+        for (const forbiddenStr of ['Logic Pro', 'Music 1.', 'iTunNORM', 'iTunPGAP', 'Software']) {
+            assert.ok(!headerText.includes(forbiddenStr), `${rel} ID3 header omits "${forbiddenStr}"`);
+        }
+        assert.ok(headerText.includes('ROVA'), `${rel} credits ROVA`);
+        assert.ok(headerText.includes('rohanvar@gmail.com'), `${rel} includes rights contact email`);
+        assert.ok(headerText.includes('SOURCE_SITE') && headerText.includes('RIGHTS_CONTACT') && headerText.includes('USAGE'), `${rel} includes all 3 TXXX watermark tags`);
+
+        const { audioPayload } = stripId3Tags(buf);
+        assert.ok(audioPayload.length > 4 && audioPayload[0] === 0xff && (audioPayload[1] & 0xe0) === 0xe0, `${rel} MPEG payload starts with valid frame sync`);
+    }
+});
+
+test('portfolio.js hydrateAudioCatalogs() dynamically populates featured player and release list idempotently', () => {
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+
+    function makeNode(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        const classes = new Set((attrs.class || '').split(/\s+/).filter(Boolean));
+        const node = {
+            tagName: tag.toUpperCase(),
+            children: [],
+            hidden: false,
+            style: {},
+            parentNode: null,
+            _textContent: '',
+            get className() {
+                return [...classes].join(' ');
+            },
+            set className(val) {
+                classes.clear();
+                String(val || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+            },
+            get textContent() {
+                return this._textContent;
+            },
+            set textContent(val) {
+                this._textContent = String(val);
+                if (val === '') this.children = [];
+            },
+            classList: {
+                add(c) { classes.add(c); },
+                remove(c) { classes.delete(c); },
+                toggle(c, f) {
+                    const next = typeof f === 'boolean' ? f : !classes.has(c);
+                    if (next) classes.add(c); else classes.delete(c);
+                    return next;
+                },
+                contains(c) { return classes.has(c); },
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                if (child && child._isFragment) {
+                    child.children.slice().forEach((c) => node.appendChild(c));
+                    return child;
+                }
+                child.parentNode = node;
+                node.children.push(child);
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                node.children = node.children.filter((c) => c !== child);
+            },
+            addEventListener() {},
+            removeEventListener() {},
+            querySelector(sel) {
+                const all = node.querySelectorAll(sel);
+                return all[0] || null;
+            },
+            querySelectorAll(sel) {
+                const results = [];
+                function visit(n) {
+                    for (const child of n.children || []) {
+                        if (matches(child, sel)) results.push(child);
+                        visit(child);
+                    }
+                }
+                visit(node);
+                return results;
+            },
+        };
+        return node;
+    }
+
+    function matches(n, sel) {
+        return sel.split(',').some((part) => {
+            const s = part.trim();
+            if (s === '[data-catalog-generated="true"]') return n.getAttribute('data-catalog-generated') === 'true';
+            if (s === '[data-player-cover]') return n.hasAttribute('data-player-cover');
+            if (s === '[data-player-title]') return n.hasAttribute('data-player-title');
+            if (s === '[data-player-meta]') return n.hasAttribute('data-player-meta');
+            if (s === '[data-play-toggle]') return n.hasAttribute('data-play-toggle');
+            if (s === '[data-waveform]') return n.hasAttribute('data-waveform');
+            if (s === '[data-player-time]') return n.hasAttribute('data-player-time');
+            if (s === '[data-release-play]') return n.hasAttribute('data-release-play');
+            if (s === '[data-playback-mode]') return n.hasAttribute('data-playback-mode');
+            if (s === '.release[data-audio-file], .release[data-audio-src]') return n.classList.contains('release') && n.hasAttribute('data-audio-file');
+            if (s === '.release.is-active') return n.classList.contains('release') && n.classList.contains('is-active');
+            if (s === '.release-title') return n.classList.contains('release-title');
+            if (s === '.release-meta') return n.classList.contains('release-meta');
+            if (s === '.cover') return n.classList.contains('cover');
+            if (s === '.cover img') return false;
+            if (s === 'i') return n.tagName === 'I';
+            return false;
+        });
+    }
+
+    const coverEl = makeNode('div', { 'data-player-cover': '' });
+    const titleEl = makeNode('h3', { 'data-player-title': '' });
+    const metaEl = makeNode('div', { 'data-player-meta': '' });
+    const playBtn = makeNode('button', { 'data-play-toggle': '' });
+    const waveEl = makeNode('div', { 'data-waveform': '', 'data-bars': '80', 'data-progress': '0' });
+    const timeEl = makeNode('span', { 'data-player-time': '' });
+    const player = makeNode('article', {
+        class: 'player',
+        'data-audio-player': '',
+        'data-catalog-section': 'production',
+        'data-audio-base': '../assets/audio/',
+        'data-track-list': '#release-list',
+    });
+    [coverEl, titleEl, metaEl, playBtn, waveEl, timeEl].forEach((c) => player.appendChild(c));
+
+    const spotifyEmbedLi = makeNode('li', { class: 'release release-embed', 'data-category': 'original' });
+    const releaseList = makeNode('ul', { id: 'release-list', 'data-catalog-list': 'production' });
+    releaseList.appendChild(spotifyEmbedLi);
+
+    const sandbox = {
+        __ROVA_AUDIO_CATALOG: {
+            production: [
+                {
+                    file: 'mashups/western/move-like-i-do.mp3',
+                    category: 'mashup',
+                    subcategory: 'western',
+                    subLabel: 'Western',
+                    cover: 'MASHUP',
+                    title: 'Move Like I Do',
+                    meta: 'Mashup · Test · 2:52',
+                    duration: '2:52',
+                    peaks: '20,40,60,80',
+                    seed: 29,
+                    featured: true,
+                },
+                {
+                    file: 'remixes/ghoomaremix.mp3',
+                    category: 'mix',
+                    subcategory: null,
+                    subLabel: null,
+                    cover: 'REMIX',
+                    title: 'Ghoomar (ROVA Remix)',
+                    meta: 'Remix · Test · 2:07',
+                    duration: '2:07',
+                    peaks: '15,30,45,60',
+                    seed: 524,
+                    featured: false,
+                },
+            ],
+        },
+        document: {
+            readyState: 'complete',
+            title: 'ROVA Production',
+            body: makeNode('body'),
+            createElement: (tag) => makeNode(tag),
+            createDocumentFragment: () => ({ _isFragment: true, children: [], appendChild(c) { this.children.push(c); } }),
+            querySelector: (sel) => (sel === '#release-list' ? releaseList : null),
+            querySelectorAll(sel) {
+                if (sel === '[data-audio-player][data-catalog-section]' || sel === '[data-audio-player]') return [player];
+                if (sel === '[data-catalog-list]') return [releaseList];
+                if (sel === '[data-waveform]') return [waveEl];
+                return [];
+            },
+            addEventListener() {},
+            removeEventListener() {},
+        },
+        setTimeout,
+        clearTimeout,
+        addEventListener() {},
+        removeEventListener() {},
+    };
+    sandbox.window = sandbox;
+    vm.runInContext(portfolioJs, vm.createContext(sandbox));
+
+    assert.strictEqual(player.getAttribute('data-audio-file'), 'mashups/western/move-like-i-do.mp3', 'Hydrates featured data-audio-file');
+    assert.strictEqual(titleEl.textContent, 'Move Like I Do', 'Hydrates featured title');
+    assert.strictEqual(timeEl.textContent, '0:00 / 2:52', 'Hydrates featured time');
+    assert.strictEqual(releaseList.children.length, 3, 'Preserves static Spotify embed row and appends 2 catalog rows');
+    assert.strictEqual(releaseList.children[0], spotifyEmbedLi, 'Static Spotify embed remains first');
+    assert.strictEqual(releaseList.children[1].getAttribute('data-audio-file'), 'mashups/western/move-like-i-do.mp3');
+    assert.strictEqual(releaseList.children[2].getAttribute('data-audio-file'), 'remixes/ghoomaremix.mp3');
+
+    // Re-mounting is idempotent (does not duplicate generated rows)
+    sandbox.PortfolioPage.mount();
+    assert.strictEqual(releaseList.children.length, 3, 'Repeated mount() replaces generated rows without duplicating');
 });
