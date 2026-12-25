@@ -25,6 +25,13 @@ test('index.html structure and content', () => {
     assert.ok(headingIdx < sigIdx && sigIdx < introIdx, 'Places hand signature below name and above Lyft title');
     assert.ok(htmlContent.includes('.lyft-pink'), 'Has Lyft pink CSS class');
     assert.ok(htmlContent.includes('SENIOR SOFTWARE ENGINEER @ <span class="lyft-pink">LYFT</span>'), 'Has job title description with pink LYFT');
+    assert.ok(htmlContent.includes('.amazon-orange'), 'Has Amazon orange CSS class');
+    assert.ok(htmlContent.includes('.microsoft-blue'), 'Has Microsoft blue CSS class');
+    const subIntroLine = 'EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>';
+    assert.ok(htmlContent.includes(subIntroLine), 'Has EX-AMAZON · EX-MICROSOFT subtext with brand colors');
+    const subIntroIdx = htmlContent.indexOf(subIntroLine);
+    const profSectionIdx = htmlContent.indexOf('<div class="social-section-title">Professional</div>');
+    assert.ok(introIdx < subIntroIdx && subIntroIdx < profSectionIdx, 'Places EX-AMAZON · EX-MICROSOFT below Lyft title and above Professional section');
     
     // Profile Image
     assert.ok(htmlContent.includes('src="./assets/img/faces/rohan.jpg"'), 'Has profile picture');
