@@ -927,8 +927,8 @@ test('production/index.html structure and content', () => {
     assert.ok(featuredPlayerMatch[0].includes('<span class="player-time" data-player-time aria-live="off">0:00</span>'), 'Featured player time span is intact');
     assert.ok(!featuredPlayerMatch[0].includes('<li'), 'Featured player contains no list items');
     assert.ok(!featuredPlayerMatch[0].includes('data-category='), 'Featured player has no data-category so category filters never hide it');
-    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="true"'), 'Production player includes Loop toggle defaulting to on');
-    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="false"'), 'Production player includes Continue toggle defaulting to off');
+    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="loop" aria-pressed="false"'), 'Production player includes Loop toggle defaulting to off');
+    assert.ok(featuredPlayerMatch[0].includes('data-playback-mode="continue" aria-pressed="true"'), 'Production player includes Continue toggle defaulting to on');
     assert.ok(
         prodContent.indexOf('<article class="player"') < prodContent.indexOf('id="release-list"'),
         'Featured player appears above the filterable release list'
@@ -9475,4 +9475,742 @@ test('Core Web Vitals, self-hosted icons, progressive reveal, manifest, 404, llm
 
     const resumeBytes = fs.readFileSync(path.join(__dirname, '..', 'resume.pdf')).toString('latin1');
     assert.ok(resumeBytes.includes('/Title') && resumeBytes.includes('/Author'), 'resume.pdf contains Title and Author PDF metadata');
+});
+
+test('catalog.js and sync-audio-releases.js assign deterministic, unique slug IDs to all Production and Raas tracks', () => {
+    const syncModule = require(path.join(__dirname, '..', 'scripts', 'sync-audio-releases.js'));
+    assert.strictEqual(typeof syncModule.assignUniqueTrackIds, 'function', 'Exports assignUniqueTrackIds');
+    assert.strictEqual(typeof syncModule.slugify, 'function', 'Exports slugify');
+
+    const deduped = syncModule.assignUniqueTrackIds([
+        { relPath: 'a.mp3', title: 'Same Song' },
+        { relPath: 'b.mp3', title: 'Same Song' },
+        { relPath: 'c.mp3', title: 'Same Song' },
+    ]);
+    assert.deepStrictEqual(
+        deduped.map((t) => t.id),
+        ['same-song', 'same-song-2', 'same-song-3'],
+        'Deduplicates colliding slugs deterministically'
+    );
+
+    const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'audio', 'catalog.js'), 'utf8');
+    const catalogSandbox = { window: {} };
+    catalogSandbox.window = catalogSandbox;
+    vm.runInContext(catalogJs, vm.createContext(catalogSandbox));
+    const catalog = catalogSandbox.__ROVA_AUDIO_CATALOG;
+
+    assert.strictEqual(catalog.production.length, 23, 'Has 23 Production tracks');
+    assert.strictEqual(catalog.raas.length, 12, 'Has 12 Raas tracks');
+
+    for (const [sectionName, list] of [['production', catalog.production], ['raas', catalog.raas]]) {
+        const seen = new Set();
+        for (const track of list) {
+            assert.match(track.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, `${sectionName} track ${track.title} has URL-safe slug id`);
+            assert.ok(!seen.has(track.id), `${sectionName} track id is unique: ${track.id}`);
+            seen.add(track.id);
+        }
+    }
+});
+
+test('production/index.html and raas/index.html include Share buttons in media players without var(-- in raas inline CSS', () => {
+    const prodHtml = fs.readFileSync(path.join(__dirname, '..', 'production', 'index.html'), 'utf8');
+    const raasHtml = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+
+    const prodPlayer = prodHtml.match(/<article class="player"[\s\S]*?<\/article>/);
+    const raasPlayer = raasHtml.match(/<article class="player"[\s\S]*?<\/article>/);
+
+    assert.ok(prodPlayer && prodPlayer[0].includes('data-player-share'), 'Production player has [data-player-share] button');
+    assert.ok(raasPlayer && raasPlayer[0].includes('data-player-share'), 'Raas player has [data-player-share] button');
+    assert.ok(!raasHtml.includes('var(--'), 'Raas inline CSS does not use var(-- custom properties');
+});
+
+test('portfolio.js deep-links ?track=<slug> on Production and Raas in loop mode, filters category, and shares track URLs', async () => {
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+    const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'audio', 'catalog.js'), 'utf8');
+    const catalogSandbox = { window: {} };
+    catalogSandbox.window = catalogSandbox;
+    vm.runInContext(catalogJs, vm.createContext(catalogSandbox));
+    const fullCatalog = catalogSandbox.__ROVA_AUDIO_CATALOG;
+
+    function runDeepLinkScenario({ pathname, search, section, hasFilters }) {
+        function createClassList(initial = []) {
+            const set = new Set(initial);
+            return {
+                add(c) { set.add(c); },
+                remove(c) { set.delete(c); },
+                toggle(c, f) {
+                    const next = typeof f === 'boolean' ? f : !set.has(c);
+                    if (next) set.add(c); else set.delete(c);
+                    return next;
+                },
+                contains(c) { return set.has(c); },
+            };
+        }
+
+        function createEl(tag, attrs = {}, text = '') {
+            const attrMap = Object.assign({}, attrs);
+            const listeners = {};
+            const el = {
+                tagName: tag.toUpperCase(),
+                children: [],
+                hidden: false,
+                style: {},
+                scrollTop: 0,
+                scrollHeight: 800,
+                clientHeight: 400,
+                offsetTop: 120,
+                parentNode: null,
+                _text: text,
+                _scrolledIntoView: false,
+                classList: createClassList((attrs.class || '').split(/\s+/).filter(Boolean)),
+                get className() { return Array.from(el.classList).join(' '); },
+                set className(val) {
+                    el.classList = createClassList(String(val || '').split(/\s+/).filter(Boolean));
+                },
+                get textContent() { return el._text; },
+                set textContent(val) {
+                    el._text = String(val);
+                    if (val === '') el.children = [];
+                },
+                get innerHTML() { return el._innerHTML || el._text; },
+                set innerHTML(val) { el._innerHTML = String(val); },
+                getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+                setAttribute(k, v) { attrMap[k] = String(v); },
+                removeAttribute(k) { delete attrMap[k]; },
+                hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+                appendChild(child) {
+                    if (child && child._isFragment) {
+                        child.children.slice().forEach((c) => el.appendChild(c));
+                        return child;
+                    }
+                    child.parentNode = el;
+                    el.children.push(child);
+                    return child;
+                },
+                removeChild(child) {
+                    child.parentNode = null;
+                    el.children = el.children.filter((c) => c !== child);
+                },
+                addEventListener(type, fn) {
+                    listeners[type] = listeners[type] || [];
+                    listeners[type].push(fn);
+                },
+                removeEventListener() {},
+                trigger(type, ev) {
+                    (listeners[type] || []).forEach((fn) => fn(ev || {}));
+                },
+                scrollIntoView() { el._scrolledIntoView = true; },
+                closest(sel) {
+                    let cur = el;
+                    while (cur) {
+                        if (sel === '.release' && cur.classList && cur.classList.contains('release')) return cur;
+                        if (sel === '.reveal' && cur.classList && cur.classList.contains('reveal')) return cur;
+                        if (sel === 'section' && cur.tagName === 'SECTION') return cur;
+                        if (sel === '[data-release-scroll-wrap]' && cur.hasAttribute && cur.hasAttribute('data-release-scroll-wrap')) return cur;
+                        cur = cur.parentNode;
+                    }
+                    return null;
+                },
+                querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+                querySelectorAll(sel) {
+                    const out = [];
+                    function visit(node) {
+                        for (const c of node.children || []) {
+                            if (matchesSel(c, sel)) out.push(c);
+                            visit(c);
+                        }
+                    }
+                    visit(el);
+                    return out;
+                },
+            };
+            return el;
+        }
+
+        function matchesSel(n, sel) {
+            return sel.split(',').some((part) => {
+                const s = part.trim();
+                if (s === '[data-catalog-generated="true"]') return n.getAttribute('data-catalog-generated') === 'true';
+                if (s === '[data-player-cover]') return n.hasAttribute('data-player-cover');
+                if (s === '[data-player-kicker]') return n.hasAttribute('data-player-kicker');
+                if (s === '[data-player-title]') return n.hasAttribute('data-player-title');
+                if (s === '[data-player-meta]') return n.hasAttribute('data-player-meta');
+                if (s === '[data-play-toggle]') return n.hasAttribute('data-play-toggle');
+                if (s === '[data-player-share]') return n.hasAttribute('data-player-share');
+                if (s === '[data-waveform]') return n.hasAttribute('data-waveform');
+                if (s === '[data-player-time]') return n.hasAttribute('data-player-time');
+                if (s === '[data-playback-mode]') return n.hasAttribute('data-playback-mode');
+                if (s === '[data-release-play]') return n.hasAttribute('data-release-play');
+                if (s === '.release[data-audio-file], .release[data-audio-src]') return n.classList.contains('release') && n.hasAttribute('data-audio-file');
+                if (s === '.release.is-active') return n.classList.contains('release') && n.classList.contains('is-active');
+                if (s === '.release-title') return n.classList.contains('release-title');
+                if (s === '.release-meta') return n.classList.contains('release-meta');
+                if (s === '.cover') return n.classList.contains('cover');
+                if (s === 'i') return n.tagName === 'I';
+                if (s === 'span') return n.tagName === 'SPAN';
+                if (s === '[data-category]') return n.hasAttribute('data-category');
+                if (s === '[data-filter]') return n.hasAttribute('data-filter');
+                return false;
+            });
+        }
+
+        const coverEl = createEl('div', { 'data-player-cover': '' });
+        const kickerEl = createEl('div', { 'data-player-kicker': '' }, 'Featured Track');
+        const titleEl = createEl('h3', { 'data-player-title': '' });
+        const metaEl = createEl('div', { 'data-player-meta': '' });
+        const playBtn = createEl('button', { 'data-play-toggle': '' });
+        playBtn.appendChild(createEl('i', { class: 'fa fa-play' }));
+        const loopBtn = createEl('button', {
+            'data-playback-mode': 'loop',
+            'aria-pressed': 'false',
+        });
+        const continueBtn = createEl('button', {
+            'data-playback-mode': 'continue',
+            'aria-pressed': 'true',
+        });
+        const shareBtn = createEl('button', { 'data-player-share': '' }, 'Share');
+        const waveEl = createEl('div', { 'data-waveform': '', 'data-bars': '80', 'data-progress': '0' });
+        const timeEl = createEl('span', { 'data-player-time': '' });
+
+        const player = createEl('article', {
+            class: 'player',
+            'data-audio-player': '',
+            'data-catalog-section': section,
+            'data-audio-base': '../assets/audio/',
+            'data-analytics-category': section,
+            'data-analytics-event': section === 'raas' ? 'raas_audio_play' : 'production_audio_play',
+            'data-track-list': '#track-list',
+        });
+        [coverEl, kickerEl, loopBtn, continueBtn, shareBtn, titleEl, metaEl, playBtn, waveEl, timeEl].forEach((c) => player.appendChild(c));
+
+        const listEl = createEl('ul', {
+            id: 'track-list',
+            class: 'release-list is-scrollable',
+            'data-catalog-list': section,
+            'data-scroll-categories': 'original mashup',
+        });
+        if (section === 'production') {
+            listEl.appendChild(createEl('li', { class: 'release release-embed', 'data-category': 'original' }));
+        }
+
+        const revealSection = createEl('section', { class: 'section reveal' });
+        revealSection.appendChild(player);
+        revealSection.appendChild(listEl);
+
+        const filterGroup = createEl('div', { 'data-filter-group': '#track-list' });
+        const origChip = createEl('button', { 'data-filter': 'original', 'aria-pressed': 'true' }, 'Originals');
+        const mixChip = createEl('button', { 'data-filter': 'mix', 'aria-pressed': 'false' }, 'Mixes & Edits');
+        const mashupChip = createEl('button', { 'data-filter': 'mashup', 'aria-pressed': 'false' }, 'Mashups');
+        [origChip, mixChip, mashupChip].forEach((c) => filterGroup.appendChild(c));
+
+        const copied = [];
+        const tracked = [];
+        const replaceStateCalls = [];
+        const syncRouteKeys = [];
+        const bannerText = createEl('span', { id: 'coming-soon-text' });
+        const banner = createEl('div', { id: 'coming-soon-banner' });
+
+        const locationObj = {
+            origin: 'https://rohanvarshney.github.io',
+            pathname,
+            search,
+            hash: '',
+            protocol: 'https:',
+            get href() { return this.origin + this.pathname + this.search + this.hash; },
+        };
+
+        const sandbox = {
+            __ROVA_AUDIO_CATALOG: fullCatalog,
+            location: locationObj,
+            isSecureContext: true,
+            URL,
+            URLSearchParams,
+            history: {
+                state: null,
+                replaceState(st, title, url) {
+                    replaceStateCalls.push(url);
+                    const parsed = new URL(url);
+                    locationObj.pathname = parsed.pathname;
+                    locationObj.search = parsed.search;
+                },
+            },
+            SiteRouter: {
+                normalizePathname: (p) => (p.endsWith('/') ? p : p + '/'),
+                syncRouteKey: () => syncRouteKeys.push(locationObj.pathname + locationObj.search),
+            },
+            navigator: {
+                clipboard: {
+                    writeText(text) {
+                        copied.push(text);
+                        return Promise.resolve();
+                    },
+                },
+            },
+            trackAnalyticsEvent(name, params) {
+                tracked.push({ name, params });
+            },
+            Audio: function () {
+                this.paused = true;
+                this.ended = false;
+                this.currentTime = 0;
+                this.duration = 120;
+                this.addEventListener = () => {};
+                this.play = () => { this.paused = false; return Promise.resolve(); };
+                this.pause = () => { this.paused = true; };
+            },
+            document: {
+                readyState: 'complete',
+                title: 'Test',
+                body: createEl('body'),
+                documentElement: { classList: createClassList() },
+                createElement: (tag) => createEl(tag),
+                createDocumentFragment: () => ({ _isFragment: true, children: [], appendChild(c) { this.children.push(c); } }),
+                getElementById: (id) => (id === 'coming-soon-banner' ? banner : (id === 'coming-soon-text' ? bannerText : null)),
+                querySelector: (sel) => {
+                    if (sel === '#track-list') return listEl;
+                    if (sel === '[data-audio-player][data-shared-track="true"]') {
+                        return player.getAttribute('data-shared-track') === 'true' ? player : null;
+                    }
+                    return null;
+                },
+                querySelectorAll(sel) {
+                    if (sel === '[data-audio-player][data-catalog-section]' || sel === '[data-audio-player]') return [player];
+                    if (sel === '[data-catalog-list]') return [listEl];
+                    if (sel === '[data-waveform]') return [waveEl];
+                    if (sel === '[data-filter-group]') return hasFilters ? [filterGroup] : [];
+                    if (sel === '#track-list [data-category]') return listEl.querySelectorAll('[data-category]');
+                    if (sel === '.reveal') return [revealSection];
+                    return [];
+                },
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            setTimeout,
+            clearTimeout,
+            addEventListener() {},
+            removeEventListener() {},
+        };
+        sandbox.window = sandbox;
+        vm.runInContext(portfolioJs, vm.createContext(sandbox));
+
+        return {
+            player, kickerEl, titleEl, loopBtn, continueBtn, shareBtn, listEl,
+            revealSection, origChip, mixChip, mashupChip, playBtn,
+            copied, tracked, replaceStateCalls, syncRouteKeys, locationObj,
+        };
+    }
+
+    // 1. Production deep-link to a mashup by slug
+    const prodMashup = runDeepLinkScenario({
+        pathname: '/production/',
+        search: '?track=beautiful-raat',
+        section: 'production',
+        hasFilters: true,
+    });
+    assert.strictEqual(prodMashup.titleEl.textContent, 'Beautiful Raat', 'Hydrates Beautiful Raat from ?track=beautiful-raat');
+    assert.strictEqual(prodMashup.kickerEl.textContent, 'Shared Track', 'Marks kicker as Shared Track');
+    assert.strictEqual(prodMashup.loopBtn.getAttribute('aria-pressed'), 'true', 'Sets Loop mode on');
+    assert.strictEqual(prodMashup.continueBtn.getAttribute('aria-pressed'), 'false', 'Sets Continue mode off');
+    assert.strictEqual(prodMashup.mashupChip.getAttribute('aria-pressed'), 'true', 'Auto-selects Mashups filter chip');
+    assert.strictEqual(prodMashup.origChip.getAttribute('aria-pressed'), 'false', 'Deselects Originals chip');
+    assert.ok(prodMashup.revealSection.classList.contains('in'), 'Reveals shared player section');
+    assert.ok(prodMashup.revealSection._scrolledIntoView, 'Scrolls shared player section into view');
+
+    // Click Share button on Production
+    prodMashup.shareBtn.trigger('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(prodMashup.copied[0], 'https://rohanvarshney.github.io/production/?track=beautiful-raat#releases');
+    assert.ok(prodMashup.tracked.some((e) => e.name === 'production_audio_share' && e.params.track_id === 'beautiful-raat'));
+
+    // Click another row -> updates URL query param live
+    const ghoomarBtn = prodMashup.listEl.querySelectorAll('[data-release-play]').find((_, i, arr) => i === arr.length - 2);
+    ghoomarBtn.trigger('click');
+    assert.strictEqual(prodMashup.locationObj.search, '?track=ghoomar-rova-remix', 'Updates ?track= when clicking another track');
+    assert.ok(prodMashup.syncRouteKeys.length > 0, 'Syncs SiteRouter route key');
+
+    // 2. Raas deep-link overrides Raas default Continue -> Loop
+    const raasDeep = runDeepLinkScenario({
+        pathname: '/raas/',
+        search: '?track=feel-so-raas',
+        section: 'raas',
+        hasFilters: false,
+    });
+    assert.strictEqual(raasDeep.titleEl.textContent, 'Feel So Raas', 'Hydrates Feel So Raas from ?track=feel-so-raas');
+    assert.strictEqual(raasDeep.kickerEl.textContent, 'Shared Track', 'Marks Raas kicker as Shared Track');
+    assert.strictEqual(raasDeep.loopBtn.getAttribute('aria-pressed'), 'true', 'Forces Loop mode on Raas deep-link');
+    assert.strictEqual(raasDeep.continueBtn.getAttribute('aria-pressed'), 'false', 'Turns Continue mode off on Raas deep-link');
+
+    raasDeep.shareBtn.trigger('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(raasDeep.copied[0], 'https://rohanvarshney.github.io/raas/?track=feel-so-raas#mashups');
+    assert.ok(raasDeep.tracked.some((e) => e.name === 'raas_audio_share' && e.params.track_id === 'feel-so-raas'));
+
+    // 3. 1-based numeric index fallback & unknown ?track= fallback
+    const raasNumeric = runDeepLinkScenario({
+        pathname: '/raas/',
+        search: '?track=2',
+        section: 'raas',
+        hasFilters: false,
+    });
+    assert.strictEqual(raasNumeric.titleEl.textContent, 'Tongue Tied Greedy', 'Supports 1-based numeric index fallback');
+    assert.strictEqual(raasNumeric.locationObj.search, '?track=tongue-tied-greedy', 'Canonicalizes numeric ?track=2 to slug');
+
+    const prodUnknown = runDeepLinkScenario({
+        pathname: '/production/',
+        search: '?track=does-not-exist',
+        section: 'production',
+        hasFilters: true,
+    });
+    assert.strictEqual(prodUnknown.titleEl.textContent, 'Move Like I Do', 'Unknown ?track= falls back to featured track');
+    assert.strictEqual(prodUnknown.kickerEl.textContent, 'Featured Track', 'Unknown ?track= keeps Featured Track kicker');
+});
+
+test('SitePlayer mini-player Share button copies track URL, syncs query param only on source page, and SiteRouter caches base path', async () => {
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+
+    function makeNode(tag, attrs = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        const set = new Set((attrs.class || '').split(/\s+/).filter(Boolean));
+        const node = {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            children: [],
+            childNodes: [],
+            attributes: [],
+            style: {},
+            hidden: false,
+            disabled: false,
+            parentNode: null,
+            classList: {
+                add: (...c) => c.forEach((x) => set.add(x)),
+                remove: (...c) => c.forEach((x) => set.delete(x)),
+                contains: (c) => set.has(c),
+                toggle: (c, f) => {
+                    const next = f === undefined ? !set.has(c) : Boolean(f);
+                    if (next) set.add(c); else set.delete(c);
+                    return next;
+                },
+            },
+            _text: '',
+            get textContent() { return this._text; },
+            set textContent(v) { this._text = String(v); if (v === '') { this.children = []; this.childNodes = []; } },
+            set innerHTML(html) {
+                this._innerHTML = html;
+                this._byAttr = {
+                    '[data-sp-progress]': makeNode('div', { 'data-sp-progress': '' }),
+                    '[data-sp-progress-fill]': makeNode('div', { 'data-sp-progress-fill': '' }),
+                    '[data-sp-prev]': makeNode('button', { 'data-sp-prev': '' }),
+                    '[data-sp-play]': (() => { const b = makeNode('button', { 'data-sp-play': '' }); b.appendChild(makeNode('i', { class: 'fa fa-play' })); return b; })(),
+                    '[data-sp-next]': makeNode('button', { 'data-sp-next': '' }),
+                    '[data-sp-cover]': makeNode('div', { 'data-sp-cover': '' }),
+                    '[data-sp-title]': makeNode('span', { 'data-sp-title': '' }),
+                    '[data-sp-source]': makeNode('a', { 'data-sp-source': '', href: '/' }),
+                    '[data-sp-meta]': makeNode('div', { 'data-sp-meta': '' }),
+                    '[data-sp-time]': makeNode('span', { 'data-sp-time': '' }),
+                    '[data-sp-share]': (() => { const b = makeNode('button', { 'data-sp-share': '' }); b.appendChild(makeNode('i', { class: 'fa fa-share-alt' })); return b; })(),
+                    '[data-sp-close]': makeNode('button', { 'data-sp-close': '' }),
+                };
+                this._modeButtons = [
+                    makeNode('button', { 'data-sp-mode': 'loop', 'aria-pressed': 'false' }),
+                    makeNode('button', { 'data-sp-mode': 'continue', 'aria-pressed': 'true' }),
+                ];
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) { attrMap[k] = String(v); if (k === 'id') this.id = String(v); },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) { child.parentNode = this; this.children.push(child); this.childNodes = this.children; return child; },
+            removeChild(child) { child.parentNode = null; this.children = this.children.filter((c) => c !== child); this.childNodes = this.children; },
+            addEventListener(type, fn) { listeners[type] = listeners[type] || []; listeners[type].push(fn); },
+            trigger(type, ev = {}) { (listeners[type] || []).forEach((fn) => fn(ev)); },
+            querySelector(sel) {
+                if (this._byAttr && this._byAttr[sel]) return this._byAttr[sel];
+                if (sel === 'i') return this.children.find((c) => c.tagName === 'I') || null;
+                return null;
+            },
+            querySelectorAll(sel) { return sel === '[data-sp-mode]' ? (this._modeButtons || []) : []; },
+        };
+        return node;
+    }
+
+    const copied = [];
+    const tracked = [];
+    const loc = {
+        origin: 'https://rohanvarshney.github.io',
+        pathname: '/dj/',
+        search: '',
+        hash: '',
+        protocol: 'https:',
+        get href() { return this.origin + this.pathname + this.search + this.hash; },
+    };
+    const body = makeNode('body');
+    const head = makeNode('head');
+    const sandbox = {
+        window: null,
+        location: loc,
+        isSecureContext: true,
+        URL,
+        history: {
+            state: null,
+            replaceState(st, t, url) {
+                const u = new URL(url);
+                loc.pathname = u.pathname;
+                loc.search = u.search;
+            },
+            pushState() {},
+        },
+        navigator: {
+            userAgent: 'Mozilla/5.0',
+            clipboard: {
+                writeText(val) {
+                    copied.push(val);
+                    return Promise.resolve();
+                },
+            },
+        },
+        Audio: function () {
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 0;
+            this.duration = 100;
+            this.addEventListener = () => {};
+            this.play = () => { this.paused = false; return Promise.resolve(); };
+            this.pause = () => { this.paused = true; };
+        },
+        document: {
+            readyState: 'loading',
+            title: 'DJ ROVA',
+            body,
+            head,
+            documentElement: { style: {} },
+            createElement: (tag) => makeNode(tag),
+            getElementById: (id) => body.children.find((c) => c.id === id) || null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener: () => {},
+        },
+        setTimeout,
+        clearTimeout,
+        trackAnalyticsEvent: (name, params) => tracked.push({ name, params }),
+        bindAnalyticsLinks: () => {},
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(sitePlayerJs, sandbox);
+
+    sandbox.SitePlayer.playFromPage({
+        source: {
+            pagePath: '/production/',
+            pageLabel: 'Production',
+            sectionHash: '#releases',
+            analyticsCategory: 'production',
+            playEventName: 'production_audio_play',
+            audioEventPrefix: 'production_audio',
+            album: 'ROVA Production',
+        },
+        track: {
+            id: 'beautiful-raat',
+            url: 'https://rohanvarshney.github.io/assets/audio/mashups/indo-western-fusion/beautiful-raat.mp3',
+            trackFile: 'mashups/indo-western-fusion/beautiful-raat.mp3',
+            title: 'Beautiful Raat',
+            meta: 'Mashup · 3:21',
+            durationLabel: '3:21',
+        },
+        queue: [],
+        queueIndex: 0,
+        playbackMode: 'loop',
+    });
+
+    assert.strictEqual(loc.search, '', 'Does not mutate /dj/ URL when playing a Production track from mini-player');
+    const bar = sandbox.document.getElementById('site-player-bar');
+    assert.strictEqual(
+        bar.querySelector('[data-sp-source]').getAttribute('href'),
+        '/production/?track=beautiful-raat#releases',
+        'Mini-player source badge links directly to the playing track query param'
+    );
+
+    bar.querySelector('[data-sp-share]').trigger('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(copied[0], 'https://rohanvarshney.github.io/production/?track=beautiful-raat#releases');
+    assert.strictEqual(loc.search, '', 'Still does not mutate /dj/ URL on mini-player Share');
+    assert.ok(tracked.some((e) => e.name === 'production_audio_share' && e.params.share_source === 'mini_player'));
+});
+
+test('portrait ambiance beatgrid-cues renders scrolling top/bottom beatgrid waveforms, bar numbers, hot-cue flags, and playheads within bounds', () => {
+    const jsPath = path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js');
+    const jsContent = fs.readFileSync(jsPath, 'utf8');
+
+    function runBeatgridAtSize(w, h, pad) {
+        const totalW = w + pad * 2;
+        const totalH = h + pad * 2;
+        const strokes = [];
+        const fills = [];
+        const texts = [];
+        const arcs = [];
+        let currentPoints = null;
+
+        const makeEl = (rect) => ({
+            style: {},
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            setAttribute() {},
+            getAttribute() { return null; },
+            addEventListener() {},
+            removeEventListener() {},
+            getBoundingClientRect: () => rect,
+        });
+
+        const host = makeEl({ left: 0, top: 0, width: w, height: h });
+        const wrapper = makeEl({ left: 0, top: 0, width: w, height: h });
+        const canvas = makeEl({ left: -pad, top: -pad, width: totalW, height: totalH });
+        const image = makeEl({ left: 0, top: 0, width: w, height: h });
+
+        const ctx = {
+            font: '',
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: 'butt',
+            textAlign: '',
+            textBaseline: '',
+            save() {},
+            restore() {},
+            setTransform() {},
+            clearRect() {},
+            beginPath() { currentPoints = []; },
+            closePath() {},
+            moveTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            lineTo(x, y) { if (currentPoints) currentPoints.push({ x, y }); },
+            arcTo(x1, y1, x2, y2) {
+                if (currentPoints) {
+                    currentPoints.push({ x: x1, y: y1 });
+                    currentPoints.push({ x: x2, y: y2 });
+                }
+            },
+            arc(x, y, rad) {
+                arcs.push({ x, y, rad });
+                currentPoints = null;
+            },
+            fill() {
+                if (currentPoints && currentPoints.length > 0) {
+                    fills.push({ points: currentPoints, fillStyle: ctx.fillStyle });
+                }
+            },
+            stroke() {
+                if (currentPoints && currentPoints.length > 0) {
+                    strokes.push({ points: currentPoints, strokeStyle: ctx.strokeStyle, lineWidth: ctx.lineWidth });
+                }
+            },
+            fillText(text, x, y) {
+                texts.push({ text: String(text), x, y, font: ctx.font });
+            },
+            createLinearGradient() { return { addColorStop() {} }; },
+            createRadialGradient() { return { addColorStop() {} }; },
+        };
+        canvas.getContext = () => ctx;
+
+        host.querySelector = (sel) => {
+            if (sel === '.image-wrapper') return wrapper;
+            if (sel === '[data-ambiance-canvas]') return canvas;
+            if (sel === '.profile-image') return image;
+            return null;
+        };
+
+        const winObj = {
+            devicePixelRatio: 1,
+            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {},
+        };
+        winObj.window = winObj;
+
+        const sandbox = {
+            window: winObj,
+            document: {
+                readyState: 'complete',
+                hidden: false,
+                querySelector: (sel) => (sel === '[data-ambiance-host]' ? host : null),
+                addEventListener() {},
+                removeEventListener() {},
+            },
+            // Math.random = 0.70 => floor(0.70 * 16) = 11 ('beatgrid-cues')
+            Math: Object.create(Math, { random: { value: () => 0.70 } }),
+        };
+
+        vm.runInNewContext(jsContent, sandbox);
+        const ctrl = winObj.PortraitAmbiance.init();
+        const beatgridIdx = winObj.PortraitAmbiance.STYLES.findIndex((s) => s.id === 'beatgrid-cues');
+        assert.ok(beatgridIdx !== -1, 'beatgrid-cues style exists');
+
+        const textPositionsByFrame = [];
+        for (const dt of [0.016, 0.6, 1.2]) {
+            strokes.length = 0;
+            fills.length = 0;
+            texts.length = 0;
+            arcs.length = 0;
+            ctrl.setStyleIndex(beatgridIdx);
+            ctrl.renderFrame(dt);
+
+            assert.ok(strokes.length > 20, `Renders waveform & beatgrid strokes on dt=${dt}`);
+            assert.ok(fills.length >= 2, `Renders playhead caps and cue flags on dt=${dt}`);
+            assert.ok(texts.length >= 2, `Renders bar numbers on dt=${dt}`);
+
+            for (const s of strokes) {
+                for (const pt of s.points) {
+                    assert.ok(
+                        pt.x >= 0 && pt.x <= totalW && pt.y >= 0 && pt.y <= totalH,
+                        `Stroke point (${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                    );
+                    assert.ok(
+                        pt.y < pad || pt.y > pad + h,
+                        `Stroke point y=${pt.y.toFixed(1)} stays in top/bottom strips outside portrait [${pad}, ${pad + h}]`
+                    );
+                }
+            }
+
+            for (const f of fills) {
+                for (const pt of f.points) {
+                    assert.ok(
+                        pt.x >= 0 && pt.x <= totalW && pt.y >= 0 && pt.y <= totalH,
+                        `Fill point (${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                    );
+                    assert.ok(
+                        pt.y < pad || pt.y > pad + h,
+                        `Fill point y=${pt.y.toFixed(1)} stays in top/bottom strips outside portrait [${pad}, ${pad + h}]`
+                    );
+                }
+            }
+
+            for (const tx of texts) {
+                assert.match(tx.text, /^[1-8]$/, `Bar number "${tx.text}" is 1..8`);
+                assert.ok(
+                    tx.x >= 0 && tx.x <= totalW && tx.y >= 0 && tx.y <= totalH,
+                    `Bar number "${tx.text}" at (${tx.x.toFixed(1)}, ${tx.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
+                );
+                assert.ok(
+                    tx.y < pad || tx.y > pad + h,
+                    `Bar number "${tx.text}" y=${tx.y.toFixed(1)} stays outside portrait`
+                );
+            }
+
+            for (const a of arcs) {
+                assert.ok(
+                    a.y - a.rad >= 0 && a.y + a.rad <= totalH && (a.y + a.rad < pad || a.y - a.rad > pad + h),
+                    `Cue ring at y=${a.y.toFixed(1)} r=${a.rad.toFixed(1)} stays within top/bottom strips`
+                );
+            }
+
+            textPositionsByFrame.push(texts.map((tx) => `${tx.text}@${tx.x.toFixed(1)}`).join(','));
+        }
+
+        assert.notStrictEqual(
+            textPositionsByFrame[0],
+            textPositionsByFrame[1],
+            'Beatgrid bar numbers scroll across consecutive frames'
+        );
+    }
+
+    runBeatgridAtSize(400, 267, 64);
+    runBeatgridAtSize(260, 173, 28);
 });

@@ -15,7 +15,7 @@
     { id: 'spectrum-eq', label: 'Perimeter spectrum equalizer' },
     { id: 'vinyl-grooves', label: 'Vinyl grooves and strobe dots' },
     { id: 'midi-roll', label: 'MIDI piano roll drift' },
-    { id: 'beatgrid-cues', label: 'Beatgrid and hot-cue ticks' },
+    { id: 'beatgrid-cues', label: 'Scrolling DJ beatgrid and hot-cue flags' },
     { id: 'phase-scope', label: 'Dual-deck phase oscilloscope' },
     { id: 'vu-meters', label: 'Analog VU needle arcs' },
     { id: 'dj-cue-pulses', label: 'Crossfader and cue-point pulses' },
@@ -1359,55 +1359,258 @@
       var h = state.height;
       var r = state.radius;
       var t = state.time;
-      var tickCount = 32;
-      var speed = 0.045;
-      var offset = (t * speed) % 1;
+      var startX = x0 + r + 4;
+      var endX = x0 + w - r - 4;
+      var stripW = Math.max(40, endX - startX);
+      var playheadX = x0 + w * 0.5;
+      var fadeLen = Math.min(34, stripW * 0.14);
 
-      ctx.save();
-      ctx.lineCap = 'round';
-      for (var i = 0; i < tickCount; i++) {
-        var frac = (i / tickCount + offset) % 1;
-        var pt = sampleRoundedRect(frac, x0, y0, w, h, r);
-        var isDownbeat = i % 4 === 0;
-        var isBeat = i % 2 === 0;
-        var tickLen = isDownbeat ? 14 : isBeat ? 9 : 5;
-        tickLen = Math.min(tickLen, Math.max(8, state.pad - 10));
-        var tickColor = isDownbeat ? PALETTE.crimson : isBeat ? PALETTE.teal : PALETTE.graphite;
-        var tickAlpha = (isDownbeat ? 0.78 : isBeat ? 0.58 : 0.36) * alpha;
+      var marginPortrait = Math.min(7, Math.max(4, state.pad * 0.14));
+      var marginOuter = Math.min(8, Math.max(4, state.pad * 0.14));
+      var bandH = Math.max(14, Math.min(34, state.pad - marginPortrait - marginOuter));
+      var waveHalfH = Math.max(3.5, Math.min(9.5, bandH * 0.26));
+      var gridPad = Math.min(2.5, bandH * 0.08);
+      var beatPx = clamp(stripW / 8.5, 22, 42);
+      var scrollBeat = t * 1.6;
+      var barStep = 4.5;
 
-        ctx.strokeStyle = 'rgba(' + tickColor + ', ' + tickAlpha.toFixed(4) + ')';
-        ctx.lineWidth = isDownbeat ? 2.0 : isBeat ? 1.4 : 1.0;
-        ctx.beginPath();
-        ctx.moveTo(pt.px + pt.nx * 3, pt.py + pt.ny * 3);
-        ctx.lineTo(pt.px + pt.nx * (3 + tickLen), pt.py + pt.ny * (3 + tickLen));
-        ctx.stroke();
+      function edgeFadeAt(x) {
+        var leftFade = clamp((x - startX) / fadeLen, 0, 1);
+        var rightFade = clamp((endX - x) / fadeLen, 0, 1);
+        return Math.min(leftFade, rightFade);
       }
 
-      // Hot-cue diamonds gliding across the top edge + center playhead marker
-      var playheadX = x0 + w * 0.5;
-      var cueTrackY = y0 - Math.min(20, state.pad * 0.52);
-      ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.62 * alpha).toFixed(4) + ')';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(playheadX, y0 - 3);
-      ctx.lineTo(playheadX, cueTrackY - 6);
-      ctx.stroke();
+      var decks = [
+        {
+          isTop: true,
+          dir: -1,
+          innerY: y0 - marginPortrait,
+          outerY: y0 - marginPortrait - bandH,
+          waveMidY: y0 - marginPortrait - bandH + bandH * 0.58,
+          phase: 0,
+          loopOffset: 0,
+          loopColor: PALETTE.teal,
+          bodyColor: PALETTE.cobalt,
+          cues: [
+            { beat: 0, color: PALETTE.crimson },
+            { beat: 4, color: PALETTE.teal },
+            { beat: 8, color: PALETTE.cobalt },
+            { beat: 12, color: PALETTE.amber }
+          ]
+        },
+        {
+          isTop: false,
+          dir: 1,
+          innerY: y0 + h + marginPortrait,
+          outerY: y0 + h + marginPortrait + bandH,
+          waveMidY: y0 + h + marginPortrait + bandH - bandH * 0.58,
+          phase: 1.8,
+          loopOffset: 8,
+          loopColor: PALETTE.cobalt,
+          bodyColor: PALETTE.violet,
+          cues: [
+            { beat: 2, color: PALETTE.teal },
+            { beat: 6, color: PALETTE.crimson },
+            { beat: 10, color: PALETTE.violet },
+            { beat: 14, color: PALETTE.amber }
+          ]
+        }
+      ];
 
-      var cueColors = [PALETTE.crimson, PALETTE.teal, PALETTE.cobalt, PALETTE.teal];
-      for (var c = 0; c < cueColors.length; c++) {
-        var cueU = ((t * 0.14) + c * 0.25) % 1;
-        var cx = lerp(x0 + r, x0 + w - r, cueU);
-        var distCenter = Math.abs(cueU - 0.5);
-        var centerGlow = distCenter < 0.08 ? (1 - distCenter / 0.08) : 0;
-        var cSize = 3.2 + centerGlow * 1.8;
-        var cAlpha = clamp(0.60 + centerGlow * 0.35, 0, 0.96) * Math.sin(cueU * Math.PI) * alpha;
+      ctx.save();
+      for (var d = 0; d < decks.length; d++) {
+        var deck = decks[d];
+        var minBeat = Math.ceil(scrollBeat - (playheadX - startX) / beatPx);
+        var maxBeat = Math.floor(scrollBeat + (endX - playheadX) / beatPx);
 
-        ctx.fillStyle = 'rgba(' + cueColors[c] + ', ' + cAlpha.toFixed(4) + ')';
+        // 1. Subtle horizontal centerline
+        var lineGrad = ctx.createLinearGradient(startX, deck.waveMidY, endX, deck.waveMidY);
+        var fadeStop = clamp(fadeLen / stripW, 0.05, 0.35);
+        lineGrad.addColorStop(0, 'rgba(' + PALETTE.graphite + ', 0)');
+        lineGrad.addColorStop(fadeStop, 'rgba(' + PALETTE.graphite + ', ' + (0.15 * alpha).toFixed(4) + ')');
+        lineGrad.addColorStop(1 - fadeStop, 'rgba(' + PALETTE.graphite + ', ' + (0.15 * alpha).toFixed(4) + ')');
+        lineGrad.addColorStop(1, 'rgba(' + PALETTE.graphite + ', 0)');
+        ctx.strokeStyle = lineGrad;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(cx, cueTrackY - cSize);
-        ctx.lineTo(cx + cSize, cueTrackY);
-        ctx.lineTo(cx, cueTrackY + cSize);
-        ctx.lineTo(cx - cSize, cueTrackY);
+        ctx.moveTo(startX, deck.waveMidY);
+        ctx.lineTo(endX, deck.waveMidY);
+        ctx.stroke();
+
+        // 2. Translucent 4-beat loop region
+        var minCycle = Math.floor((minBeat - deck.loopOffset) / 16) - 1;
+        var maxCycle = Math.ceil((maxBeat - deck.loopOffset) / 16) + 1;
+        var loopTop = deck.waveMidY - (waveHalfH + gridPad * 0.6);
+        var loopH = (waveHalfH + gridPad * 0.6) * 2;
+        for (var cyc = minCycle; cyc <= maxCycle; cyc++) {
+          var loopStartBeat = cyc * 16 + deck.loopOffset;
+          var rawLx1 = playheadX + (loopStartBeat - scrollBeat) * beatPx;
+          var rawLx2 = playheadX + (loopStartBeat + 4 - scrollBeat) * beatPx;
+          if (rawLx2 <= startX + 2 || rawLx1 >= endX - 2) {
+            continue;
+          }
+          var lx1 = clamp(rawLx1, startX + 1, endX - 1);
+          var lx2 = clamp(rawLx2, startX + 1, endX - 1);
+          if (lx2 - lx1 < 4) {
+            continue;
+          }
+          var loopMidFade = Math.min(edgeFadeAt(lx1), edgeFadeAt(lx2));
+          var loopEdgeAlpha = Math.max(0.2, loopMidFade);
+          ctx.fillStyle = 'rgba(' + deck.loopColor + ', ' + (0.10 * loopEdgeAlpha * alpha).toFixed(4) + ')';
+          traceRoundedRectPath(ctx, lx1, loopTop, lx2 - lx1, loopH, Math.min(3, (lx2 - lx1) * 0.25));
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(' + deck.loopColor + ', ' + (0.45 * loopEdgeAlpha * alpha).toFixed(4) + ')';
+          ctx.lineWidth = 1.4;
+          if (rawLx1 >= startX + 1 && rawLx1 <= endX - 1) {
+            ctx.beginPath();
+            ctx.moveTo(rawLx1, loopTop);
+            ctx.lineTo(rawLx1, loopTop + loopH);
+            ctx.stroke();
+          }
+          if (rawLx2 >= startX + 1 && rawLx2 <= endX - 1) {
+            ctx.beginPath();
+            ctx.moveTo(rawLx2, loopTop);
+            ctx.lineTo(rawLx2, loopTop + loopH);
+            ctx.stroke();
+          }
+        }
+
+        // 3. Scrolling 3-band frequency-colored waveform locked to beatgrid
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.1;
+        for (var wx = startX + 2; wx <= endX - 2; wx += barStep) {
+          var beatPos = scrollBeat + (wx - playheadX) / beatPx;
+          var beatFrac = ((beatPos % 1) + 1) % 1;
+          var beatInBar = (((Math.floor(beatPos) % 4) + 4) % 4);
+
+          var kick = Math.exp(-beatFrac * 7.2) * (beatInBar === 0 ? 0.58 : 0.44);
+          var snare = (beatInBar === 1 || beatInBar === 3) ? Math.exp(-beatFrac * 9.0) * 0.28 : 0;
+          var groove =
+            0.18 +
+            0.16 * Math.abs(Math.sin(beatPos * Math.PI * 2 + deck.phase)) +
+            0.10 * Math.abs(Math.cos(beatPos * Math.PI * 4 - deck.phase * 0.5));
+          var phrase = 0.72 + 0.28 * Math.sin(beatPos * 0.39 + deck.phase);
+          var amp = clamp((kick + snare + groove) * phrase, 0.14, 1.0);
+
+          var barColor = deck.bodyColor;
+          if (beatFrac < 0.16 && amp > 0.58) {
+            barColor = PALETTE.crimson;
+          } else if ((beatInBar === 1 || beatInBar === 3) && beatFrac < 0.24) {
+            barColor = PALETTE.cobalt;
+          } else if (beatFrac > 0.42 && beatFrac < 0.62) {
+            barColor = PALETTE.teal;
+          }
+
+          var eFade = edgeFadeAt(wx);
+          var playBoost = Math.abs(wx - playheadX) < 10 ? 0.20 : 0;
+          var barAlpha = clamp((0.46 + amp * 0.34 + playBoost) * eFade, 0, 0.94) * alpha;
+          var barH = Math.max(1.5, amp * waveHalfH);
+
+          ctx.strokeStyle = 'rgba(' + barColor + ', ' + barAlpha.toFixed(4) + ')';
+          ctx.beginPath();
+          ctx.moveTo(wx, deck.waveMidY - barH);
+          ctx.lineTo(wx, deck.waveMidY + barH);
+          ctx.stroke();
+        }
+
+        // 4. Vertical beatgrid lines & monospace bar numbers
+        ctx.lineCap = 'butt';
+        ctx.font = "600 8px 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (var b = minBeat; b <= maxBeat; b++) {
+          var bx = playheadX + (b - scrollBeat) * beatPx;
+          if (bx < startX || bx > endX) {
+            continue;
+          }
+          var bFade = edgeFadeAt(bx);
+          var isDownbeat = (((b % 4) + 4) % 4) === 0;
+          var lineExtent = waveHalfH + (isDownbeat ? gridPad : gridPad * 0.3);
+
+          ctx.strokeStyle = isDownbeat
+            ? 'rgba(' + PALETTE.crimson + ', ' + (0.78 * bFade * alpha).toFixed(4) + ')'
+            : 'rgba(' + PALETTE.graphite + ', ' + (0.30 * bFade * alpha).toFixed(4) + ')';
+          ctx.lineWidth = isDownbeat ? 1.5 : 1.0;
+          ctx.beginPath();
+          ctx.moveTo(bx, deck.waveMidY - lineExtent);
+          ctx.lineTo(bx, deck.waveMidY + lineExtent);
+          ctx.stroke();
+
+          if (isDownbeat && bandH >= 18 && bx >= startX + 12 && bx <= endX - 16) {
+            var barNum = (((Math.floor(b / 4) % 8) + 8) % 8) + 1;
+            var numY = deck.isTop ? deck.outerY + 4.5 : deck.outerY - 4.5;
+            ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.78 * bFade * alpha).toFixed(4) + ')';
+            ctx.fillText(String(barNum), bx + 3, numY);
+          }
+        }
+
+        // 5. Anchored Serato / Rekordbox hot-cue flags
+        for (var cb = minBeat; cb <= maxBeat; cb++) {
+          var bMod16 = ((cb % 16) + 16) % 16;
+          var matchedCue = null;
+          for (var ci = 0; ci < deck.cues.length; ci++) {
+            if (deck.cues[ci].beat === bMod16) {
+              matchedCue = deck.cues[ci];
+              break;
+            }
+          }
+          if (!matchedCue) {
+            continue;
+          }
+          var cx = playheadX + (cb - scrollBeat) * beatPx;
+          if (cx < startX + 4 || cx > endX - 4) {
+            continue;
+          }
+          var cFade = edgeFadeAt(cx);
+          var distPlayhead = Math.abs(cx - playheadX);
+          var hitGlow = distPlayhead < 14 ? (1 - distPlayhead / 14) : 0;
+          var flagW = 5.5 + hitGlow * 1.5;
+          var flagH = 5.5 + hitGlow * 1.2;
+          var cAlpha = clamp((0.76 + hitGlow * 0.22) * cFade, 0, 0.98) * alpha;
+          var flagTipDir = deck.isTop ? 1 : -1;
+
+          // Cue vertical stem
+          ctx.strokeStyle = 'rgba(' + matchedCue.color + ', ' + (cAlpha * 0.85).toFixed(4) + ')';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(cx, deck.outerY);
+          ctx.lineTo(cx, deck.waveMidY - deck.dir * (waveHalfH + gridPad * 0.5));
+          ctx.stroke();
+
+          // Anchored cue flag triangle
+          ctx.fillStyle = 'rgba(' + matchedCue.color + ', ' + cAlpha.toFixed(4) + ')';
+          ctx.beginPath();
+          ctx.moveTo(cx - flagW * 0.5, deck.outerY);
+          ctx.lineTo(cx + flagW * 0.5, deck.outerY);
+          ctx.lineTo(cx, deck.outerY + flagTipDir * flagH);
+          ctx.closePath();
+          ctx.fill();
+
+          // Subtle cue trigger pulse when crossing playhead
+          if (hitGlow > 0.05) {
+            ctx.strokeStyle = 'rgba(' + matchedCue.color + ', ' + (0.38 * hitGlow * alpha).toFixed(4) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(cx, deck.waveMidY, 4 + (1 - hitGlow) * 6, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // 6. Center playhead needle + triangular cap
+        ctx.strokeStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.88 * alpha).toFixed(4) + ')';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(playheadX, deck.outerY);
+        ctx.lineTo(playheadX, deck.innerY);
+        ctx.stroke();
+
+        var capDir = deck.isTop ? 1 : -1;
+        ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.94 * alpha).toFixed(4) + ')';
+        ctx.beginPath();
+        ctx.moveTo(playheadX - 4, deck.outerY);
+        ctx.lineTo(playheadX + 4, deck.outerY);
+        ctx.lineTo(playheadX, deck.outerY + capDir * 4.5);
         ctx.closePath();
         ctx.fill();
       }

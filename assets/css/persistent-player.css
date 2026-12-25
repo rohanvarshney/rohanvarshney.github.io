@@ -323,6 +323,12 @@
   font-weight: 700;
 }
 
+.site-player-share.is-copied {
+  color: var(--teal, #006778);
+  background: var(--teal-soft, #eef7f8);
+  border-color: rgba(0, 103, 120, 0.35);
+}
+
 .site-player-close {
   display: inline-flex;
   align-items: center;
@@ -442,7 +448,7 @@ body.has-site-player .toast {
   }
 
   .site-player-right {
-    gap: 0;
+    gap: 2px;
   }
 
   body.has-site-player {

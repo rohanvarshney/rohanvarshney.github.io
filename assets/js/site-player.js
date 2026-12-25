@@ -56,6 +56,132 @@
     return p || '/';
   }
 
+  function slugifyTrackValue(value) {
+    return String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function getTrackIdFromFile(file) {
+    var raw = String(file || '').trim();
+    if (!raw) {
+      return '';
+    }
+    var base = raw.split('/').pop() || '';
+    base = base.replace(/\.mp3(\?.*)?$/i, '');
+    return slugifyTrackValue(base);
+  }
+
+  function resolveTrackId(trackObj) {
+    if (!trackObj) {
+      return '';
+    }
+    if (trackObj.id) {
+      return slugifyTrackValue(trackObj.id);
+    }
+    return getTrackIdFromFile(trackObj.trackFile || trackObj.url || '');
+  }
+
+  function buildTrackShareUrl(sourceObj, trackObj) {
+    var pagePath = normalizePathname((sourceObj && sourceObj.pagePath) || '/');
+    var trackId = resolveTrackId(trackObj);
+    var hash = (sourceObj && sourceObj.sectionHash) || '';
+    var pathWithQuery = pagePath + (trackId ? '?track=' + encodeURIComponent(trackId) : '') + hash;
+    var loc = typeof window !== 'undefined' && window.location ? window.location : null;
+    var baseOrigin = (loc && loc.origin && loc.origin !== 'null') ? loc.origin : '';
+    if (baseOrigin) {
+      return baseOrigin + pathWithQuery;
+    }
+    if (loc && loc.href) {
+      try {
+        if (typeof URL === 'function') {
+          return new URL(pathWithQuery, loc.href).href;
+        }
+      } catch (e) {}
+    }
+    return 'https://rohanvarshney.github.io' + pathWithQuery;
+  }
+
+  function fallbackCopyText(value) {
+    return new Promise(function (resolve, reject) {
+      if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') {
+        reject(new Error('Clipboard unavailable'));
+        return;
+      }
+      var area = document.createElement('textarea');
+      area.value = value;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '0';
+      area.style.left = '0';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      if (typeof area.select === 'function') {
+        area.select();
+      }
+      if (typeof area.setSelectionRange === 'function') {
+        area.setSelectionRange(0, value.length);
+      }
+      try {
+        var copied = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+        if (copied) {
+          resolve();
+        } else {
+          reject(new Error('Copy command was unsuccessful'));
+        }
+      } catch (err) {
+        reject(err);
+      } finally {
+        document.body.removeChild(area);
+      }
+    });
+  }
+
+  function copyText(value) {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function' &&
+      typeof window !== 'undefined' &&
+      window.isSecureContext
+    ) {
+      return navigator.clipboard.writeText(value).catch(function () {
+        return fallbackCopyText(value);
+      });
+    }
+    return fallbackCopyText(value);
+  }
+
+  function syncTrackQueryParamInUrl(trackId, expectedPagePath) {
+    if (
+      !trackId ||
+      typeof window === 'undefined' ||
+      !window.location ||
+      !window.history ||
+      typeof window.history.replaceState !== 'function'
+    ) {
+      return;
+    }
+    var loc = window.location;
+    if (loc.protocol && loc.protocol !== 'http:' && loc.protocol !== 'https:') {
+      return;
+    }
+    if (expectedPagePath && normalizePathname(loc.pathname) !== normalizePathname(expectedPagePath)) {
+      return;
+    }
+    try {
+      var url = new URL(loc.href);
+      if (url.searchParams.get('track') === trackId) {
+        return;
+      }
+      url.searchParams.set('track', trackId);
+      window.history.replaceState(window.history.state, '', url.href);
+      currentRouteKey = normalizePathname(url.pathname) + (url.search || '');
+    } catch (e) {}
+  }
+
   function formatTime(seconds) {
     if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) {
       return '0:00';
@@ -677,6 +803,9 @@
               '<i class="fa fa-step-forward" aria-hidden="true"></i> Continue' +
             '</button>' +
           '</div>' +
+          '<button type="button" class="site-player-btn site-player-share" data-sp-share aria-label="Share current track" title="Copy shareable track link">' +
+            '<i class="fa fa-share-alt" aria-hidden="true"></i>' +
+          '</button>' +
           '<button type="button" class="site-player-close" data-sp-close aria-label="Close media player" title="Close media player">&times;</button>' +
         '</div>' +
       '</div>';
@@ -693,8 +822,10 @@
     var sourceEl = bar.querySelector('[data-sp-source]');
     var metaEl = bar.querySelector('[data-sp-meta]');
     var timeEl = bar.querySelector('[data-sp-time]');
+    var shareBtn = bar.querySelector('[data-sp-share]');
     var closeBtn = bar.querySelector('[data-sp-close]');
     var modeButtons = Array.prototype.slice.call(bar.querySelectorAll('[data-sp-mode]'));
+    var shareResetTimer = null;
 
     if (prevBtn) {
       prevBtn.addEventListener('click', function () {
@@ -709,6 +840,50 @@
     if (nextBtn) {
       nextBtn.addEventListener('click', function () {
         stepTrack(1, 'mini_player_next');
+      });
+    }
+    if (shareBtn) {
+      shareBtn.addEventListener('click', function () {
+        if (!state.track || !state.source) {
+          return;
+        }
+        var trackId = resolveTrackId(state.track);
+        var shareUrl = buildTrackShareUrl(state.source, state.track);
+        syncTrackQueryParamInUrl(trackId, state.source.pagePath);
+        track(
+          getAudioEventPrefix() + '_share',
+          getTrackAnalyticsParams({
+            share_source: 'mini_player',
+            share_url: shareUrl,
+            track_id: trackId,
+          })
+        );
+        copyText(shareUrl).then(
+          function () {
+            if (shareBtn.classList) {
+              shareBtn.classList.add('is-copied');
+            }
+            var icon = shareBtn.querySelector ? shareBtn.querySelector('i') : null;
+            if (icon) {
+              icon.className = 'fa fa-check';
+            }
+            if (shareResetTimer) {
+              clearTimeout(shareResetTimer);
+            }
+            shareResetTimer = setTimeout(function () {
+              if (shareBtn.classList) {
+                shareBtn.classList.remove('is-copied');
+              }
+              if (icon) {
+                icon.className = 'fa fa-share-alt';
+              }
+            }, 1600);
+            notifyToast('Track link copied to clipboard.');
+          },
+          function () {
+            notifyToast('Copy this link: ' + shareUrl);
+          }
+        );
       });
     }
     if (closeBtn) {
@@ -894,6 +1069,7 @@
       sourceEl: sourceEl,
       metaEl: metaEl,
       timeEl: timeEl,
+      shareBtn: shareBtn,
       closeBtn: closeBtn,
       modeButtons: modeButtons,
     };
@@ -956,7 +1132,15 @@
     }
     if (refs.sourceEl && state.source) {
       refs.sourceEl.textContent = state.source.pageLabel || 'Music';
-      refs.sourceEl.setAttribute('href', (state.source.pagePath || '/') + (state.source.sectionHash || ''));
+      var sourceTrackId = resolveTrackId(state.track);
+      var sourceHref =
+        (state.source.pagePath || '/') +
+        (sourceTrackId ? '?track=' + encodeURIComponent(sourceTrackId) : '') +
+        (state.source.sectionHash || '');
+      refs.sourceEl.setAttribute('href', sourceHref);
+    }
+    if (refs.shareBtn) {
+      refs.shareBtn.setAttribute('aria-label', 'Share ' + title);
     }
     if (refs.coverEl) {
       refs.coverEl.textContent = '';
@@ -1252,6 +1436,9 @@
     state.userPaused = false;
     state.handledEnded = false;
     clearEndedFallbackTimer();
+    if (state.source && state.source.pagePath) {
+      syncTrackQueryParamInUrl(resolveTrackId(state.track), state.source.pagePath);
+    }
     var playEvt = (state.source && state.source.playEventName) || 'production_audio_play';
     track(
       isResume ? getAudioEventPrefix() + '_resume' : playEvt,
@@ -1493,6 +1680,9 @@
       state.source.pagePath === attachedAdapter.pagePath &&
       typeof attachedAdapter.syncFromState === 'function'
     ) {
+      if (attachedAdapter.preferredTrackId && resolveTrackId(state.track) !== attachedAdapter.preferredTrackId) {
+        return;
+      }
       attachedAdapter.syncFromState(getSnapshot());
     }
   }
@@ -1530,6 +1720,9 @@
     setBaseTitle: setBaseTitle,
     sampleLiveAudioLevel: sampleLiveAudioLevel,
     sampleLiveAudioBands: sampleLiveAudioBands,
+    getShareUrl: function () {
+      return state.track && state.source ? buildTrackShareUrl(state.source, state.track) : '';
+    },
     dismiss: dismiss,
   };
 
@@ -1810,6 +2003,14 @@
         return;
       }
     }
+    if (targetUrl.search && /[?&]track=[^&]+/i.test(targetUrl.search)) {
+      var sharedPlayer = document.querySelector('[data-audio-player][data-shared-track="true"]');
+      var sharedSection = sharedPlayer && sharedPlayer.closest ? sharedPlayer.closest('section') : sharedPlayer;
+      if (sharedSection && typeof sharedSection.scrollIntoView === 'function') {
+        sharedSection.scrollIntoView({ behavior: 'auto' });
+        return;
+      }
+    }
     if (pushState && typeof window.scrollTo === 'function') {
       var prevBehavior = document.documentElement.style.scrollBehavior;
       document.documentElement.style.scrollBehavior = 'auto';
@@ -1830,7 +2031,7 @@
     activeController = typeof window.AbortController === 'function' ? new window.AbortController() : null;
 
     var cacheKey = normalizePathname(targetUrl.pathname) + (targetUrl.search || '');
-    var fetchHref = targetUrl.origin + normalizePathname(targetUrl.pathname) + (targetUrl.search || '');
+    var fetchHref = targetUrl.origin + normalizePathname(targetUrl.pathname);
 
     return fetchHtml(fetchHref, activeController ? activeController.signal : undefined)
       .then(function (html) {
@@ -2056,10 +2257,18 @@
     });
   }
 
+  function syncRouteKey() {
+    if (typeof window.location === 'object' && window.location) {
+      currentRouteKey = normalizePathname(window.location.pathname) + (window.location.search || '');
+    }
+    return currentRouteKey;
+  }
+
   window.SiteRouter = {
     navigate: navigate,
     shouldInterceptClick: shouldInterceptClick,
     normalizePathname: normalizePathname,
+    syncRouteKey: syncRouteKey,
     init: initRouter,
   };
 

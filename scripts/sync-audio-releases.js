@@ -425,8 +425,30 @@ function compareTracks(a, b) {
   return a.title.localeCompare(b.title);
 }
 
+function assignUniqueTrackIds(tracks) {
+  const used = new Set();
+  for (const track of tracks) {
+    const curated = CURATED_TRACKS[track.relPath];
+    const base =
+      (curated && curated.id ? slugify(curated.id) : '') ||
+      slugify(track.title) ||
+      slugify(path.basename(track.relPath, '.mp3')) ||
+      'track';
+    let candidate = base;
+    let suffix = 2;
+    while (used.has(candidate)) {
+      candidate = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(candidate);
+    track.id = candidate;
+  }
+  return tracks;
+}
+
 function toCatalogEntry(track) {
   return {
+    id: track.id,
     file: track.relPath,
     category: track.category,
     subcategory: track.subcategory || null,
@@ -466,8 +488,12 @@ function syncAudioReleases(options = {}) {
     .filter(Boolean)
     .sort(compareTracks);
 
-  const raasTracks = tracks.filter((t) => t.sectionKey === 'mashups' && t.subfolder === 'raas');
-  const productionTracks = tracks.filter((t) => !(t.sectionKey === 'mashups' && t.subfolder === 'raas'));
+  const raasTracks = assignUniqueTrackIds(
+    tracks.filter((t) => t.sectionKey === 'mashups' && t.subfolder === 'raas')
+  );
+  const productionTracks = assignUniqueTrackIds(
+    tracks.filter((t) => !(t.sectionKey === 'mashups' && t.subfolder === 'raas'))
+  );
 
   writeCatalogJs(productionTracks, raasTracks);
 
@@ -485,6 +511,8 @@ if (require.main === module) {
 module.exports = {
   CURATED_TRACKS,
   collectMp3Files,
+  slugify,
+  assignUniqueTrackIds,
   toTitleCase,
   buildTrackMetadata,
   compareTracks,

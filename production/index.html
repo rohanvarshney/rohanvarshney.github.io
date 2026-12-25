@@ -332,12 +332,17 @@
         <div class="player-body">
           <div class="player-top">
             <div class="player-kicker" data-player-kicker>Featured Track</div>
-            <div class="player-modes" role="group" aria-label="Playback mode">
-              <button type="button" class="player-mode-btn" data-playback-mode="loop" aria-pressed="true" title="Loop current track">
-                <i class="fa fa-repeat" aria-hidden="true"></i> Loop
-              </button>
-              <button type="button" class="player-mode-btn" data-playback-mode="continue" aria-pressed="false" title="Continue to next track in selection">
-                <i class="fa fa-step-forward" aria-hidden="true"></i> Continue
+            <div class="player-actions">
+              <div class="player-modes" role="group" aria-label="Playback mode">
+                <button type="button" class="player-mode-btn" data-playback-mode="loop" aria-pressed="false" title="Loop current track">
+                  <i class="fa fa-repeat" aria-hidden="true"></i> Loop
+                </button>
+                <button type="button" class="player-mode-btn" data-playback-mode="continue" aria-pressed="true" title="Continue to next track in selection">
+                  <i class="fa fa-step-forward" aria-hidden="true"></i> Continue
+                </button>
+              </div>
+              <button type="button" class="player-mode-btn player-share-btn" data-player-share aria-label="Share current track" title="Copy shareable track link">
+                <i class="fa fa-share-alt" aria-hidden="true"></i> Share
               </button>
             </div>
           </div>

@@ -1601,6 +1601,13 @@ button.chip[aria-pressed='true'] {
   margin-bottom: 0;
 }
 
+.player-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .player-modes {
   display: inline-flex;
   align-items: center;
@@ -1631,7 +1638,8 @@ button.chip[aria-pressed='true'] {
   color: #fff;
 }
 
-.player-mode-btn[aria-pressed="true"] {
+.player-mode-btn[aria-pressed="true"],
+.player-share-btn.copied {
   background: var(--teal);
   border-color: #2fa8bc;
   color: #fff;
