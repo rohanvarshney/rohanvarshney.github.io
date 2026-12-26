@@ -10214,3 +10214,47 @@ test('portrait ambiance beatgrid-cues renders scrolling top/bottom beatgrid wave
     runBeatgridAtSize(400, 267, 64);
     runBeatgridAtSize(260, 173, 28);
 });
+
+test('assets/css/portfolio.css and raas/index.html use compact two-column mobile .player layout', () => {
+    const cssContent = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    const raasContent = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+
+    const prodMobile = cssContent.slice(cssContent.indexOf('@media (max-width: 560px)'));
+    const raasMobile = raasContent.slice(raasContent.indexOf('@media (max-width: 600px)'));
+
+    for (const [label, block] of [
+        ['portfolio.css @media (max-width: 560px)', prodMobile],
+        ['raas/index.html @media (max-width: 600px)', raasMobile],
+    ]) {
+        assert.match(
+            block,
+            /\.player\s*\{[^}]*grid-template-columns:\s*60px minmax\(0, 1fr\);/,
+            `${label} sets compact 60px + 1fr player grid`
+        );
+        assert.match(
+            block,
+            /\.player-body,\s*\.player-top\s*\{\s*display:\s*contents;\s*\}/,
+            `${label} unwraps .player-body and .player-top with display: contents`
+        );
+        assert.match(
+            block,
+            /\.player \.cover\s*\{[^}]*width:\s*60px;[^}]*height:\s*60px;[^}]*max-width:\s*60px;/,
+            `${label} sizes .player .cover to 60x60`
+        );
+        assert.match(
+            block,
+            /\.player-meta\s*\{[^}]*grid-column:\s*1 \/ -1;/,
+            `${label} spans .player-meta across full width`
+        );
+        assert.match(
+            block,
+            /\.player-controls\s*\{[^}]*grid-column:\s*1 \/ -1;/,
+            `${label} spans .player-controls across full width`
+        );
+        assert.match(
+            block,
+            /\.player-actions\s*\{[^}]*grid-column:\s*1 \/ -1;/,
+            `${label} spans .player-actions across full width`
+        );
+    }
+});
