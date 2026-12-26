@@ -5028,6 +5028,16 @@ test('portrait ambiance ambilight-bleed feathers within canvas bounds without re
             assert.strictEqual(lastStop.offset, 1, 'Final stop reaches offset 1');
             assert.ok(lastStop.color.endsWith(', 0)'), `Final stop fades completely to 0 alpha (${lastStop.color})`);
         }
+
+        for (let b = 0; b < 5; b++) {
+            const pts = [gradients[b], gradients[5 + b], gradients[10 + b]];
+            const maxDist = Math.max(
+                Math.hypot(pts[1].x1 - pts[0].x1, pts[1].y1 - pts[0].y1),
+                Math.hypot(pts[2].x1 - pts[0].x1, pts[2].y1 - pts[0].y1),
+                Math.hypot(pts[2].x1 - pts[1].x1, pts[2].y1 - pts[1].y1)
+            );
+            assert.ok(maxDist >= 12, `Blob ${b} moves measurably across frames (${maxDist.toFixed(1)}px >= 12px at ${w}x${h})`);
+        }
     }
 
     // Desktop (pad=64) and mobile (pad=32)
@@ -10144,6 +10154,7 @@ test('portrait ambiance beatgrid-cues renders scrolling top/bottom beatgrid wave
         assert.ok(beatgridIdx !== -1, 'beatgrid-cues style exists');
 
         const textPositionsByFrame = [];
+        const barXSnapshots = [];
         for (const dt of [0.016, 0.6, 1.2]) {
             strokes.length = 0;
             fills.length = 0;
@@ -10152,12 +10163,24 @@ test('portrait ambiance beatgrid-cues renders scrolling top/bottom beatgrid wave
             ctrl.setStyleIndex(beatgridIdx);
             ctrl.renderFrame(dt);
 
-            assert.ok(strokes.length > 20, `Renders waveform & beatgrid strokes on dt=${dt}`);
+            const totalStrokeVertices = strokes.reduce((acc, s) => acc + s.points.length, 0);
+            assert.ok(
+                strokes.length >= 6 && strokes.length <= 36,
+                `Batches waveform & beatgrid into few stroke calls (${strokes.length}) on dt=${dt}`
+            );
+            assert.ok(
+                totalStrokeVertices >= 80,
+                `Renders dense waveform & beatgrid geometry (${totalStrokeVertices} vertices) on dt=${dt}`
+            );
             assert.ok(fills.length >= 2, `Renders playhead caps and cue flags on dt=${dt}`);
             assert.ok(texts.length >= 2, `Renders bar numbers on dt=${dt}`);
 
+            const sampleXs = [];
             for (const s of strokes) {
                 for (const pt of s.points) {
+                    if (s.lineWidth >= 2.0) {
+                        sampleXs.push(pt.x.toFixed(1));
+                    }
                     assert.ok(
                         pt.x >= 0 && pt.x <= totalW && pt.y >= 0 && pt.y <= totalH,
                         `Stroke point (${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) stays within [${totalW}x${totalH}]`
@@ -10168,6 +10191,7 @@ test('portrait ambiance beatgrid-cues renders scrolling top/bottom beatgrid wave
                     );
                 }
             }
+            barXSnapshots.push(sampleXs.slice(0, 8).join(','));
 
             for (const f of fills) {
                 for (const pt of f.points) {
@@ -10208,6 +10232,11 @@ test('portrait ambiance beatgrid-cues renders scrolling top/bottom beatgrid wave
             textPositionsByFrame[0],
             textPositionsByFrame[1],
             'Beatgrid bar numbers scroll across consecutive frames'
+        );
+        assert.notStrictEqual(
+            barXSnapshots[0],
+            barXSnapshots[1],
+            'Waveform bar X coordinates scroll smoothly in beat space (no stationary-bar aliasing)'
         );
     }
 

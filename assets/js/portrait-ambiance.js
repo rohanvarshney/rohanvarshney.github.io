@@ -458,6 +458,39 @@
       { side: 1, col: 4, beat: 10.0, dur: 1.4, color: PALETTE.crimson, isAccent: true }
     ];
 
+    // 11: Beatgrid & Hot-Cue Flags (precomputed 16-beat periodic waveform tables)
+    var BEATGRID_LOOP_BEATS = 16;
+    var BEATGRID_BARS_PER_BEAT = 6;
+    var BEATGRID_SAMPLES = BEATGRID_LOOP_BEATS * BEATGRID_BARS_PER_BEAT;
+
+    function buildBeatgridWaveTable(phase) {
+      var table = [];
+      for (var s = 0; s < BEATGRID_SAMPLES; s++) {
+        var beatPos = s / BEATGRID_BARS_PER_BEAT;
+        var beatFrac = (s % BEATGRID_BARS_PER_BEAT) / BEATGRID_BARS_PER_BEAT;
+        var beatInBar = Math.floor(beatPos) % 4;
+        var kick = Math.exp(-beatFrac * 7.0) * (beatInBar === 0 ? 0.60 : 0.45);
+        var snare = (beatInBar === 1 || beatInBar === 3) ? Math.exp(-beatFrac * 8.5) * 0.28 : 0;
+        var groove =
+          0.18 +
+          0.16 * Math.abs(Math.sin(beatPos * Math.PI * 2 + phase)) +
+          0.10 * Math.abs(Math.cos(beatPos * Math.PI * 4 - phase * 0.5));
+        var phrase = 0.72 + 0.28 * Math.sin(beatPos * 0.39 + phase);
+        var amp = clamp((kick + snare + groove) * phrase, 0.14, 1.0);
+
+        var band = 1;
+        if (beatFrac < 0.17 && amp > 0.56) {
+          band = 0;
+        } else if (beatFrac >= 0.45 && beatFrac <= 0.68) {
+          band = 2;
+        }
+        table.push({ amp: amp, band: band });
+      }
+      return table;
+    }
+
+    var beatgridWaveTables = [buildBeatgridWaveTable(0), buildBeatgridWaveTable(1.8)];
+
     // 14: Crossfader & Cue-Point Pulses
     var cuePings = [
       { age: 0.00, color: PALETTE.crimson },
@@ -792,26 +825,26 @@
 
       var edgeInsetX = Math.min(w * 0.08, state.pad * 0.22);
       var edgeInsetY = Math.min(h * 0.08, state.pad * 0.22);
-      var swayX = Math.min(w * 0.14, state.pad * 0.48);
-      var swayY = Math.min(h * 0.14, state.pad * 0.48);
-      var radialSway = state.pad * 0.12;
+      var swayX = Math.min(w * 0.28, state.pad * 1.45);
+      var swayY = Math.min(h * 0.26, state.pad * 1.15);
+      var radialSway = state.pad * 0.22;
 
       var blobs = [
-        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 11, phase: 0.0, peak: 0.78, color: PALETTE.green },
-        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 13, phase: 1.4, peak: 0.82, color: PALETTE.cobalt },
-        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 10, phase: 2.7, peak: 0.78, color: PALETTE.cobalt },
-        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h - edgeInsetY, dx: radialSway, dy: radialSway, radScale: 1.9, period: 14, phase: 4.1, peak: 0.76, color: PALETTE.terracotta },
-        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 12, phase: 5.2, peak: 0.76, color: PALETTE.teal }
+        { cxBase: x0 + edgeInsetX, cyBase: y0 + h * 0.48, dx: radialSway, dy: swayY, radScale: 2.0, period: 5.5, phase: 0.0, peak: 0.78, color: PALETTE.green },
+        { cxBase: x0 + w * 0.38, cyBase: y0 + edgeInsetY, dx: swayX, dy: radialSway, radScale: 2.05, period: 6.4, phase: 1.4, peak: 0.82, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX, cyBase: y0 + h * 0.36, dx: radialSway, dy: swayY, radScale: 2.0, period: 5.2, phase: 2.7, peak: 0.78, color: PALETTE.cobalt },
+        { cxBase: x0 + w - edgeInsetX - swayX * 0.32, cyBase: y0 + h - edgeInsetY - swayY * 0.32, dx: swayX * 0.45, dy: swayY * 0.45, radScale: 1.9, period: 6.8, phase: 4.1, peak: 0.76, color: PALETTE.terracotta },
+        { cxBase: x0 + w * 0.40, cyBase: y0 + h - edgeInsetY, dx: swayX, dy: radialSway, radScale: 1.95, period: 5.8, phase: 5.2, peak: 0.76, color: PALETTE.teal }
       ];
 
       for (var i = 0; i < blobs.length; i++) {
         var b = blobs[i];
         var angle = (t / b.period) * Math.PI * 2 + b.phase;
-        var cx = b.cxBase + Math.sin(angle) * b.dx;
-        var cy = b.cyBase + Math.cos(angle * 0.85) * b.dy;
+        var cx = clamp(b.cxBase + Math.sin(angle) * b.dx, 26, totalW - 26);
+        var cy = clamp(b.cyBase + Math.cos(angle * 0.85) * b.dy, 26, totalH - 26);
         var maxSafeRadius = Math.max(24, Math.min(cx, cy, totalW - cx, totalH - cy) - 2);
         var radius = Math.min(state.pad * b.radScale, maxSafeRadius);
-        var breath = 0.86 + 0.14 * Math.sin(angle * 1.3);
+        var breath = 0.88 + 0.12 * Math.sin(angle * 1.3);
         var peak = clamp(b.peak * breath, 0, 0.95) * alpha;
 
         var grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
@@ -1364,20 +1397,30 @@
       var stripW = Math.max(40, endX - startX);
       var playheadX = x0 + w * 0.5;
       var fadeLen = Math.min(34, stripW * 0.14);
+      var fadeStop = clamp(fadeLen / stripW, 0.05, 0.35);
 
       var marginPortrait = Math.min(7, Math.max(4, state.pad * 0.14));
       var marginOuter = Math.min(8, Math.max(4, state.pad * 0.14));
       var bandH = Math.max(14, Math.min(34, state.pad - marginPortrait - marginOuter));
       var waveHalfH = Math.max(3.5, Math.min(9.5, bandH * 0.26));
       var gridPad = Math.min(2.5, bandH * 0.08);
-      var beatPx = clamp(stripW / 8.5, 22, 42);
-      var scrollBeat = t * 1.6;
-      var barStep = 4.5;
+      var beatPx = clamp(stripW / 6.5, 28, 48);
+      var scrollBeat = t * 0.72;
 
       function edgeFadeAt(x) {
         var leftFade = clamp((x - startX) / fadeLen, 0, 1);
         var rightFade = clamp((endX - x) / fadeLen, 0, 1);
         return Math.min(leftFade, rightFade);
+      }
+
+      function makeStripGradient(color, y, edgeAlpha, centerAlpha) {
+        var grad = ctx.createLinearGradient(startX, y, endX, y);
+        grad.addColorStop(0, 'rgba(' + color + ', 0)');
+        grad.addColorStop(fadeStop, 'rgba(' + color + ', ' + (edgeAlpha * alpha).toFixed(4) + ')');
+        grad.addColorStop(0.5, 'rgba(' + color + ', ' + (centerAlpha * alpha).toFixed(4) + ')');
+        grad.addColorStop(1 - fadeStop, 'rgba(' + color + ', ' + (edgeAlpha * alpha).toFixed(4) + ')');
+        grad.addColorStop(1, 'rgba(' + color + ', 0)');
+        return grad;
       }
 
       var decks = [
@@ -1387,7 +1430,7 @@
           innerY: y0 - marginPortrait,
           outerY: y0 - marginPortrait - bandH,
           waveMidY: y0 - marginPortrait - bandH + bandH * 0.58,
-          phase: 0,
+          table: beatgridWaveTables[0],
           loopOffset: 0,
           loopColor: PALETTE.teal,
           bodyColor: PALETTE.cobalt,
@@ -1404,7 +1447,7 @@
           innerY: y0 + h + marginPortrait,
           outerY: y0 + h + marginPortrait + bandH,
           waveMidY: y0 + h + marginPortrait + bandH - bandH * 0.58,
-          phase: 1.8,
+          table: beatgridWaveTables[1],
           loopOffset: 8,
           loopColor: PALETTE.cobalt,
           bodyColor: PALETTE.violet,
@@ -1423,25 +1466,23 @@
         var minBeat = Math.ceil(scrollBeat - (playheadX - startX) / beatPx);
         var maxBeat = Math.floor(scrollBeat + (endX - playheadX) / beatPx);
 
-        // 1. Subtle horizontal centerline
-        var lineGrad = ctx.createLinearGradient(startX, deck.waveMidY, endX, deck.waveMidY);
-        var fadeStop = clamp(fadeLen / stripW, 0.05, 0.35);
-        lineGrad.addColorStop(0, 'rgba(' + PALETTE.graphite + ', 0)');
-        lineGrad.addColorStop(fadeStop, 'rgba(' + PALETTE.graphite + ', ' + (0.15 * alpha).toFixed(4) + ')');
-        lineGrad.addColorStop(1 - fadeStop, 'rgba(' + PALETTE.graphite + ', ' + (0.15 * alpha).toFixed(4) + ')');
-        lineGrad.addColorStop(1, 'rgba(' + PALETTE.graphite + ', 0)');
-        ctx.strokeStyle = lineGrad;
+        // 1. Subtle horizontal centerline (1 batched stroke)
+        ctx.strokeStyle = makeStripGradient(PALETTE.graphite, deck.waveMidY, 0.14, 0.18);
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(startX, deck.waveMidY);
         ctx.lineTo(endX, deck.waveMidY);
         ctx.stroke();
 
-        // 2. Translucent 4-beat loop region
+        // 2. Translucent 4-beat loop region + batched loop-in/out brackets
         var minCycle = Math.floor((minBeat - deck.loopOffset) / 16) - 1;
         var maxCycle = Math.ceil((maxBeat - deck.loopOffset) / 16) + 1;
         var loopTop = deck.waveMidY - (waveHalfH + gridPad * 0.6);
         var loopH = (waveHalfH + gridPad * 0.6) * 2;
+        var hasLoopBrackets = false;
+        ctx.strokeStyle = makeStripGradient(deck.loopColor, deck.waveMidY, 0.42, 0.52);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
         for (var cyc = minCycle; cyc <= maxCycle; cyc++) {
           var loopStartBeat = cyc * 16 + deck.loopOffset;
           var rawLx1 = playheadX + (loopStartBeat - scrollBeat) * beatPx;
@@ -1454,95 +1495,110 @@
           if (lx2 - lx1 < 4) {
             continue;
           }
-          var loopMidFade = Math.min(edgeFadeAt(lx1), edgeFadeAt(lx2));
-          var loopEdgeAlpha = Math.max(0.2, loopMidFade);
+          var loopEdgeAlpha = Math.max(0.2, Math.min(edgeFadeAt(lx1), edgeFadeAt(lx2)));
           ctx.fillStyle = 'rgba(' + deck.loopColor + ', ' + (0.10 * loopEdgeAlpha * alpha).toFixed(4) + ')';
           traceRoundedRectPath(ctx, lx1, loopTop, lx2 - lx1, loopH, Math.min(3, (lx2 - lx1) * 0.25));
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(' + deck.loopColor + ', ' + (0.45 * loopEdgeAlpha * alpha).toFixed(4) + ')';
-          ctx.lineWidth = 1.4;
           if (rawLx1 >= startX + 1 && rawLx1 <= endX - 1) {
-            ctx.beginPath();
             ctx.moveTo(rawLx1, loopTop);
             ctx.lineTo(rawLx1, loopTop + loopH);
-            ctx.stroke();
+            hasLoopBrackets = true;
           }
           if (rawLx2 >= startX + 1 && rawLx2 <= endX - 1) {
-            ctx.beginPath();
             ctx.moveTo(rawLx2, loopTop);
             ctx.lineTo(rawLx2, loopTop + loopH);
-            ctx.stroke();
+            hasLoopBrackets = true;
           }
         }
-
-        // 3. Scrolling 3-band frequency-colored waveform locked to beatgrid
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 2.1;
-        for (var wx = startX + 2; wx <= endX - 2; wx += barStep) {
-          var beatPos = scrollBeat + (wx - playheadX) / beatPx;
-          var beatFrac = ((beatPos % 1) + 1) % 1;
-          var beatInBar = (((Math.floor(beatPos) % 4) + 4) % 4);
-
-          var kick = Math.exp(-beatFrac * 7.2) * (beatInBar === 0 ? 0.58 : 0.44);
-          var snare = (beatInBar === 1 || beatInBar === 3) ? Math.exp(-beatFrac * 9.0) * 0.28 : 0;
-          var groove =
-            0.18 +
-            0.16 * Math.abs(Math.sin(beatPos * Math.PI * 2 + deck.phase)) +
-            0.10 * Math.abs(Math.cos(beatPos * Math.PI * 4 - deck.phase * 0.5));
-          var phrase = 0.72 + 0.28 * Math.sin(beatPos * 0.39 + deck.phase);
-          var amp = clamp((kick + snare + groove) * phrase, 0.14, 1.0);
-
-          var barColor = deck.bodyColor;
-          if (beatFrac < 0.16 && amp > 0.58) {
-            barColor = PALETTE.crimson;
-          } else if ((beatInBar === 1 || beatInBar === 3) && beatFrac < 0.24) {
-            barColor = PALETTE.cobalt;
-          } else if (beatFrac > 0.42 && beatFrac < 0.62) {
-            barColor = PALETTE.teal;
-          }
-
-          var eFade = edgeFadeAt(wx);
-          var playBoost = Math.abs(wx - playheadX) < 10 ? 0.20 : 0;
-          var barAlpha = clamp((0.46 + amp * 0.34 + playBoost) * eFade, 0, 0.94) * alpha;
-          var barH = Math.max(1.5, amp * waveHalfH);
-
-          ctx.strokeStyle = 'rgba(' + barColor + ', ' + barAlpha.toFixed(4) + ')';
-          ctx.beginPath();
-          ctx.moveTo(wx, deck.waveMidY - barH);
-          ctx.lineTo(wx, deck.waveMidY + barH);
+        if (hasLoopBrackets) {
           ctx.stroke();
         }
 
-        // 4. Vertical beatgrid lines & monospace bar numbers
+        // 3. Beat-space-locked batched 3-band waveform (3 stroke calls per deck)
+        var minSample = Math.ceil((scrollBeat - (playheadX - (startX + 2)) / beatPx) * BEATGRID_BARS_PER_BEAT);
+        var maxSample = Math.floor((scrollBeat + (endX - 2 - playheadX) / beatPx) * BEATGRID_BARS_PER_BEAT);
+        var bandColors = [PALETTE.crimson, deck.bodyColor, PALETTE.teal];
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.4;
+        for (var band = 0; band < 3; band++) {
+          var hasBandPath = false;
+          ctx.beginPath();
+          for (var s = minSample; s <= maxSample; s++) {
+            var sampleIdx = ((s % BEATGRID_SAMPLES) + BEATGRID_SAMPLES) % BEATGRID_SAMPLES;
+            var sample = deck.table[sampleIdx];
+            if (sample.band !== band) {
+              continue;
+            }
+            var wx = playheadX + (s / BEATGRID_BARS_PER_BEAT - scrollBeat) * beatPx;
+            if (wx < startX + 1.5 || wx > endX - 1.5) {
+              continue;
+            }
+            var barH = Math.max(1.5, sample.amp * waveHalfH);
+            ctx.moveTo(wx, deck.waveMidY - barH);
+            ctx.lineTo(wx, deck.waveMidY + barH);
+            hasBandPath = true;
+          }
+          if (hasBandPath) {
+            ctx.strokeStyle = makeStripGradient(bandColors[band], deck.waveMidY, 0.68, 0.88);
+            ctx.stroke();
+          }
+        }
+
+        // 4. Batched vertical beatgrid lines + monospace bar numbers (2 stroke calls per deck)
         ctx.lineCap = 'butt';
+        var minorExtent = waveHalfH + gridPad * 0.3;
+        var majorExtent = waveHalfH + gridPad;
+
+        ctx.beginPath();
+        var hasMinorGrid = false;
+        for (var bMin = minBeat; bMin <= maxBeat; bMin++) {
+          if ((((bMin % 4) + 4) % 4) === 0) {
+            continue;
+          }
+          var bxMin = playheadX + (bMin - scrollBeat) * beatPx;
+          if (bxMin < startX || bxMin > endX) {
+            continue;
+          }
+          ctx.moveTo(bxMin, deck.waveMidY - minorExtent);
+          ctx.lineTo(bxMin, deck.waveMidY + minorExtent);
+          hasMinorGrid = true;
+        }
+        if (hasMinorGrid) {
+          ctx.strokeStyle = makeStripGradient(PALETTE.graphite, deck.waveMidY, 0.28, 0.36);
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        var hasMajorGrid = false;
         ctx.font = "600 8px 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        for (var b = minBeat; b <= maxBeat; b++) {
-          var bx = playheadX + (b - scrollBeat) * beatPx;
-          if (bx < startX || bx > endX) {
+        for (var bMaj = minBeat; bMaj <= maxBeat; bMaj++) {
+          if ((((bMaj % 4) + 4) % 4) !== 0) {
             continue;
           }
-          var bFade = edgeFadeAt(bx);
-          var isDownbeat = (((b % 4) + 4) % 4) === 0;
-          var lineExtent = waveHalfH + (isDownbeat ? gridPad : gridPad * 0.3);
+          var bxMaj = playheadX + (bMaj - scrollBeat) * beatPx;
+          if (bxMaj < startX || bxMaj > endX) {
+            continue;
+          }
+          ctx.moveTo(bxMaj, deck.waveMidY - majorExtent);
+          ctx.lineTo(bxMaj, deck.waveMidY + majorExtent);
+          hasMajorGrid = true;
 
-          ctx.strokeStyle = isDownbeat
-            ? 'rgba(' + PALETTE.crimson + ', ' + (0.78 * bFade * alpha).toFixed(4) + ')'
-            : 'rgba(' + PALETTE.graphite + ', ' + (0.30 * bFade * alpha).toFixed(4) + ')';
-          ctx.lineWidth = isDownbeat ? 1.5 : 1.0;
-          ctx.beginPath();
-          ctx.moveTo(bx, deck.waveMidY - lineExtent);
-          ctx.lineTo(bx, deck.waveMidY + lineExtent);
-          ctx.stroke();
-
-          if (isDownbeat && bandH >= 18 && bx >= startX + 12 && bx <= endX - 16) {
-            var barNum = (((Math.floor(b / 4) % 8) + 8) % 8) + 1;
+          if (bandH >= 18 && bxMaj >= startX + 12 && bxMaj <= endX - 16) {
+            var bFade = edgeFadeAt(bxMaj);
+            var barNum = (((Math.floor(bMaj / 4) % 8) + 8) % 8) + 1;
             var numY = deck.isTop ? deck.outerY + 4.5 : deck.outerY - 4.5;
             ctx.fillStyle = 'rgba(' + PALETTE.crimson + ', ' + (0.78 * bFade * alpha).toFixed(4) + ')';
-            ctx.fillText(String(barNum), bx + 3, numY);
+            ctx.fillText(String(barNum), bxMaj + 3, numY);
           }
+        }
+        if (hasMajorGrid) {
+          ctx.strokeStyle = makeStripGradient(PALETTE.crimson, deck.waveMidY, 0.72, 0.88);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
         }
 
         // 5. Anchored Serato / Rekordbox hot-cue flags
