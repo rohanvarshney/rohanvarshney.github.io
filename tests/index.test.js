@@ -139,7 +139,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('src="./assets/js/analytics.js"'), 'Includes shared analytics script');
     assert.ok(htmlContent.includes('data-analytics-event="resume_download"'), 'Tracks resume downloads');
 
-    // Sticky top navigation, left page switcher, Projects dropdown, Résumé CTA, and labeled Option A chips
+    // Sticky top navigation, left page switcher, Projects dropdown, Resume CTA, and labeled Option A chips
     assert.ok(htmlContent.includes('<nav class="topnav" aria-label="Site">'), 'Homepage has sticky site top navigation');
     assert.ok(htmlContent.includes('class="nav-switcher" data-nav-dropdown'), 'Homepage topnav includes standardized page switcher dropdown');
     assert.ok(!htmlContent.includes('id="home-mobile-menu"'), 'Homepage removes legacy mobile-only drawer in favor of unified page switcher');
@@ -147,7 +147,7 @@ test('index.html structure and content', () => {
     assert.ok(!htmlContent.includes('data-analytics-label="Nav Production"'), 'Homepage right-side topnav omits redundant Production link');
     assert.ok(!htmlContent.includes('data-analytics-label="Nav DJing"'), 'Homepage right-side topnav omits redundant DJing link');
     assert.ok(!htmlContent.includes('data-analytics-label="Nav Raas / Garba"'), 'Topnav omits Raas / Garba tab');
-    assert.ok(htmlContent.includes('data-analytics-label="Nav Resume PDF"'), 'Topnav includes Résumé CTA');
+    assert.ok(htmlContent.includes('data-analytics-label="Nav Resume PDF"'), 'Topnav includes Resume CTA');
 
     const homeSwitcherMatch = htmlContent.match(/id="home-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
     assert.ok(homeSwitcherMatch, 'Matches Home Switch Page section');
@@ -159,7 +159,7 @@ test('index.html structure and content', () => {
     assert.ok(!homeSwitcherMatch[0].includes('<span class="nav-switcher-path">/production/</span>'), 'Home switcher omits /production/ path');
     assert.ok(!homeSwitcherMatch[0].includes('<span class="nav-switcher-path">/dj/</span>'), 'Home switcher omits /dj/ path');
     assert.ok(homeSwitcherMatch[0].includes('<span class="nav-switcher-path">Current</span>'), 'Home switcher marks Home as Current');
-    assert.ok(homeSwitcherMatch[0].includes('data-analytics-label="Switcher Resume PDF"'), 'Home switcher includes Résumé PDF link');
+    assert.ok(homeSwitcherMatch[0].includes('data-analytics-label="Switcher Resume PDF"'), 'Home switcher includes Resume PDF link');
     assert.ok(homeSwitcherMatch[0].includes('<span class="nav-switcher-path">PDF &nearr;</span>'), 'Home switcher keeps PDF indicator');
 
     assert.ok(!htmlContent.includes('topnav-brand-name'), 'Homepage topnav brand omits full text name');
@@ -206,14 +206,14 @@ test('index.html structure and content', () => {
     assert.match(htmlContent, /data-analytics-label="SpotKit"[\s\S]*?<span class="pill-arrow" aria-hidden="true">&nearr;<\/span>/, 'Main Projects SpotKit pill uses diagonal up-right arrow');
     assert.strictEqual((htmlContent.match(/href="\/SpotKit\/" target="_blank" rel="noopener noreferrer"/g) || []).length, 3, 'All SpotKit links open in a new tab');
 
-    assert.ok(!htmlContent.includes('fa fa-file"'), 'Homepage replaces generic fa-file icon on Résumé');
-    assert.ok(htmlContent.includes('class="link-pill link-pill-primary"'), 'Homepage highlights Résumé with primary pill CTA');
-    assert.ok(htmlContent.includes('<span class="pill-badge">PDF &nearr;</span>'), 'Homepage Résumé pill includes PDF badge');
+    assert.ok(!htmlContent.includes('fa fa-file"'), 'Homepage replaces generic fa-file icon on Resume');
+    assert.ok(htmlContent.includes('class="link-pill link-pill-primary"'), 'Homepage highlights Resume with primary pill CTA');
+    assert.ok(htmlContent.includes('<span class="pill-badge">PDF &nearr;</span>'), 'Homepage Resume pill includes PDF badge');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline"/g) || []).length, 2, 'LinkedIn and GitHub use labeled outline pills');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline-teal"/g) || []).length, 3, 'Personal links use teal outline pill cards');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-portfolio"/g) || []).length, 3, 'Portfolio links use labeled portfolio pills');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-project(?:\s|")/g) || []).length, 3, 'Project links use labeled project pills');
-    assert.match(htmlContent, /\.social-icons a\.link-pill-primary svg\s*\{\s*fill:\s*none;\s*\}/, 'Résumé pill SVG specificity overrides .social-icons a svg fill');
+    assert.match(htmlContent, /\.social-icons a\.link-pill-primary svg\s*\{\s*fill:\s*none;\s*\}/, 'Resume pill SVG specificity overrides .social-icons a svg fill');
     assert.doesNotMatch(htmlContent, /\.link-pill-portfolio \.link-label\s*\{[^}]*font-weight:\s*bold;/, 'Portfolio pill labels are not bold');
     assert.doesNotMatch(htmlContent, /\.link-pill-project \.link-label\s*\{[^}]*font-weight:\s*bold;/, 'Default project pill labels are not bold');
     assert.match(htmlContent, /\.link-pill-featured \.link-label\s*\{\s*font-weight:\s*bold;\s*\}/, 'Featured pill labels are bold');
@@ -567,7 +567,7 @@ test('raas/index.html structure and content', () => {
     assert.ok(raasContent.includes('src="../assets/freehand-signature-3.png"'), 'Has freehand signature logo');
     assert.ok(raasContent.includes('<nav class="topnav"'), 'Has sticky top navigation header');
     assert.ok(raasContent.includes('class="nav-switcher" data-nav-dropdown'), 'Raas topnav includes page switcher dropdown');
-    assert.ok(raasContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Raas page switcher includes Résumé PDF link');
+    assert.ok(raasContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Raas page switcher includes Resume PDF link');
     const raasSwitcherMatch = raasContent.match(/id="raas-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
     assert.ok(raasSwitcherMatch, 'Matches Raas Switch Page section');
     assert.ok(!raasSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'Raas switcher omits / path');
@@ -691,7 +691,7 @@ test('dj/index.html structure and content', () => {
         'DJ booking form cross-links to Production collab form'
     );
     assert.ok(djContent.includes('class="nav-switcher" data-nav-dropdown'), 'DJ topnav includes page switcher dropdown');
-    assert.ok(djContent.includes('data-analytics-label="Switcher Resume PDF"'), 'DJ page switcher includes Résumé PDF link');
+    assert.ok(djContent.includes('data-analytics-label="Switcher Resume PDF"'), 'DJ page switcher includes Resume PDF link');
     const djSwitcherMatch = djContent.match(/id="dj-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
     assert.ok(djSwitcherMatch, 'Matches DJ Switch Page section');
     assert.ok(!djSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'DJ switcher omits / path');
@@ -836,7 +836,7 @@ test('production/index.html structure and content', () => {
     assert.match(prodContent, /<a class="topnav-brand"[^>]*>[\s\S]*?class="topnav-logo"[\s\S]*?<span class="topnav-brand-dot" aria-hidden="true">&bull;<\/span>[\s\S]*?class="topnav-signature"/, 'Production topnav brand includes neutral bullet separator between logo and signature');
     assert.ok(prodContent.includes('href="../dj/"'), 'Cross-links to DJing');
     assert.ok(prodContent.includes('class="nav-switcher" data-nav-dropdown'), 'Production topnav includes page switcher dropdown');
-    assert.ok(prodContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Production page switcher includes Résumé PDF link');
+    assert.ok(prodContent.includes('data-analytics-label="Switcher Resume PDF"'), 'Production page switcher includes Resume PDF link');
     const prodSwitcherMatch = prodContent.match(/id="production-page-switcher"[\s\S]*?<div class="nav-switcher-mobile-sections">/);
     assert.ok(prodSwitcherMatch, 'Matches Production Switch Page section');
     assert.ok(!prodSwitcherMatch[0].includes('<span class="nav-switcher-path">/</span>'), 'Production switcher omits / path');
@@ -9485,6 +9485,17 @@ test('Core Web Vitals, self-hosted icons, progressive reveal, manifest, 404, llm
 
     const resumeBytes = fs.readFileSync(path.join(__dirname, '..', 'resume.pdf')).toString('latin1');
     assert.ok(resumeBytes.includes('/Title') && resumeBytes.includes('/Author'), 'resume.pdf contains Title and Author PDF metadata');
+    assert.ok(resumeBytes.includes('\\000R\\000e\\000s\\000u\\000m\\000e'), 'resume.pdf Title uses unaccented Resume');
+    assert.ok(!resumeBytes.includes('\\000R\\000\xe9'), 'resume.pdf Title does not use accented Resume');
+
+    for (const relPath of ['index.html', '404.html', 'dj/index.html', 'production/index.html', 'raas/index.html', 'llms.txt']) {
+        const content = fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+        assert.doesNotMatch(
+            content,
+            /r(?:é|&eacute;)sum(?:e|é|&eacute;)|resum(?:é|&eacute;)/i,
+            `${relPath} uses unaccented Resume`
+        );
+    }
 });
 
 test('catalog.js and sync-audio-releases.js assign deterministic, unique slug IDs to all Production and Raas tracks', () => {
