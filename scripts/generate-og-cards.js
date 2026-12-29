@@ -173,7 +173,7 @@ body {
     <img class="sig" src="${assetUrl('assets/freehand-signature-3.png')}">
     <div class="role">SENIOR SOFTWARE ENGINEER @ <span class="lyft">LYFT</span> &middot; NYC</div>
     <div class="pills">
-      <span class="pill">Data &amp; ML Infra</span>
+      <span class="pill">Data &amp; AI/ML Infra</span>
       <span class="pill">DJ &amp; Producer (ROVA)</span>
       <span class="pill">Projects</span>
     </div>
