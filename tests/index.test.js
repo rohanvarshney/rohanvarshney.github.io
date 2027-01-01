@@ -30,8 +30,22 @@ test('index.html structure and content', () => {
     const subIntroLine = 'EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>';
     assert.ok(htmlContent.includes(subIntroLine), 'Has EX-AMAZON · EX-MICROSOFT subtext with brand colors');
     const subIntroIdx = htmlContent.indexOf(subIntroLine);
+    const metaIdx = htmlContent.indexOf('NYC &middot; Georgia Tech &middot; Data &amp; AI/ML Infra');
+    const leftColIdx = htmlContent.indexOf('<div class="left-column">');
+    const ambianceHostIdx = htmlContent.indexOf('data-ambiance-host');
+    const dividerIdx = htmlContent.indexOf('<div class="divider"></div>');
+    const rightColIdx = htmlContent.indexOf('<div class="right-column">');
     const workSectionIdx = htmlContent.indexOf('<h2 id="section-work" class="social-section-title">Work</h2>');
-    assert.ok(introIdx < subIntroIdx && subIntroIdx < workSectionIdx, 'Places EX-AMAZON · EX-MICROSOFT below Lyft title and above Work section');
+    assert.ok(introIdx < subIntroIdx && subIntroIdx < metaIdx && metaIdx < workSectionIdx, 'Places EX-AMAZON · EX-MICROSOFT and meta below Lyft title and above Work section');
+    assert.ok(
+        leftColIdx !== -1 &&
+        leftColIdx < headingIdx &&
+        metaIdx < ambianceHostIdx &&
+        ambianceHostIdx < dividerIdx &&
+        dividerIdx < rightColIdx &&
+        rightColIdx < workSectionIdx,
+        'Places hero identity inside .left-column above portrait and divider, with Work section in .right-column after divider'
+    );
     
     // Profile Image
     assert.ok(htmlContent.includes('src="./assets/img/faces/rohan.jpg"'), 'Has profile picture');
@@ -6936,6 +6950,14 @@ test('index.html responsive layout, sticky portrait, and mobile spacing rules', 
     // Mobile/tablet divider top margin clears .ambiance-canvas bottom extension
     assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.divider\s*\{[^}]*margin:\s*36px 0 24px;/, '.divider clears 36px ambiance canvas at <= 820px');
     assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.divider\s*\{[^}]*margin:\s*32px 0 20px;/, '.divider clears 32px ambiance canvas at <= 560px');
+
+    // Hero identity clears .ambiance-canvas top extension and preserves horizontal ambiance clearance on mobile
+    assert.match(css, /\.hero-identity\s*\{[^}]*max-width:\s*400px;[^}]*margin-bottom:\s*64px;/, '.hero-identity aligns to 400px and clears 64px ambiance canvas on desktop');
+    assert.match(css, /@media \(max-width: 1024px\)[\s\S]*?\.hero-identity\s*\{[^}]*margin-bottom:\s*48px;/, '.hero-identity clears 48px ambiance canvas at <= 1024px');
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.hero-identity\s*\{[^}]*max-width:\s*none;[^}]*margin-bottom:\s*40px;/, '.hero-identity resets max-width and clears 40px ambiance canvas at <= 820px');
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.portrait-stage\s*\{[^}]*padding:\s*0 20px;/, '.portrait-stage preserves 20px horizontal padding at <= 820px');
+    assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.hero-identity\s*\{[^}]*margin-bottom:\s*36px;/, '.hero-identity clears 36px ambiance canvas at <= 560px');
+    assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.portrait-stage\s*\{[^}]*padding:\s*0 16px;/, '.portrait-stage preserves 16px horizontal padding at <= 560px');
 });
 
 

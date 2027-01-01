@@ -653,8 +653,20 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      padding: 32px;
+      padding: 28px 32px 32px;
       position: relative;
+    }
+
+    .hero-identity {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      position: relative;
+      z-index: 2;
+      margin-bottom: 64px;
     }
 
     .portrait-stage {
@@ -817,7 +829,7 @@
     .intro {
       font-size: 1.06rem;
       line-height: 1.55;
-      margin-bottom: 32px;
+      margin-bottom: 0;
       color: #111;
     }
 
@@ -1145,6 +1157,22 @@
         padding: 24px 20px;
       }
 
+      .hero-identity {
+        margin-bottom: 48px;
+      }
+
+      .intro-text {
+        font-size: 0.96rem;
+      }
+
+      .intro-subtext {
+        font-size: 0.82rem;
+      }
+
+      .intro-meta {
+        font-size: 0.78rem;
+      }
+
       .ambiance-canvas {
         inset: -48px;
         width: calc(100% + 96px);
@@ -1195,12 +1223,19 @@
       .left-column {
         flex: none;
         width: 100%;
-        padding: 24px 20px 8px;
+        padding: 0 0 8px;
+      }
+
+      .hero-identity {
+        max-width: none;
+        margin-bottom: 40px;
       }
 
       .portrait-stage {
         position: static;
         top: auto;
+        max-width: 440px;
+        padding: 0 20px;
       }
 
       .ambiance-canvas {
@@ -1232,7 +1267,6 @@
 
       .intro {
         font-size: 1rem;
-        margin-bottom: 24px;
       }
 
       .intro-text {
@@ -1306,7 +1340,16 @@
       }
 
       .left-column {
-        padding: 16px 16px 8px;
+        padding: 0 0 8px;
+      }
+
+      .hero-identity {
+        margin-bottom: 36px;
+      }
+
+      .portrait-stage {
+        max-width: 432px;
+        padding: 0 16px;
       }
 
       .ambiance-canvas {
@@ -1453,6 +1496,23 @@
   <main id="main" class="main-wrap">
   <div class="container">
     <div class="left-column">
+      <header class="hero-identity">
+        <h1 class="question">Rohan Varshney<span class="cursor"></span></h1>
+        <img src="./assets/freehand-signature-3.png" alt="RovA signature" class="hero-signature" width="600" height="340" decoding="async">
+
+        <div class="intro">
+          <div class="intro-text">
+            SENIOR SOFTWARE ENGINEER @ <span class="lyft-pink">LYFT</span>
+          </div>
+          <div class="intro-subtext">
+            EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>
+          </div>
+          <div class="intro-meta">
+            NYC &middot; Georgia Tech &middot; Data &amp; AI/ML Infra
+          </div>
+        </div>
+      </header>
+
       <div class="portrait-stage" data-ambiance-host>
         <div class="image-wrapper">
           <div class="image-background"></div>
@@ -1594,21 +1654,6 @@
     <div class="divider"></div>
 
     <div class="right-column">
-      <h1 class="question">Rohan Varshney<span class="cursor"></span></h1>
-      <img src="./assets/freehand-signature-3.png" alt="RovA signature" class="hero-signature" width="600" height="340" decoding="async">
-
-      <div class="intro">
-        <div class="intro-text">
-          SENIOR SOFTWARE ENGINEER @ <span class="lyft-pink">LYFT</span>
-        </div>
-        <div class="intro-subtext">
-          EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>
-        </div>
-        <div class="intro-meta">
-          NYC &middot; Georgia Tech &middot; Data &amp; AI/ML Infra
-        </div>
-      </div>
-
       <section class="social-section" aria-labelledby="section-work">
         <h2 id="section-work" class="social-section-title">Work</h2>
         <div class="social-section-tagline">Moving data faster to the right places.</div>
