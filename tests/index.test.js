@@ -10874,3 +10874,46 @@ test('homepage protruding cassette loader drops in and plays Production featured
 
     sandbox.SitePlayer.dismiss();
 });
+
+test('cross-page typography, surface, and UI consistency matches homepage gold standard', () => {
+    const homeHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const portfolioCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'portfolio.css'), 'utf8');
+    const raasHtml = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
+    const persistentCss = fs.readFileSync(path.join(__dirname, '..', 'assets', 'css', 'persistent-player.css'), 'utf8');
+    const notFoundHtml = fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8');
+
+    const unifiedMono = "ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace";
+    for (const [label, src] of [
+        ['index.html', homeHtml],
+        ['assets/css/portfolio.css', portfolioCss],
+        ['raas/index.html', raasHtml],
+        ['assets/css/persistent-player.css', persistentCss],
+        ['404.html', notFoundHtml],
+    ]) {
+        assert.ok(src.includes(unifiedMono), `${label} uses unified homepage monospace font stack`);
+        assert.ok(!src.includes("'Courier New', 'Monaco', monospace"), `${label} does not regress to standalone Courier New/Monaco stack`);
+    }
+
+    assert.match(portfolioCss, /\.topnav-cta\s*\{[^}]*font-weight:\s*bold;/, 'portfolio.css .topnav-cta uses bold weight like homepage');
+    assert.match(raasHtml, /\.topnav-cta\s*\{[^}]*font-weight:\s*bold;/, 'raas/index.html .topnav-cta uses bold weight like homepage');
+
+    assert.match(portfolioCss, /\.container\s*\{[^}]*max-width:\s*920px;/, 'portfolio.css .container uses 920px max-width');
+    assert.match(raasHtml, /\.container\s*\{[^}]*max-width:\s*920px;/, 'raas/index.html .container uses 920px max-width');
+
+    assert.match(portfolioCss, /\.title\s*\{[^}]*font-size:\s*2\.5rem;/, 'portfolio.css .title uses 2.5rem matching homepage .question');
+    assert.match(raasHtml, /\.title\s*\{[^}]*font-size:\s*2\.5rem;/, 'raas/index.html .title uses 2.5rem matching homepage .question');
+
+    assert.match(portfolioCss, /\.cursor\s*\{[^}]*height:\s*0\.95em;[^}]*vertical-align:\s*-0\.08em;/, 'portfolio.css .cursor matches homepage .cursor');
+    assert.match(raasHtml, /\.cursor\s*\{[^}]*height:\s*0\.95em;[^}]*vertical-align:\s*-0\.08em;/, 'raas/index.html .cursor matches homepage .cursor');
+
+    assert.match(portfolioCss, /--ink:\s*#111;/, 'portfolio.css defines --ink: #111 matching homepage');
+    assert.match(portfolioCss, /\.section-title\s*\{[^}]*color:\s*var\(--ink\);/, 'portfolio.css .section-title uses var(--ink) matching homepage');
+    assert.match(raasHtml, /\.section-title\s*\{[^}]*color:\s*#111;/, 'raas/index.html .section-title uses #111 matching homepage');
+
+    assert.match(portfolioCss, /--card:\s*#fff;/, 'portfolio.css uses crisp #fff card surface matching homepage pills');
+    assert.match(raasHtml, /\.stat-card\s*\{[^}]*background-color:\s*#fff;/, 'raas/index.html .stat-card uses crisp #fff surface');
+    assert.match(raasHtml, /\.hof-list-card\s*\{[^}]*background-color:\s*#fff;/, 'raas/index.html .hof-list-card uses crisp #fff surface');
+    assert.match(raasHtml, /\.resource-card\s*\{[^}]*background-color:\s*#fff;/, 'raas/index.html .resource-card uses crisp #fff surface');
+
+    assert.ok(!raasHtml.includes('var(--'), 'raas/index.html does not use var(-- custom properties');
+});

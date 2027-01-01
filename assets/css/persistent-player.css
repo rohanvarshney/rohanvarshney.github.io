@@ -18,8 +18,8 @@
   backdrop-filter: saturate(160%) blur(12px);
   border-top: 1px solid #d4d4d4;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.08);
-  font-family: var(--mono, 'Courier New', 'Monaco', monospace);
-  color: var(--ink, #000);
+  font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace);
+  color: var(--ink, #111);
 }
 
 /* Full-width top scrub rail */
@@ -129,7 +129,7 @@
   border-radius: 50%;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text, #333);
+  color: var(--text, #3d3d3d);
   font-size: 0.78rem;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
@@ -138,7 +138,7 @@
 
 .site-player-btn:hover {
   background: rgba(0, 0, 0, 0.06);
-  color: var(--ink, #000);
+  color: var(--ink, #111);
 }
 
 .site-player-btn:disabled {
@@ -148,7 +148,7 @@
 
 .site-player-btn:disabled:hover {
   background: transparent;
-  color: var(--text, #333);
+  color: var(--text, #3d3d3d);
 }
 
 .site-player-btn:focus-visible {
@@ -232,7 +232,7 @@
   font-family: var(--sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif);
   font-size: 0.88rem;
   font-weight: 700;
-  color: var(--ink, #000);
+  color: var(--ink, #111);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -244,7 +244,7 @@
   color: var(--teal, #006778);
   border: 1px solid rgba(0, 103, 120, 0.25);
   border-radius: 999px;
-  font-family: var(--mono, 'Courier New', 'Monaco', monospace);
+  font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -264,7 +264,7 @@
 
 .site-player-meta {
   font-size: 0.72rem;
-  color: var(--muted, #666);
+  color: var(--muted, #555);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -280,7 +280,7 @@
 
 .site-player-time {
   font-size: 0.72rem;
-  color: var(--muted, #666);
+  color: var(--muted, #555);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -300,8 +300,8 @@
   border-radius: 999px;
   border: 1px solid #ccc;
   background: #fff;
-  color: var(--text, #333);
-  font-family: var(--mono, 'Courier New', 'Monaco', monospace);
+  color: var(--text, #3d3d3d);
+  font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace);
   font-size: 0.66rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -338,7 +338,7 @@
   border-radius: 50%;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--muted, #666);
+  color: var(--muted, #555);
   font-family: var(--sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif);
   font-size: 1.2rem;
   line-height: 1;
@@ -349,7 +349,7 @@
 
 .site-player-close:hover {
   background: rgba(0, 0, 0, 0.07);
-  color: var(--ink, #000);
+  color: var(--ink, #111);
 }
 
 /* Body & floating element offsets when persistent player is visible */
