@@ -66,7 +66,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('<h2 id="section-work" class="social-section-title">Work</h2>'), 'Has Work section');
     assert.ok(htmlContent.includes('Moving data faster to the right places.'), 'Has Work tagline');
     assert.ok(htmlContent.includes('<h2 id="section-life" class="social-section-title">Life</h2>'), 'Has Life section');
-    assert.ok(htmlContent.includes('Exploring new spots, fresh tracks, and corners of the city.'), 'Has Life tagline');
+    assert.ok(htmlContent.includes('Exploring new spots, tracks, and city corners.'), 'Has Life tagline');
     assert.ok(htmlContent.includes('<h2 id="section-music" class="social-section-title">Music</h2>'), 'Has Music section');
     assert.ok(htmlContent.includes('Moving crowds to the right frequencies.'), 'Has Music tagline');
     assert.ok(htmlContent.includes('<h2 id="section-code" class="social-section-title">Code</h2>'), 'Has Code section');
