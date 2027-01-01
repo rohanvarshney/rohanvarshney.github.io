@@ -6952,11 +6952,11 @@ test('index.html responsive layout, sticky portrait, and mobile spacing rules', 
     assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.divider\s*\{[^}]*margin:\s*32px 0 20px;/, '.divider clears 32px ambiance canvas at <= 560px');
 
     // Hero identity clears .ambiance-canvas top extension and preserves horizontal ambiance clearance on mobile
-    assert.match(css, /\.hero-identity\s*\{[^}]*max-width:\s*400px;[^}]*margin-bottom:\s*64px;/, '.hero-identity aligns to 400px and clears 64px ambiance canvas on desktop');
-    assert.match(css, /@media \(max-width: 1024px\)[\s\S]*?\.hero-identity\s*\{[^}]*margin-bottom:\s*48px;/, '.hero-identity clears 48px ambiance canvas at <= 1024px');
-    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.hero-identity\s*\{[^}]*max-width:\s*none;[^}]*margin-bottom:\s*40px;/, '.hero-identity resets max-width and clears 40px ambiance canvas at <= 820px');
+    assert.match(css, /\.hero-identity\s*\{[^}]*max-width:\s*400px;[^}]*margin-bottom:\s*84px;/, '.hero-identity aligns to 400px and clears 64px ambiance canvas on desktop');
+    assert.match(css, /@media \(max-width: 1024px\)[\s\S]*?\.hero-identity\s*\{[^}]*margin-bottom:\s*68px;/, '.hero-identity clears 48px ambiance canvas at <= 1024px');
+    assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.hero-identity\s*\{[^}]*max-width:\s*none;[^}]*margin-bottom:\s*56px;/, '.hero-identity resets max-width and clears 36px ambiance canvas at <= 820px');
     assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.portrait-stage\s*\{[^}]*padding:\s*0 20px;/, '.portrait-stage preserves 20px horizontal padding at <= 820px');
-    assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.hero-identity\s*\{[^}]*margin-bottom:\s*36px;/, '.hero-identity clears 36px ambiance canvas at <= 560px');
+    assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.hero-identity\s*\{[^}]*margin-bottom:\s*50px;/, '.hero-identity clears 32px ambiance canvas at <= 560px');
     assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.portrait-stage\s*\{[^}]*padding:\s*0 16px;/, '.portrait-stage preserves 16px horizontal padding at <= 560px');
 });
 
