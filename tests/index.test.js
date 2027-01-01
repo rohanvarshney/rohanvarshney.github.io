@@ -10498,6 +10498,20 @@ test('homepage protruding cassette loader drops in and plays Production featured
     assert.ok(htmlContent.includes('data-cassette-loader'), 'index.html includes data-cassette-loader');
     assert.ok(htmlContent.includes('id="cassette-loader-shell-grad"'), 'Loader SVG uses distinct shell gradient ID');
     assert.ok(htmlContent.includes('id="cassette-loader-label-clip"'), 'Loader SVG uses distinct label clip ID');
+    assert.ok(htmlContent.includes('class="cassette-loader-visual"'), 'Loader wraps SVG in .cassette-loader-visual so hit-box stays stationary');
+    assert.ok(htmlContent.includes('class="cassette-loader-play-icon"'), 'Loader SVG includes .cassette-loader-play-icon');
+    const loaderBtnMatch = htmlContent.match(/<button[^>]*class="cassette-loader"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(loaderBtnMatch, 'Matches .cassette-loader button markup');
+    for (const distractingText of ['SIDE', 'PLAY MIXTAPE', 'ROVA', 'C-90']) {
+        assert.ok(!loaderBtnMatch[1].includes(distractingText), `Loader SVG omits distracting text: ${distractingText}`);
+    }
+    assert.doesNotMatch(
+        htmlContent,
+        /\.cassette-loader:(?:hover|active)\s*(?:,\s*\.cassette-loader:(?:hover|focus-visible)\s*)?\{[^}]*transform:/,
+        '.cassette-loader itself does not translate on hover/active so click hit-box never shifts behind portrait'
+    );
+    assert.ok(htmlContent.includes('.cassette-loader:hover .cassette-loader-visual'), 'Hover transforms .cassette-loader-visual');
+    assert.ok(htmlContent.includes('.cassette-loader:active .cassette-loader-visual'), 'Active transforms .cassette-loader-visual');
     assert.ok(htmlContent.includes('.image-wrapper.is-cassette-dropping .cassette-loader'), 'CSS defines drop-in transition');
     assert.match(
         htmlContent,
@@ -10783,14 +10797,21 @@ test('homepage protruding cassette loader drops in and plays Production featured
     ctrl.renderFrame(0.05);
     assert.strictEqual(cassetteTitleEl.textContent, 'The Floor Has Levels', 'Updates cassette label title to next track');
 
-    // Pause returns portrait to unloaded state with protruding tape re-enabled
+    // Pause returns portrait to unloaded state with protruding tape re-enabled & clears dropping immediately
     sandbox.SitePlayer.pause('mini_player');
     ctrl.renderFrame(0.05);
     assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Returns to unloaded state when paused');
+    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), false, 'Clears is-cassette-dropping immediately when paused');
     assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Sets data-portrait-cassette to idle');
     assert.strictEqual(loaderBtn.disabled, false, 'Re-enables loader button when paused');
     assert.strictEqual(loaderBtn.getAttribute('aria-hidden'), 'false', 'Restores loader button aria-hidden to false');
     assert.strictEqual(loaderBtn.getAttribute('tabindex'), '0', 'Restores loader button to tab order');
+
+    // Immediate re-click after pause (without waiting 380ms) resumes playback cleanly
+    loaderBtn.trigger('click');
+    assert.strictEqual(sandbox.SitePlayer.getState().isPlaying, true, 'Immediate re-click after pause resumes playback');
+    await new Promise((r) => setTimeout(r, 410));
+    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), false, 'Clears is-cassette-dropping after drop animation');
 
     // Non-zero featured index check
     const origCatalog = sandbox.__ROVA_AUDIO_CATALOG;
@@ -10803,9 +10824,6 @@ test('homepage protruding cassette loader drops in and plays Production featured
     sandbox.__ROVA_AUDIO_CATALOG = origCatalog;
 
     // Soft-nav / mount onto /production/ preserves playing state and selects Mashups tab
-    await new Promise((r) => setTimeout(r, 410));
-    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), false, 'Clears is-cassette-dropping after drop animation');
-    loaderBtn.trigger('click');
     ctrl.destroy();
     sandbox.location = new URL('https://rohanvarshney.github.io/production/');
     const prodPlayBtn = makeEl('button', { attrs: { 'data-play-toggle': '' } });

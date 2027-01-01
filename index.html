@@ -717,54 +717,78 @@
 
     .cassette-loader {
       position: absolute;
-      left: 7%;
-      right: 7%;
-      bottom: calc(100% - 16px);
+      left: 8%;
+      right: 8%;
+      bottom: 100%;
+      aspect-ratio: 600 / 74;
       z-index: 1;
       display: block;
       padding: 0;
       border: 0;
       background: transparent;
       cursor: pointer;
+      overflow: visible;
       border-radius: 14px 14px 0 0;
-      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.2));
-      transform: translateY(0);
-      transition: transform 0.38s cubic-bezier(0.22, 1.12, 0.36, 1) 0.12s, opacity 0.24s ease 0.12s, filter 0.22s ease;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .cassette-loader::before {
       content: '';
       position: absolute;
-      inset: -10px -4px 12px;
+      inset: -8px -4px 0;
     }
 
-    .cassette-loader svg {
+    .cassette-loader-visual {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      display: block;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.08));
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 0.36s cubic-bezier(0.22, 1.12, 0.36, 1) 0.12s, opacity 0.24s ease 0.12s, filter 0.2s ease;
+    }
+
+    .cassette-loader-visual svg {
       display: block;
       width: 100%;
       height: auto;
+      pointer-events: none;
     }
 
     .cassette-loader-play-bg {
-      transition: fill 0.2s ease, transform 0.2s ease;
+      transition: fill 0.18s ease, stroke 0.18s ease, transform 0.18s ease;
       transform-origin: 300px 41px;
     }
 
-    .cassette-loader:hover,
-    .cassette-loader:focus-visible {
-      transform: translateY(-4px);
-      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.26));
+    .cassette-loader-play-icon {
+      transition: fill 0.18s ease;
+    }
+
+    .cassette-loader:hover .cassette-loader-visual,
+    .cassette-loader:focus-visible .cassette-loader-visual {
+      transform: translateY(-3px);
+      filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.13));
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
     }
 
     .cassette-loader:hover .cassette-loader-play-bg,
     .cassette-loader:focus-visible .cassette-loader-play-bg {
-      fill: #a50e2d;
-      transform: scale(1.06);
+      fill: #dc143c;
+      stroke: #dc143c;
+      transform: scale(1.07);
     }
 
-    .cassette-loader:active {
-      transform: translateY(5px);
-      transition-duration: 0.08s;
-      transition-delay: 0s;
+    .cassette-loader:hover .cassette-loader-play-icon,
+    .cassette-loader:focus-visible .cassette-loader-play-icon {
+      fill: #ffffff;
+    }
+
+    .cassette-loader:active .cassette-loader-visual {
+      transform: translateY(3px);
+      transition: transform 0.08s ease;
     }
 
     .cassette-loader:focus-visible {
@@ -778,8 +802,8 @@
       left: 6%;
       right: 6%;
       top: 0;
-      height: 5px;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0));
+      height: 4px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0));
       border-radius: 16px 16px 0 0;
       z-index: 2;
       pointer-events: none;
@@ -830,9 +854,13 @@
 
     .image-wrapper.is-cassette-dropping .cassette-loader,
     .image-wrapper.is-cassette-playing .cassette-loader {
-      transform: translateY(calc(100% - 6px));
-      opacity: 0;
       pointer-events: none;
+    }
+
+    .image-wrapper.is-cassette-dropping .cassette-loader-visual,
+    .image-wrapper.is-cassette-playing .cassette-loader-visual {
+      transform: translateY(100%);
+      opacity: 0;
       transition: transform 0.32s cubic-bezier(0.32, 0, 0.24, 1), opacity 0.2s ease 0.12s;
     }
 
@@ -848,7 +876,9 @@
 
     @media (prefers-reduced-motion: reduce) {
       .cassette-loader,
+      .cassette-loader-visual,
       .cassette-loader-play-bg,
+      .cassette-loader-play-icon,
       .image-wrapper::after,
       .profile-image,
       .portrait-cassette {
@@ -1609,47 +1639,45 @@
           <div class="image-background"></div>
           <canvas class="ambiance-canvas" data-ambiance-canvas aria-hidden="true"></canvas>
           <button type="button" class="cassette-loader" data-cassette-loader aria-label="Play featured Production track">
-            <svg viewBox="0 0 600 104" width="600" height="104" role="presentation" aria-hidden="true">
-              <defs>
-                <linearGradient id="cassette-loader-shell-grad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#3e4045" />
-                  <stop offset="55%" stop-color="#2c2e32" />
-                  <stop offset="100%" stop-color="#1e2024" />
-                </linearGradient>
-                <clipPath id="cassette-loader-label-clip">
-                  <rect x="46" y="16" width="508" height="88" rx="12" ry="12" />
-                </clipPath>
-              </defs>
-              <rect x="0" y="0" width="600" height="104" rx="16" ry="16" fill="url(#cassette-loader-shell-grad)" />
-              <rect x="2" y="2" width="596" height="100" rx="14" ry="14" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
-              <!-- Top spine notches & groove -->
-              <rect x="92" y="0" width="34" height="9" rx="2.5" fill="#17181b" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
-              <rect x="474" y="0" width="34" height="9" rx="2.5" fill="#17181b" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
-              <rect x="196" y="4" width="208" height="4" rx="2" fill="#191a1d" />
-              <!-- Top corner Philips screws -->
-              <circle cx="26" cy="26" r="8.5" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
-              <path d="M22.8 22.8 L29.2 29.2 M29.2 22.8 L22.8 29.2" stroke="#222427" stroke-width="2" stroke-linecap="round" />
-              <circle cx="574" cy="26" r="8.5" fill="#8b8e93" stroke="#18191c" stroke-width="1.5" />
-              <path d="M570.8 22.8 L577.2 29.2 M577.2 22.8 L570.8 29.2" stroke="#222427" stroke-width="2" stroke-linecap="round" />
-              <!-- Vintage cream label -->
-              <rect x="46" y="16" width="508" height="88" rx="12" ry="12" fill="#fcf0da" stroke="#1a1b1e" stroke-width="1.5" />
-              <g clip-path="url(#cassette-loader-label-clip)">
-                <text x="66" y="34" fill="#232220" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10" font-weight="700" letter-spacing="1.2">SIDE</text>
-                <text x="66" y="62" fill="#232220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="28" font-weight="800">A</text>
-                <g>
-                  <rect class="cassette-loader-play-bg" x="184" y="23" width="232" height="36" rx="18" fill="#dc143c" />
-                  <polygon points="210,33 210,49 224,41" fill="#ffffff" />
-                  <text x="234" y="45.5" fill="#ffffff" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="13.5" font-weight="700" letter-spacing="1.4">PLAY MIXTAPE</text>
+            <span class="cassette-loader-visual" aria-hidden="true">
+              <svg viewBox="0 0 600 96" width="600" height="96" role="presentation" aria-hidden="true">
+                <defs>
+                  <linearGradient id="cassette-loader-shell-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#e2e4e8" />
+                    <stop offset="55%" stop-color="#d3d6dc" />
+                    <stop offset="100%" stop-color="#c3c7cf" />
+                  </linearGradient>
+                  <clipPath id="cassette-loader-label-clip">
+                    <rect x="48" y="15" width="504" height="81" rx="10" ry="10" />
+                  </clipPath>
+                </defs>
+                <rect x="1" y="1" width="598" height="94" rx="15" ry="15" fill="url(#cassette-loader-shell-grad)" stroke="rgba(24, 28, 36, 0.18)" stroke-width="1.5" />
+                <line x1="16" y1="2.5" x2="584" y2="2.5" stroke="rgba(255, 255, 255, 0.65)" stroke-width="1" />
+                <!-- Top spine write-protect notches & center groove -->
+                <rect x="88" y="1" width="32" height="7" rx="2" fill="#b4b8c2" stroke="rgba(24, 28, 36, 0.12)" stroke-width="1" />
+                <rect x="480" y="1" width="32" height="7" rx="2" fill="#b4b8c2" stroke="rgba(24, 28, 36, 0.12)" stroke-width="1" />
+                <rect x="216" y="3" width="168" height="3" rx="1.5" fill="rgba(24, 28, 36, 0.12)" />
+                <!-- Recessed corner Philips screws -->
+                <circle cx="26" cy="28" r="7.5" fill="#b9bdc6" stroke="rgba(24, 28, 36, 0.18)" stroke-width="1" />
+                <path d="M23.2 25.2 L28.8 30.8 M28.8 25.2 L23.2 30.8" stroke="#6c727d" stroke-width="1.5" stroke-linecap="round" />
+                <circle cx="574" cy="28" r="7.5" fill="#b9bdc6" stroke="rgba(24, 28, 36, 0.18)" stroke-width="1" />
+                <path d="M571.2 25.2 L576.8 30.8 M576.8 25.2 L571.2 30.8" stroke="#6c727d" stroke-width="1.5" stroke-linecap="round" />
+                <!-- Low-contrast warm-stone label -->
+                <rect x="48" y="15" width="504" height="81" rx="10" ry="10" fill="#f1f0ec" stroke="rgba(24, 28, 36, 0.10)" stroke-width="1" />
+                <g clip-path="url(#cassette-loader-label-clip)">
+                  <line x1="72" y1="31" x2="246" y2="31" stroke="rgba(24, 28, 36, 0.11)" stroke-width="1" />
+                  <line x1="72" y1="43" x2="246" y2="43" stroke="rgba(24, 28, 36, 0.11)" stroke-width="1" />
+                  <line x1="72" y1="55" x2="246" y2="55" stroke="rgba(24, 28, 36, 0.11)" stroke-width="1" />
+                  <line x1="354" y1="31" x2="528" y2="31" stroke="rgba(24, 28, 36, 0.11)" stroke-width="1" />
+                  <line x1="354" y1="43" x2="528" y2="43" stroke="rgba(24, 28, 36, 0.11)" stroke-width="1" />
+                  <line x1="354" y1="55" x2="528" y2="55" stroke="rgba(24, 28, 36, 0.11)" stroke-width="1" />
+                  <rect x="48" y="66" width="504" height="4.5" fill="#e63946" opacity="0.34" />
+                  <rect x="48" y="71.5" width="504" height="4.5" fill="#006778" opacity="0.28" />
+                  <circle class="cassette-loader-play-bg" cx="300" cy="41" r="20" fill="#ffffff" stroke="rgba(220, 20, 60, 0.38)" stroke-width="1.8" />
+                  <polygon class="cassette-loader-play-icon" points="294.5,32.5 294.5,49.5 309.5,41" fill="#dc143c" />
                 </g>
-                <text x="534" y="40" text-anchor="end" fill="#6f6659" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.8">ROVA</text>
-                <text x="534" y="57" text-anchor="end" fill="#8b8173" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="10.5" font-weight="700" letter-spacing="1.2">C-90</text>
-                <!-- Retro stripes peeking at the seam -->
-                <rect x="46" y="66" width="508" height="10" fill="#e63946" />
-                <rect x="46" y="76" width="508" height="10" fill="#f4a626" />
-                <rect x="46" y="86" width="508" height="10" fill="#7bc950" />
-                <rect x="46" y="96" width="508" height="10" fill="#1cb5ac" />
-              </g>
-            </svg>
+              </svg>
+            </span>
           </button>
           <picture>
             <source srcset="./assets/img/faces/rohan.webp" type="image/webp">

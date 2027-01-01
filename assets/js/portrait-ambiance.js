@@ -732,6 +732,12 @@
         if (isPlaying) {
           wrapper.classList.add('is-cassette-playing');
         } else {
+          if (dropTimer !== null) {
+            clearTimeout(dropTimer);
+            dropTimer = null;
+          }
+          cassette.dropping = false;
+          wrapper.classList.remove('is-cassette-dropping');
           wrapper.classList.remove('is-cassette-playing');
         }
         host.setAttribute('data-portrait-cassette', isPlaying ? 'playing' : 'idle');
@@ -2227,7 +2233,15 @@
       }
     }
 
-    function onCassetteLoaderClick() {
+    function onCassetteLoaderClick(event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        if (typeof event.stopPropagation === 'function') {
+          event.stopPropagation();
+        }
+      }
       if (state.isDestroyed || cassette.playing || cassette.dropping) {
         return;
       }
