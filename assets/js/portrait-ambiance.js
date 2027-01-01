@@ -356,7 +356,9 @@
       leftAngle: 0,
       rightAngle: 18,
       lastRenderedTitle: '',
-      lastRenderedPlaying: null
+      lastRenderedPlaying: null,
+      lastLeftTapeR: '',
+      lastRightTapeR: ''
     };
 
     var motionQuery = typeof window.matchMedia === 'function'
@@ -759,10 +761,18 @@
           rightReel.setAttribute('transform', 'rotate(' + cassette.rightAngle.toFixed(2) + ' 416 158)');
         }
         if (leftTape) {
-          leftTape.setAttribute('r', lerp(104, 68, cassette.progress).toFixed(1));
+          var nextLeftR = lerp(104, 68, cassette.progress).toFixed(1);
+          if (nextLeftR !== cassette.lastLeftTapeR) {
+            cassette.lastLeftTapeR = nextLeftR;
+            leftTape.setAttribute('r', nextLeftR);
+          }
         }
         if (rightTape) {
-          rightTape.setAttribute('r', lerp(68, 104, cassette.progress).toFixed(1));
+          var nextRightR = lerp(68, 104, cassette.progress).toFixed(1);
+          if (nextRightR !== cassette.lastRightTapeR) {
+            cassette.lastRightTapeR = nextRightR;
+            rightTape.setAttribute('r', nextRightR);
+          }
         }
         if (titleEl && displayTitle !== cassette.lastRenderedTitle) {
           cassette.lastRenderedTitle = displayTitle;
@@ -2331,6 +2341,9 @@
       setStyleIndex: setStyleIndex,
       renderFrame: renderFrame,
       syncSize: syncSize,
+      syncCassette: function () {
+        syncCassettePlayback(0);
+      },
       destroy: function () {
         state.isDestroyed = true;
         if (dropTimer !== null) {
@@ -2403,7 +2416,12 @@
     buildProductionFeaturedPayload: buildProductionFeaturedPayload,
     createController: createController,
     init: init,
-    destroy: destroy
+    destroy: destroy,
+    syncCassette: function () {
+      if (activeController && typeof activeController.syncCassette === 'function') {
+        activeController.syncCassette();
+      }
+    }
   };
 
   if (!(typeof window !== 'undefined' && window.__siteRouterSuppressAutoMount)) {

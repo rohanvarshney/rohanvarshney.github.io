@@ -1213,6 +1213,9 @@
 
     syncMiniPlayerUi();
     notifyAttachedAdapter();
+    if (typeof window !== 'undefined' && window.PortraitAmbiance && typeof window.PortraitAmbiance.syncCassette === 'function') {
+      window.PortraitAmbiance.syncCassette();
+    }
   }
 
   function ensureAudio() {
@@ -1669,6 +1672,9 @@
       navigator.mediaSession.playbackState = 'none';
     }
     notifyAttachedAdapter();
+    if (typeof window !== 'undefined' && window.PortraitAmbiance && typeof window.PortraitAmbiance.syncCassette === 'function') {
+      window.PortraitAmbiance.syncCassette();
+    }
   }
 
   function attachPagePlayer(adapter) {

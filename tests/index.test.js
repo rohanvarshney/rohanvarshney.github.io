@@ -10512,6 +10512,36 @@ test('homepage protruding cassette loader drops in and plays Production featured
     );
     assert.ok(htmlContent.includes('.cassette-loader:hover .cassette-loader-visual'), 'Hover transforms .cassette-loader-visual');
     assert.ok(htmlContent.includes('.cassette-loader:active .cassette-loader-visual'), 'Active transforms .cassette-loader-visual');
+    assert.match(
+        htmlContent,
+        /@media \(hover: hover\) and \(pointer: fine\)\s*\{[\s\S]*?\.cassette-loader:hover \.cassette-loader-visual/,
+        'Scopes .cassette-loader:hover inside @media (hover: hover) and (pointer: fine) to avoid sticky mobile hover'
+    );
+    assert.match(
+        htmlContent,
+        /\.image-wrapper\s*\{[^}]*isolation:\s*isolate;[^}]*transform:\s*translateZ\(0\);/,
+        '.image-wrapper establishes isolated GPU stacking context'
+    );
+    assert.match(
+        htmlContent,
+        /\.profile-image\s*\{[^}]*transform:\s*translate3d\(0,\s*0,\s*0\)\s*scale\(1\);[^}]*will-change:\s*opacity,\s*transform;[^}]*backface-visibility:\s*hidden;/,
+        '.profile-image uses GPU-composited layer with 0s pause fade-in delay'
+    );
+    assert.match(
+        htmlContent,
+        /\.portrait-cassette\s*\{[^}]*transform:\s*translate3d\(0,\s*-14px,\s*0\)\s*scale\(0\.97\);[^}]*will-change:\s*opacity,\s*transform;[^}]*backface-visibility:\s*hidden;/,
+        '.portrait-cassette uses GPU-composited layer with 0s pause fade-out delay'
+    );
+    assert.match(
+        htmlContent,
+        /\.image-wrapper\.is-cassette-playing \.profile-image\s*\{[^}]*0\.08s/,
+        '.is-cassette-playing staggers profile-image fade-out by 0.08s'
+    );
+    assert.match(
+        htmlContent,
+        /\.image-wrapper\.is-cassette-playing \.portrait-cassette\s*\{[^}]*0\.1s/,
+        '.is-cassette-playing staggers portrait-cassette fade-in by 0.1s'
+    );
     assert.ok(htmlContent.includes('.image-wrapper.is-cassette-dropping .cassette-loader'), 'CSS defines drop-in transition');
     assert.match(
         htmlContent,
@@ -10678,6 +10708,12 @@ test('homepage protruding cassette loader drops in and plays Production featured
     const rightReel = makeEl('g');
     const leftTape = makeEl('circle');
     const rightTape = makeEl('circle');
+    let leftTapeAttrCalls = 0;
+    let rightTapeAttrCalls = 0;
+    const origLeftSetAttr = leftTape.setAttribute.bind(leftTape);
+    const origRightSetAttr = rightTape.setAttribute.bind(rightTape);
+    leftTape.setAttribute = (k, v) => { if (k === 'r') leftTapeAttrCalls += 1; origLeftSetAttr(k, v); };
+    rightTape.setAttribute = (k, v) => { if (k === 'r') rightTapeAttrCalls += 1; origRightSetAttr(k, v); };
     const cassetteTitleEl = makeEl('text');
 
     canvas.getContext = () => ({
@@ -10797,17 +10833,31 @@ test('homepage protruding cassette loader drops in and plays Production featured
     ctrl.renderFrame(0.05);
     assert.strictEqual(cassetteTitleEl.textContent, 'The Floor Has Levels', 'Updates cassette label title to next track');
 
-    // Pause returns portrait to unloaded state with protruding tape re-enabled & clears dropping immediately
+    // Redundant SVG tape radius writes are skipped when progress is unchanged
+    const initialLeftTapeCalls = leftTapeAttrCalls;
+    const initialRightTapeCalls = rightTapeAttrCalls;
+    ctrl.renderFrame(0.016);
+    ctrl.renderFrame(0.016);
+    assert.strictEqual(leftTapeAttrCalls, initialLeftTapeCalls, 'Skips redundant leftTape r writes when progress unchanged');
+    assert.strictEqual(rightTapeAttrCalls, initialRightTapeCalls, 'Skips redundant rightTape r writes when progress unchanged');
+
+    // Pause immediately syncs PortraitAmbiance without waiting for a rAF renderFrame tick
     sandbox.SitePlayer.pause('mini_player');
-    ctrl.renderFrame(0.05);
-    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Returns to unloaded state when paused');
-    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), false, 'Clears is-cassette-dropping immediately when paused');
-    assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Sets data-portrait-cassette to idle');
+    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Immediately removes is-cassette-playing on SitePlayer.pause');
+    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), false, 'Immediately clears is-cassette-dropping on SitePlayer.pause');
+    assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Immediately sets data-portrait-cassette to idle on SitePlayer.pause');
     assert.strictEqual(loaderBtn.disabled, false, 'Re-enables loader button when paused');
     assert.strictEqual(loaderBtn.getAttribute('aria-hidden'), 'false', 'Restores loader button aria-hidden to false');
     assert.strictEqual(loaderBtn.getAttribute('tabindex'), '0', 'Restores loader button to tab order');
 
-    // Immediate re-click after pause (without waiting 380ms) resumes playback cleanly
+    // togglePlay() and dismiss() also sync PortraitAmbiance immediately
+    sandbox.SitePlayer.togglePlay('mini_player');
+    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), true, 'Immediately sets is-cassette-playing on SitePlayer.togglePlay');
+    sandbox.SitePlayer.dismiss();
+    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Immediately removes is-cassette-playing on SitePlayer.dismiss');
+    assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Immediately sets data-portrait-cassette to idle on SitePlayer.dismiss');
+
+    // Immediate re-click after pause/dismiss (without waiting 380ms) resumes playback cleanly
     loaderBtn.trigger('click');
     assert.strictEqual(sandbox.SitePlayer.getState().isPlaying, true, 'Immediate re-click after pause resumes playback');
     await new Promise((r) => setTimeout(r, 410));

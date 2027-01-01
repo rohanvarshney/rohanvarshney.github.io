@@ -688,6 +688,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      isolation: isolate;
+      transform: translateZ(0);
     }
 
     .image-background {
@@ -746,8 +748,11 @@
       display: block;
       pointer-events: none;
       filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.08));
-      transform: translateY(0);
+      transform: translate3d(0, 0, 0);
       opacity: 1;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
       transition: transform 0.36s cubic-bezier(0.22, 1.12, 0.36, 1) 0.12s, opacity 0.24s ease 0.12s, filter 0.2s ease;
     }
 
@@ -767,27 +772,42 @@
       transition: fill 0.18s ease;
     }
 
-    .cassette-loader:hover .cassette-loader-visual,
+    @media (hover: hover) and (pointer: fine) {
+      .cassette-loader:hover .cassette-loader-visual {
+        transform: translate3d(0, -3px, 0);
+        filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.13));
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+      }
+
+      .cassette-loader:hover .cassette-loader-play-bg {
+        fill: #dc143c;
+        stroke: #dc143c;
+        transform: scale(1.07);
+      }
+
+      .cassette-loader:hover .cassette-loader-play-icon {
+        fill: #ffffff;
+      }
+    }
+
     .cassette-loader:focus-visible .cassette-loader-visual {
-      transform: translateY(-3px);
+      transform: translate3d(0, -3px, 0);
       filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.13));
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
     }
 
-    .cassette-loader:hover .cassette-loader-play-bg,
     .cassette-loader:focus-visible .cassette-loader-play-bg {
       fill: #dc143c;
       stroke: #dc143c;
       transform: scale(1.07);
     }
 
-    .cassette-loader:hover .cassette-loader-play-icon,
     .cassette-loader:focus-visible .cassette-loader-play-icon {
       fill: #ffffff;
     }
 
     .cassette-loader:active .cassette-loader-visual {
-      transform: translateY(3px);
+      transform: translate3d(0, 3px, 0);
       transition: transform 0.08s ease;
     }
 
@@ -830,7 +850,12 @@
       z-index: 2;
       object-fit: cover;
       display: block;
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.08s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      will-change: opacity, transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .portrait-cassette {
@@ -840,10 +865,14 @@
       border-radius: 16px;
       overflow: hidden;
       opacity: 0;
-      transform: translateY(-14px) scale(0.97);
+      transform: translate3d(0, -14px, 0) scale(0.97);
       pointer-events: none;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
-      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+      will-change: opacity, transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      -webkit-mask-image: -webkit-radial-gradient(white, black);
+      transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .portrait-cassette svg {
@@ -859,19 +888,21 @@
 
     .image-wrapper.is-cassette-dropping .cassette-loader-visual,
     .image-wrapper.is-cassette-playing .cassette-loader-visual {
-      transform: translateY(100%);
+      transform: translate3d(0, 100%, 0);
       opacity: 0;
       transition: transform 0.32s cubic-bezier(0.32, 0, 0.24, 1), opacity 0.2s ease 0.12s;
     }
 
     .image-wrapper.is-cassette-playing .profile-image {
       opacity: 0;
-      transform: scale(0.98);
+      transform: translate3d(0, 0, 0) scale(0.98);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
     }
 
     .image-wrapper.is-cassette-playing .portrait-cassette {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
     }
 
     @media (prefers-reduced-motion: reduce) {
