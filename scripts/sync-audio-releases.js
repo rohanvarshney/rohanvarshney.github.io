@@ -338,8 +338,8 @@ function collectMp3Files(dir) {
   return results;
 }
 
-function buildTrackMetadata(fullPath, options = {}) {
-  const relPath = path.relative(AUDIO_DIR, fullPath).split(path.sep).join('/');
+function buildTrackDescriptor(fullPath, audioDir = AUDIO_DIR) {
+  const relPath = path.relative(audioDir, fullPath).split(path.sep).join('/');
   const parts = relPath.split('/');
   const sectionKey = parts[0];
   const section = SECTION_CONFIG[sectionKey];
@@ -348,7 +348,7 @@ function buildTrackMetadata(fullPath, options = {}) {
   }
 
   const subfolder = parts.length > 2 ? parts[1] : null;
-  const subLabel = subfolder
+  const rawSubLabel = subfolder
     ? MASHUP_SUBFOLDER_LABELS[subfolder] || toTitleCase(subfolder)
     : null;
   const subcategory = subfolder ? slugify(subfolder) : null;
@@ -357,46 +357,106 @@ function buildTrackMetadata(fullPath, options = {}) {
   const title = curated ? curated.title : toTitleCase(parts[parts.length - 1]);
   const description = curated
     ? curated.description
-    : subLabel
-      ? `${subLabel} ${section.label}`
+    : rawSubLabel
+      ? `${rawSubLabel} ${section.label}`
       : section.label;
 
   const isRaas = sectionKey === 'mashups' && subfolder === 'raas';
 
+  return {
+    fullPath,
+    relPath,
+    sectionKey,
+    sectionOrder: section.order,
+    sectionLabel: section.label,
+    category: section.category,
+    cover: isRaas ? 'RAAS' : section.cover,
+    subfolder,
+    subcategory,
+    rawSubLabel,
+    subLabel: !isRaas ? rawSubLabel : null,
+    title,
+    description,
+    isRaas,
+    featured: Boolean(curated && curated.featured),
+    order: curated && Number.isFinite(curated.order) ? curated.order : Infinity,
+    year: curated && curated.year ? String(curated.year) : '2026',
+  };
+}
+
+function hydrateTrackRuntime(descriptor, options = {}) {
   let tagResult = null;
   if (!options.noTag) {
-    tagResult = tagMp3File(fullPath, { title, description, isRaas });
+    tagResult = tagMp3File(descriptor.fullPath, {
+      ...descriptor,
+      subLabel: descriptor.rawSubLabel,
+    });
   }
 
-  const duration = getAudioDuration(fullPath);
-  const peaks = getWaveformPeaks(fullPath, 80);
-  const seed = curated && curated.seed ? curated.seed : stableSeed(relPath);
+  const duration = getAudioDuration(descriptor.fullPath);
+  const peaks = getWaveformPeaks(descriptor.fullPath, 80);
+  const curated = CURATED_TRACKS[descriptor.relPath];
+  const seed = curated && curated.seed ? curated.seed : stableSeed(descriptor.relPath);
 
-  const cover = isRaas ? 'RAAS' : section.cover;
-
-  const metaParts = isRaas ? [] : [section.label];
-  if (description) {
-    metaParts.push(description);
+  const metaParts = descriptor.isRaas ? [] : [descriptor.sectionLabel];
+  if (descriptor.description) {
+    metaParts.push(descriptor.description);
   }
   metaParts.push(duration);
 
   return {
-    relPath,
-    sectionKey,
-    sectionOrder: section.order,
-    category: section.category,
-    cover,
-    subfolder,
-    subcategory,
-    subLabel: !isRaas ? subLabel : null,
-    title,
+    id: descriptor.id,
+    relPath: descriptor.relPath,
+    sectionKey: descriptor.sectionKey,
+    sectionOrder: descriptor.sectionOrder,
+    category: descriptor.category,
+    cover: descriptor.cover,
+    subfolder: descriptor.subfolder,
+    subcategory: descriptor.subcategory,
+    subLabel: descriptor.subLabel,
+    title: descriptor.title,
     meta: metaParts.join(' \u00b7 '),
     duration,
     peaks: peaks.join(','),
     seed,
-    featured: Boolean(curated && curated.featured),
-    order: curated && Number.isFinite(curated.order) ? curated.order : Infinity,
+    featured: descriptor.featured,
+    order: descriptor.order,
     tagChanged: Boolean(tagResult && tagResult.changed),
+  };
+}
+
+function buildTrackMetadata(fullPath, options = {}) {
+  const descriptor = buildTrackDescriptor(fullPath, AUDIO_DIR);
+  if (!descriptor) {
+    return null;
+  }
+  const curated = CURATED_TRACKS[descriptor.relPath];
+  descriptor.id =
+    (curated && curated.id ? slugify(curated.id) : '') ||
+    slugify(descriptor.title) ||
+    slugify(path.basename(descriptor.relPath, '.mp3')) ||
+    'track';
+  return hydrateTrackRuntime(descriptor, options);
+}
+
+function collectTrackDescriptors(audioDir = AUDIO_DIR) {
+  const allMp3s = collectMp3Files(audioDir);
+  const tracks = allMp3s
+    .map((fullPath) => buildTrackDescriptor(fullPath, audioDir))
+    .filter(Boolean)
+    .sort(compareTracks);
+
+  const raasTracks = assignUniqueTrackIds(
+    tracks.filter((t) => t.sectionKey === 'mashups' && t.subfolder === 'raas')
+  );
+  const productionTracks = assignUniqueTrackIds(
+    tracks.filter((t) => !(t.sectionKey === 'mashups' && t.subfolder === 'raas'))
+  );
+
+  return {
+    raasTracks,
+    productionTracks,
+    allTracks: [...productionTracks, ...raasTracks],
   };
 }
 
@@ -482,26 +542,19 @@ function writeCatalogJs(productionTracks, raasTracks) {
 
 function syncAudioReleases(options = {}) {
   const noTag = Boolean(options.noTag || process.argv.includes('--no-tag'));
-  const allMp3s = collectMp3Files(AUDIO_DIR);
-  const tracks = allMp3s
-    .map((fullPath) => buildTrackMetadata(fullPath, { noTag }))
-    .filter(Boolean)
-    .sort(compareTracks);
+  const { raasTracks, productionTracks } = collectTrackDescriptors(AUDIO_DIR);
 
-  const raasTracks = assignUniqueTrackIds(
-    tracks.filter((t) => t.sectionKey === 'mashups' && t.subfolder === 'raas')
-  );
-  const productionTracks = assignUniqueTrackIds(
-    tracks.filter((t) => !(t.sectionKey === 'mashups' && t.subfolder === 'raas'))
-  );
+  const hydratedRaas = raasTracks.map((t) => hydrateTrackRuntime(t, { noTag }));
+  const hydratedProduction = productionTracks.map((t) => hydrateTrackRuntime(t, { noTag }));
 
-  writeCatalogJs(productionTracks, raasTracks);
+  writeCatalogJs(hydratedProduction, hydratedRaas);
 
-  const retaggedCount = tracks.filter((t) => t.tagChanged).length;
+  const allHydrated = [...hydratedProduction, ...hydratedRaas];
+  const retaggedCount = allHydrated.filter((t) => t.tagChanged).length;
   if (!noTag) {
-    console.log(`Verified ${tracks.length} MP3s (${retaggedCount} re-tagged with clean ID3v2.3, 100% lossless audio payload).`);
+    console.log(`Verified ${allHydrated.length} MP3s (${retaggedCount} re-tagged with clean ID3v2.3, 100% lossless audio payload).`);
   }
-  console.log(`Generated ${path.relative(ROOT_DIR, CATALOG_JS)} with ${productionTracks.length} production tracks and ${raasTracks.length} Raas tracks.`);
+  console.log(`Generated ${path.relative(ROOT_DIR, CATALOG_JS)} with ${hydratedProduction.length} production tracks and ${hydratedRaas.length} Raas tracks.`);
 }
 
 if (require.main === module) {
@@ -514,6 +567,8 @@ module.exports = {
   slugify,
   assignUniqueTrackIds,
   toTitleCase,
+  buildTrackDescriptor,
+  collectTrackDescriptors,
   buildTrackMetadata,
   compareTracks,
   syncAudioReleases,

@@ -9152,14 +9152,39 @@ test('assets/js/portfolio.js in-page waveform supports pointer drag scrubbing in
 });
 
 test('all 35 MP3s have clean ID3v2.3 portfolio metadata, zero DAW/Music tags, and intact MPEG audio sync', () => {
-    const { stripId3Tags, parseId3v2Frames } = require('../scripts/tag-audio-metadata');
+    const { stripId3Tags, parseId3v2Frames, decodeId3v2Frame } = require('../scripts/tag-audio-metadata');
     const { collectMp3Files } = require('../scripts/sync-audio-releases');
     const audioRoot = path.join(__dirname, '..', 'assets', 'audio');
     const mp3s = collectMp3Files(audioRoot).sort();
     assert.strictEqual(mp3s.length, 35, 'Finds all 35 MP3 files under assets/audio/');
 
+    const catalogJs = fs.readFileSync(path.join(audioRoot, 'catalog.js'), 'utf8');
+    const catalogSandbox = { window: {} };
+    catalogSandbox.window = catalogSandbox;
+    vm.runInContext(catalogJs, vm.createContext(catalogSandbox));
+    const catalogByFile = new Map();
+    for (const section of ['production', 'raas']) {
+        for (const entry of catalogSandbox.__ROVA_AUDIO_CATALOG[section]) {
+            catalogByFile.set(entry.file, { ...entry, section });
+        }
+    }
+
+    const requiredIds = [
+        'TIT2', 'TPE1', 'TPE2', 'TPE4', 'TALB', 'TPUB', 'TIT1', 'TIT3', 'TCON',
+        'TOPE', 'TOAL', 'TOWN', 'TENC', 'TYER', 'TCOP', 'COMM', 'USER',
+        'WOAR', 'WOAF', 'WPUB', 'WCOM', 'WCOP', 'WXXX', 'TXXX',
+    ];
+    const requiredTxxx = [
+        'SOURCE_SITE', 'RIGHTS_CONTACT', 'USAGE', 'CREATOR', 'MIXED_BY',
+        'CANONICAL_URL', 'SOURCE_REPO', 'SOURCE_PATH', 'CATEGORY',
+        'SUBCATEGORY', 'ORIGINAL_SOURCES', 'BOOKING_URL',
+    ];
+
     for (const filePath of mp3s) {
         const rel = path.relative(audioRoot, filePath).split(path.sep).join('/');
+        const catalogEntry = catalogByFile.get(rel);
+        assert.ok(catalogEntry, `${rel} exists in catalog.js`);
+
         const buf = fs.readFileSync(filePath);
         assert.strictEqual(buf.subarray(0, 3).toString('ascii'), 'ID3', `${rel} starts with ID3 header`);
         assert.strictEqual(buf[3], 3, `${rel} uses ID3v2.3`);
@@ -9168,10 +9193,10 @@ test('all 35 MP3s have clean ID3v2.3 portfolio metadata, zero DAW/Music tags, an
 
         const frames = parseId3v2Frames(buf);
         const frameIds = frames.map((f) => f.id);
-        for (const requiredId of ['TIT2', 'TPE1', 'TALB', 'TCOP', 'WOAR', 'COMM', 'TXXX']) {
+        for (const requiredId of requiredIds) {
             assert.ok(frameIds.includes(requiredId), `${rel} contains ${requiredId} frame`);
         }
-        for (const forbiddenId of ['TSS', 'TEN', 'TT2', 'TSSE', 'TENC']) {
+        for (const forbiddenId of ['TSS', 'TEN', 'TT2', 'TSSE']) {
             assert.ok(!frameIds.includes(forbiddenId), `${rel} omits DAW/encoder frame ${forbiddenId}`);
         }
 
@@ -9180,13 +9205,129 @@ test('all 35 MP3s have clean ID3v2.3 portfolio metadata, zero DAW/Music tags, an
         for (const forbiddenStr of ['Logic Pro', 'Music 1.', 'iTunNORM', 'iTunPGAP', 'Software']) {
             assert.ok(!headerText.includes(forbiddenStr), `${rel} ID3 header omits "${forbiddenStr}"`);
         }
-        assert.ok(headerText.includes('ROVA'), `${rel} credits ROVA`);
-        assert.ok(headerText.includes('rohanvar@gmail.com'), `${rel} includes rights contact email`);
-        assert.ok(headerText.includes('SOURCE_SITE') && headerText.includes('RIGHTS_CONTACT') && headerText.includes('USAGE'), `${rel} includes all 3 TXXX watermark tags`);
+
+        const decoded = frames.map(decodeId3v2Frame);
+        const byId = (id) => decoded.find((f) => f.id === id);
+        const txxxMap = new Map(decoded.filter((f) => f.id === 'TXXX').map((f) => [f.description, f.value]));
+        const wxxxMap = new Map(decoded.filter((f) => f.id === 'WXXX').map((f) => [f.description, f.url]));
+
+        assert.strictEqual(byId('TPE1').text, 'ROVA (Rohan Varshney)', `${rel} TPE1`);
+        assert.strictEqual(byId('TPE2').text, 'Rohan Varshney (ROVA)', `${rel} TPE2`);
+        assert.strictEqual(byId('TPE4').text, 'ROVA (Rohan Varshney)', `${rel} TPE4`);
+        assert.strictEqual(byId('TOWN').text, 'Rohan Varshney (ROVA)', `${rel} TOWN`);
+        assert.strictEqual(byId('TPUB').text, 'ROVA \u00b7 rohanvarshney.github.io', `${rel} TPUB`);
+        assert.strictEqual(byId('TENC').text, 'ROVA (rohanvarshney.github.io)', `${rel} TENC`);
+        assert.strictEqual(byId('TYER').text, '2026', `${rel} TYER`);
+        assert.ok(byId('TOPE').text.length > 0, `${rel} TOPE non-empty`);
+        assert.ok(byId('TOAL').text.length > 0, `${rel} TOAL non-empty`);
+
+        const userFrame = byId('USER');
+        assert.strictEqual(userFrame.lang, 'eng', `${rel} USER lang`);
+        assert.ok(
+            userFrame.text.includes('Rohan Varshney (ROVA)') && userFrame.text.includes('rohanvar@gmail.com'),
+            `${rel} USER contains attribution and contact`
+        );
+
+        const isRaas = catalogEntry.section === 'raas';
+        const expectedSectionUrl = isRaas ? 'https://rohanvarshney.github.io/raas/' : 'https://rohanvarshney.github.io/production/';
+        const expectedCanonicalUrl = isRaas
+            ? `https://rohanvarshney.github.io/raas/?track=${encodeURIComponent(catalogEntry.id)}#mashups`
+            : `https://rohanvarshney.github.io/production/?track=${encodeURIComponent(catalogEntry.id)}#releases`;
+
+        assert.strictEqual(byId('WOAR').url, expectedSectionUrl, `${rel} WOAR`);
+        assert.strictEqual(byId('WOAF').url, expectedCanonicalUrl, `${rel} WOAF matches catalog.js id`);
+        assert.strictEqual(byId('WPUB').url, 'https://rohanvarshney.github.io/', `${rel} WPUB`);
+        assert.strictEqual(byId('WCOM').url, 'https://rohanvarshney.github.io/dj/', `${rel} WCOM`);
+        assert.strictEqual(byId('WCOP').url, expectedSectionUrl, `${rel} WCOP`);
+        assert.strictEqual(wxxxMap.get('GITHUB_REPO'), 'https://github.com/rohanvarshney/rohanvarshney.github.io', `${rel} WXXX GITHUB_REPO`);
+        assert.strictEqual(wxxxMap.get('BOOKING'), 'https://rohanvarshney.github.io/dj/', `${rel} WXXX BOOKING`);
+
+        for (const key of requiredTxxx) {
+            assert.ok(txxxMap.has(key) && txxxMap.get(key).length > 0, `${rel} includes TXXX ${key}`);
+        }
+        assert.strictEqual(txxxMap.get('CANONICAL_URL'), expectedCanonicalUrl, `${rel} TXXX CANONICAL_URL`);
+        assert.strictEqual(txxxMap.get('SOURCE_PATH'), `assets/audio/${rel}`, `${rel} TXXX SOURCE_PATH`);
 
         const { audioPayload } = stripId3Tags(buf);
         assert.ok(audioPayload.length > 4 && audioPayload[0] === 0xff && (audioPayload[1] & 0xe0) === 0xe0, `${rel} MPEG payload starts with valid frame sync`);
     }
+});
+
+test('tag-audio-metadata.js parses original sources and round-trips USER and WXXX frames', () => {
+    const {
+        parseOriginalSources,
+        buildId3v23Tag,
+        parseId3v2Frames,
+        decodeId3v2Frame,
+    } = require('../scripts/tag-audio-metadata');
+
+    assert.deepStrictEqual(
+        parseOriginalSources('Moves Like Jagger (Maroon 5) × Like I Do (David Guetta & Martin Garrix)'),
+        {
+            originalArtists: 'Maroon 5 / David Guetta & Martin Garrix',
+            originalTitles: 'Moves Like Jagger × Like I Do',
+        }
+    );
+    assert.deepStrictEqual(
+        parseOriginalSources('The Catalyst × Faint (Linkin Park)'),
+        {
+            originalArtists: 'Linkin Park',
+            originalTitles: 'The Catalyst × Faint',
+        }
+    );
+    assert.deepStrictEqual(
+        parseOriginalSources('Rangilo Maro Dholna (Shubha Mudgal & Sukhwinder Singh) · Hype Edit'),
+        {
+            originalArtists: 'Shubha Mudgal & Sukhwinder Singh',
+            originalTitles: 'Rangilo Maro Dholna',
+        }
+    );
+    assert.deepStrictEqual(
+        parseOriginalSources('Ghoomar (Shreya Ghoshal & Swaroop Khan) · Lounge Edit'),
+        {
+            originalArtists: 'Shreya Ghoshal & Swaroop Khan',
+            originalTitles: 'Ghoomar',
+        }
+    );
+    assert.deepStrictEqual(
+        parseOriginalSources("It's The Time To Disco (Vasundhara Das, KK, Shaan & Loy Mendonsa) · Custom Stage Routine"),
+        {
+            originalArtists: 'Vasundhara Das, KK, Shaan & Loy Mendonsa',
+            originalTitles: "It's The Time To Disco",
+        }
+    );
+    assert.deepStrictEqual(
+        parseOriginalSources('Western Mashup'),
+        {
+            originalArtists: '',
+            originalTitles: '',
+        }
+    );
+
+    const tagBuf = buildId3v23Tag([
+        { id: 'USER', type: 'user', lang: 'eng', text: 'Portfolio preview by Rohan Varshney (ROVA).' },
+        { id: 'WXXX', type: 'wxxx', description: 'GITHUB_REPO', url: 'https://github.com/rohanvarshney/rohanvarshney.github.io' },
+        { id: 'WXXX', type: 'wxxx', description: 'UNICODE_DESC_\u2605', url: 'https://rohanvarshney.github.io/dj/' },
+    ]);
+    const decoded = parseId3v2Frames(tagBuf).map(decodeId3v2Frame);
+    assert.deepStrictEqual(decoded[0], {
+        id: 'USER',
+        type: 'user',
+        lang: 'eng',
+        text: 'Portfolio preview by Rohan Varshney (ROVA).',
+    });
+    assert.deepStrictEqual(decoded[1], {
+        id: 'WXXX',
+        type: 'wxxx',
+        description: 'GITHUB_REPO',
+        url: 'https://github.com/rohanvarshney/rohanvarshney.github.io',
+    });
+    assert.deepStrictEqual(decoded[2], {
+        id: 'WXXX',
+        type: 'wxxx',
+        description: 'UNICODE_DESC_\u2605',
+        url: 'https://rohanvarshney.github.io/dj/',
+    });
 });
 
 test('portfolio.js hydrateAudioCatalogs() dynamically populates featured player and release list idempotently', () => {
