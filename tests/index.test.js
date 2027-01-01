@@ -52,7 +52,7 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('<h2 id="section-work" class="social-section-title">Work</h2>'), 'Has Work section');
     assert.ok(htmlContent.includes('Moving data faster to the right places.'), 'Has Work tagline');
     assert.ok(htmlContent.includes('<h2 id="section-life" class="social-section-title">Life</h2>'), 'Has Life section');
-    assert.ok(htmlContent.includes('Good eats. Good music. Good life.'), 'Has Life tagline');
+    assert.ok(htmlContent.includes('Exploring new spots, fresh tracks, and corners of the city.'), 'Has Life tagline');
     assert.ok(htmlContent.includes('<h2 id="section-music" class="social-section-title">Music</h2>'), 'Has Music section');
     assert.ok(htmlContent.includes('Moving crowds to the right frequencies.'), 'Has Music tagline');
     assert.ok(htmlContent.includes('<h2 id="section-code" class="social-section-title">Code</h2>'), 'Has Code section');
@@ -6928,10 +6928,10 @@ test('index.html responsive layout, sticky portrait, and mobile spacing rules', 
     // Consistent 4px section heading-to-tagline gap & readable typography hierarchy
     assert.match(css, /body\s*\{[^}]*font-family:\s*ui-monospace,[^;]*'Courier New'/, 'body uses ui-monospace ahead of Courier New');
     assert.match(css, /\.social-section-title\s*\{[^}]*font-family:\s*-apple-system,/, '.social-section-title uses system sans-serif stack');
-    assert.match(css, /\.social-section-title\s*\{[^}]*font-size:\s*1\.08rem;[^}]*color:\s*#111;[^}]*margin-bottom:\s*4px;[^}]*font-weight:\s*700;/, '.social-section-title uses high-contrast #111, 1.08rem, 700 weight, and 4px bottom margin');
+    assert.match(css, /\.social-section-title\s*\{[^}]*font-size:\s*0\.99rem;[^}]*color:\s*#111;[^}]*margin-bottom:\s*4px;[^}]*font-weight:\s*700;/, '.social-section-title uses high-contrast #111, 0.99rem, 700 weight, and 4px bottom margin');
     assert.match(css, /\.social-section-head \.social-section-title\s*\{\s*margin-bottom:\s*0;\s*\}/, '.social-section-head .social-section-title resets bottom margin to 0');
     assert.match(css, /\.social-section-tagline\s*\{[^}]*color:\s*#3d3d3d;/, '.social-section-tagline uses #3d3d3d so section titles lead visually');
-    assert.match(css, /\.link-pill\s*\{[^}]*font-family:\s*-apple-system,[^}]*font-size:\s*0\.9rem;/, '.link-pill uses system sans-serif and 0.9rem font size');
+    assert.match(css, /\.link-pill\s*\{[^}]*font-family:\s*-apple-system,[^}]*font-size:\s*0\.86rem;/, '.link-pill uses system sans-serif and 0.86rem font size');
 
     // Mobile/tablet divider top margin clears .ambiance-canvas bottom extension
     assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.divider\s*\{[^}]*margin:\s*36px 0 24px;/, '.divider clears 36px ambiance canvas at <= 820px');
