@@ -212,9 +212,9 @@
     }
 
     body {
-      font-family: 'Courier New', 'Monaco', monospace;
+      font-family: ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace;
       background-color: #f5f5f5;
-      color: #000;
+      color: #111;
       line-height: 1.6;
       min-height: 100vh;
       min-height: 100dvh;
@@ -815,45 +815,49 @@
     }
 
     .intro {
-      font-size: 1.2rem;
-      line-height: 1.8;
+      font-size: 1.12rem;
+      line-height: 1.55;
       margin-bottom: 32px;
-      color: #000;
+      color: #111;
     }
 
     .intro-text {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
       margin-bottom: 0;
-      font-weight: normal;
-      letter-spacing: 0.05em;
+      color: #111;
     }
 
     .lyft-pink {
-      color: #FF00BF;
+      color: #d900a2;
     }
 
     .intro-subtext {
-      font-size: 0.85rem;
-      line-height: 1.6;
-      font-weight: normal;
-      letter-spacing: 0.05em;
-      color: #555;
-      margin-top: 2px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #444;
+      margin-top: 3px;
     }
 
     .amazon-orange {
-      color: #E47911;
+      color: #b85c00;
     }
 
     .microsoft-blue {
-      color: #0078D4;
+      color: #0063b1;
     }
 
     .intro-meta {
-      font-size: 0.76rem;
+      font-size: 0.84rem;
       line-height: 1.5;
-      letter-spacing: 0.03em;
-      color: #666;
-      margin-top: 4px;
+      letter-spacing: 0.02em;
+      color: #4a4a4a;
+      margin-top: 6px;
     }
 
     .site-footer {
@@ -866,8 +870,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px 18px;
-      font-size: 0.74rem;
-      color: #666;
+      font-size: 0.8rem;
+      color: #4a4a4a;
     }
 
     .site-footer-links {
@@ -877,7 +881,7 @@
     }
 
     .site-footer a {
-      color: #555;
+      color: #3d3d3d;
       text-decoration: none;
       transition: color 0.2s;
     }
@@ -898,17 +902,19 @@
       display: flex;
       align-items: baseline;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       margin-bottom: 4px;
     }
 
     .social-section-title {
-      font-size: 0.9rem;
-      color: #666;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 1.08rem;
+      line-height: 1.25;
+      color: #111;
       margin-bottom: 4px;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      font-weight: normal;
+      letter-spacing: 0.08em;
+      font-weight: 700;
     }
 
     .social-section-head .social-section-title {
@@ -916,19 +922,22 @@
     }
 
     .social-section-kicker {
-      font-size: 0.74rem;
-      letter-spacing: 0.02em;
-      color: #dc143c;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: #b81032;
     }
 
     .social-section-kicker.is-teal {
-      color: #006778;
+      color: #005a68;
     }
 
     .social-section-tagline {
-      font-size: 0.9rem;
-      color: #000;
-      margin-bottom: 12px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: #3d3d3d;
+      margin-bottom: 13px;
     }
 
     .social-icons {
@@ -984,11 +993,13 @@
     }
 
     .link-pill {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
       gap: 8px;
-      padding: 7px 12px;
+      padding: 8px 14px;
       border-radius: 9px;
-      font-size: 0.82rem;
-      line-height: 1.2;
+      font-size: 0.9rem;
+      font-weight: 500;
+      line-height: 1.25;
       border: 1px solid transparent;
       transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
     }
@@ -1013,7 +1024,9 @@
     }
 
     .pill-badge {
-      font-size: 0.68rem;
+      font-family: ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
       padding: 2px 6px;
       border-radius: 5px;
       background: rgba(255, 255, 255, 0.2);
@@ -1027,7 +1040,7 @@
     }
 
     .link-pill-outline .link-label {
-      color: #222;
+      color: #111;
     }
 
     .link-pill-outline:hover {
@@ -1042,7 +1055,7 @@
     }
 
     .link-pill-outline-teal .link-label {
-      color: #222;
+      color: #111;
     }
 
     .link-pill-outline-teal:hover {
@@ -1222,12 +1235,33 @@
         margin-bottom: 24px;
       }
 
+      .intro-text {
+        font-size: 1rem;
+      }
+
       .intro-subtext {
-        font-size: 0.78rem;
+        font-size: 0.84rem;
+      }
+
+      .intro-meta {
+        font-size: 0.8rem;
       }
 
       .social-section {
         margin-bottom: 24px;
+      }
+
+      .social-section-title {
+        font-size: 1.02rem;
+      }
+
+      .social-section-tagline {
+        font-size: 0.88rem;
+      }
+
+      .link-pill {
+        font-size: 0.86rem;
+        padding: 7px 12px;
       }
     }
 
@@ -1606,13 +1640,8 @@
 
       <section class="social-section" aria-labelledby="section-life">
         <h2 id="section-life" class="social-section-title">Life</h2>
-        <div class="social-section-tagline">Always exploring, always eating, always listening.</div>
+        <div class="social-section-tagline">Good eats. Good music. Good life.</div>
         <div class="social-icons social-icons-teal">
-          <a href="https://www.instagram.com/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal" aria-label="Instagram"
-            data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Instagram">
-            <i class="fa fa-instagram" aria-hidden="true"></i>
-            <span class="link-label">Instagram</span>
-          </a>
           <a href="https://beliapp.co/app/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal" aria-label="Beli"
             data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Beli">
             <i class="fa fa-cutlery" aria-hidden="true"></i>
@@ -1622,6 +1651,11 @@
             aria-label="Spotify" data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Spotify">
             <i class="fa fa-spotify" aria-hidden="true"></i>
             <span class="link-label">Spotify</span>
+          </a>
+          <a href="https://www.instagram.com/rohanvar" target="_blank" rel="me noopener noreferrer" class="link-pill link-pill-outline-teal" aria-label="Instagram"
+            data-analytics-event="social_link_click" data-analytics-category="personal" data-analytics-label="Instagram">
+            <i class="fa fa-instagram" aria-hidden="true"></i>
+            <span class="link-label">Instagram</span>
           </a>
         </div>
       </section>
@@ -1688,7 +1722,7 @@
           <h2 id="section-code" class="social-section-title">Code</h2>
           <span class="social-section-kicker is-teal">&middot; things I've built</span>
         </div>
-        <div class="social-section-tagline">Taking ideas from concept to code.</div>
+        <div class="social-section-tagline">Taking ideas from concept to reality.</div>
         <div class="social-icons social-icons-teal">
           <a href="https://fuzzarchives.net" target="_blank" rel="noopener noreferrer" class="link-pill link-pill-project link-pill-featured"
             aria-label="FuzzArchives"
