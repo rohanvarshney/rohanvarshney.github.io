@@ -177,6 +177,134 @@
     PALETTE.terracotta
   ];
 
+  function slugifyTrackValue(value) {
+    return String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function getTrackIdFromFile(file) {
+    var raw = String(file || '').trim();
+    if (!raw) {
+      return '';
+    }
+    var base = raw.split('/').pop() || '';
+    base = base.replace(/\.mp3(\?.*)?$/i, '');
+    return slugifyTrackValue(base);
+  }
+
+  function resolveProductionAudioUrl(file) {
+    var trimmedFile = String(file || '').trim();
+    if (!trimmedFile) {
+      return '';
+    }
+    var rawUrl;
+    if (/^https?:\/\//i.test(trimmedFile) || trimmedFile.charAt(0) === '/' || trimmedFile.charAt(0) === '.') {
+      rawUrl = trimmedFile;
+    } else {
+      var encodedFile = trimmedFile
+        .split('/')
+        .map(function (segment) {
+          try {
+            return encodeURIComponent(decodeURIComponent(segment));
+          } catch (e) {
+            return encodeURIComponent(segment);
+          }
+        })
+        .join('/');
+      rawUrl = './assets/audio/' + encodedFile;
+    }
+    try {
+      if (typeof URL === 'function' && typeof window !== 'undefined' && window.location && window.location.href) {
+        return new URL(rawUrl, window.location.href).href;
+      }
+    } catch (e) {}
+    return rawUrl;
+  }
+
+  function buildProductionFeaturedPayload() {
+    var catalog = typeof window !== 'undefined' ? window.__ROVA_AUDIO_CATALOG : null;
+    var tracks = catalog && Array.isArray(catalog.production) ? catalog.production : null;
+    if (!tracks || !tracks.length) {
+      return null;
+    }
+
+    var featured = tracks[0];
+    for (var i = 0; i < tracks.length; i++) {
+      if (tracks[i] && tracks[i].featured) {
+        featured = tracks[i];
+        break;
+      }
+    }
+    if (!featured || !featured.file) {
+      return null;
+    }
+
+    var queueEntries = tracks;
+    if (featured.category) {
+      var sameCategory = tracks.filter(function (item) {
+        return item && item.category === featured.category;
+      });
+      if (sameCategory.length > 1) {
+        queueEntries = sameCategory;
+      }
+    }
+
+    var queue = [];
+    var featuredIdx = -1;
+    for (var j = 0; j < queueEntries.length; j++) {
+      var item = queueEntries[j];
+      if (!item || !item.file) {
+        continue;
+      }
+      var isFeat = item === featured || item.file === featured.file;
+      if (isFeat && featuredIdx === -1) {
+        featuredIdx = queue.length;
+      }
+      queue.push({
+        id: item.id || slugifyTrackValue(item.title) || getTrackIdFromFile(item.file),
+        url: resolveProductionAudioUrl(item.file),
+        trackFile: item.file,
+        title: item.title || 'Track',
+        meta: item.meta || '',
+        durationLabel: item.duration || '',
+        coverText: item.cover || 'ROVA',
+        coverImgSrc: '',
+        coverImgAlt: '',
+        peaks: item.peaks || '',
+        seed: item.seed !== undefined && item.seed !== null ? String(item.seed) : '42',
+        spotifyHref: '',
+        category: item.category || '',
+        subcategory: item.subcategory || '',
+        isFeatured: isFeat,
+        kicker: isFeat ? 'Featured Track' : 'Now playing',
+      });
+    }
+
+    if (!queue.length || featuredIdx === -1) {
+      return null;
+    }
+
+    return {
+      source: {
+        pagePath: '/production/',
+        pageLabel: 'Production',
+        sectionHash: '#releases',
+        analyticsCategory: 'production',
+        playEventName: 'production_audio_play',
+        audioEventPrefix: 'production_audio',
+        album: 'ROVA Production',
+      },
+      track: queue[featuredIdx],
+      queue: queue,
+      queueIndex: featuredIdx,
+      playbackMode: 'continue',
+      playSource: 'home_cassette_drop',
+    };
+  }
+
   function createController(options) {
     var host = options.host;
     var wrapper = options.wrapper;
@@ -217,9 +345,12 @@
     var leftTape = wrapper.querySelector ? wrapper.querySelector('[data-cassette-tape="left"]') : null;
     var rightTape = wrapper.querySelector ? wrapper.querySelector('[data-cassette-tape="right"]') : null;
     var titleEl = wrapper.querySelector ? wrapper.querySelector('[data-cassette-title]') : null;
+    var loaderBtn = wrapper.querySelector ? wrapper.querySelector('[data-cassette-loader]') : null;
+    var dropTimer = null;
 
     var cassette = {
       playing: false,
+      dropping: false,
       progress: 0.35,
       trackTitle: '',
       leftAngle: 0,
@@ -604,6 +735,11 @@
           wrapper.classList.remove('is-cassette-playing');
         }
         host.setAttribute('data-portrait-cassette', isPlaying ? 'playing' : 'idle');
+        if (loaderBtn) {
+          loaderBtn.disabled = isPlaying;
+          loaderBtn.setAttribute('aria-hidden', isPlaying ? 'true' : 'false');
+          loaderBtn.setAttribute('tabindex', isPlaying ? '-1' : '0');
+        }
       }
 
       if (isPlaying) {
@@ -2091,6 +2227,38 @@
       }
     }
 
+    function onCassetteLoaderClick() {
+      if (state.isDestroyed || cassette.playing || cassette.dropping) {
+        return;
+      }
+      var sp = typeof window !== 'undefined' ? window.SitePlayer : null;
+      var payload = buildProductionFeaturedPayload();
+      if (!payload || !sp || typeof sp.playFromPage !== 'function') {
+        return;
+      }
+      cassette.dropping = true;
+      wrapper.classList.add('is-cassette-dropping');
+      if (dropTimer !== null) {
+        clearTimeout(dropTimer);
+      }
+      dropTimer = setTimeout(function () {
+        dropTimer = null;
+        cassette.dropping = false;
+        wrapper.classList.remove('is-cassette-dropping');
+        syncCassettePlayback(0);
+      }, 380);
+      sp.playFromPage(payload);
+      syncCassettePlayback(0);
+    }
+
+    if (loaderBtn) {
+      var initialPayload = buildProductionFeaturedPayload();
+      if (initialPayload && initialPayload.track && initialPayload.track.title) {
+        loaderBtn.setAttribute('aria-label', 'Play featured Production track: ' + initialPayload.track.title);
+      }
+      loaderBtn.addEventListener('click', onCassetteLoaderClick);
+    }
+
     wrapper.addEventListener('pointermove', onWrapperPointerMove);
     wrapper.addEventListener('pointerleave', onWrapperPointerLeave);
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -2151,8 +2319,18 @@
       syncSize: syncSize,
       destroy: function () {
         state.isDestroyed = true;
+        if (dropTimer !== null) {
+          clearTimeout(dropTimer);
+          dropTimer = null;
+        }
+        cassette.dropping = false;
+        wrapper.classList.remove('is-cassette-dropping');
         wrapper.classList.remove('is-cassette-playing');
         host.setAttribute('data-portrait-cassette', 'idle');
+        if (loaderBtn) {
+          loaderBtn.removeEventListener('click', onCassetteLoaderClick);
+          loaderBtn.disabled = false;
+        }
         stopLoop();
         wrapper.removeEventListener('pointermove', onWrapperPointerMove);
         wrapper.removeEventListener('pointerleave', onWrapperPointerLeave);
@@ -2208,6 +2386,7 @@
   window.PortraitAmbiance = {
     AUTO_CYCLE_SECONDS: AUTO_CYCLE_SECONDS,
     STYLES: STYLES,
+    buildProductionFeaturedPayload: buildProductionFeaturedPayload,
     createController: createController,
     init: init,
     destroy: destroy

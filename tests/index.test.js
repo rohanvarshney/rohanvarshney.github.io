@@ -226,14 +226,25 @@ test('index.html structure and content', () => {
     assert.ok(htmlContent.includes('class="link-pill link-pill-primary"'), 'Homepage highlights Resume with primary pill CTA');
     assert.ok(htmlContent.includes('<span class="pill-badge">PDF &nearr;</span>'), 'Homepage Resume pill includes PDF badge');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline"/g) || []).length, 2, 'LinkedIn and GitHub use labeled outline pills');
-    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline-teal"/g) || []).length, 3, 'Personal links use teal outline pill cards');
-    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-portfolio"/g) || []).length, 3, 'Portfolio links use labeled portfolio pills');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-outline-teal(?:\s|")/g) || []).length, 3, 'Personal links use teal outline pill cards');
+    assert.strictEqual((htmlContent.match(/class="link-pill link-pill-portfolio(?:\s|")/g) || []).length, 3, 'Portfolio links use labeled portfolio pills');
     assert.strictEqual((htmlContent.match(/class="link-pill link-pill-project(?:\s|")/g) || []).length, 3, 'Project links use labeled project pills');
     assert.match(htmlContent, /\.social-icons a\.link-pill-primary svg\s*\{\s*fill:\s*none;\s*\}/, 'Resume pill SVG specificity overrides .social-icons a svg fill');
     assert.doesNotMatch(htmlContent, /\.link-pill-portfolio \.link-label\s*\{[^}]*font-weight:\s*bold;/, 'Portfolio pill labels are not bold');
     assert.doesNotMatch(htmlContent, /\.link-pill-project \.link-label\s*\{[^}]*font-weight:\s*bold;/, 'Default project pill labels are not bold');
     assert.match(htmlContent, /\.link-pill-featured \.link-label\s*\{\s*font-weight:\s*bold;\s*\}/, 'Featured pill labels are bold');
-    assert.strictEqual((htmlContent.match(/link-pill-featured"/g) || []).length, 1, 'Only FuzzArchives is marked with link-pill-featured');
+    assert.strictEqual((htmlContent.match(/link-pill-featured"/g) || []).length, 3, 'Instagram, Production, and FuzzArchives are marked with link-pill-featured');
+    assert.ok(htmlContent.includes('class="link-pill link-pill-outline-teal link-pill-featured" aria-label="Instagram"'), 'Instagram pill is marked with link-pill-featured');
+    assert.ok(htmlContent.includes('class="link-pill link-pill-portfolio link-pill-featured" aria-label="Production"'), 'Production pill is marked with link-pill-featured');
+    assert.ok(htmlContent.includes('class="link-pill link-pill-project link-pill-featured"\n            aria-label="FuzzArchives"'), 'FuzzArchives pill is marked with link-pill-featured');
+
+    const footerMatch = htmlContent.match(/<footer class="site-footer">[\s\S]*?<\/footer>/);
+    assert.ok(footerMatch, 'Homepage has site-footer');
+    assert.ok(footerMatch[0].includes('data-analytics-label="Footer Production"'), 'Homepage footer includes Production');
+    assert.ok(footerMatch[0].includes('data-analytics-label="Footer DJing"'), 'Homepage footer includes DJing');
+    assert.ok(footerMatch[0].includes('data-analytics-label="Footer Resume PDF"'), 'Homepage footer includes Resume');
+    assert.ok(!footerMatch[0].includes('href="/raas/"'), 'Homepage footer omits /raas/ link');
+    assert.ok(!footerMatch[0].includes('Footer Raas / Garba'), 'Homepage footer omits Raas / Garba link');
 
     const indexAnchors = htmlContent.match(/<a\b[^>]*>/gi) || [];
     assert.ok(indexAnchors.length >= 25, 'Homepage has topnav, mobile drawer, and body links');
@@ -10466,4 +10477,400 @@ test('assets/css/portfolio.css and raas/index.html use compact two-column mobile
             `${label} spans .player-actions across full width`
         );
     }
+});
+
+test('homepage protruding cassette loader drops in and plays Production featured track in Continue mode', async () => {
+    const htmlContent = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const catalogJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'audio', 'catalog.js'), 'utf8');
+    const sitePlayerJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'site-player.js'), 'utf8');
+    const ambianceJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portrait-ambiance.js'), 'utf8');
+    const portfolioJs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'portfolio.js'), 'utf8');
+
+    // 1. HTML structure, script order, distinct SVG IDs, and CSS rules
+    assert.ok(htmlContent.includes('src="./assets/audio/catalog.js" defer'), 'index.html loads catalog.js deferred');
+    assert.ok(
+        htmlContent.indexOf('./assets/audio/catalog.js') < htmlContent.indexOf('./assets/js/portrait-ambiance.js'),
+        'index.html loads catalog.js before portrait-ambiance.js'
+    );
+    assert.ok(!/<audio\b/i.test(htmlContent), 'index.html has 0 eager <audio> tags');
+    assert.ok(!/\.mp3["']/i.test(htmlContent), 'index.html omits hardcoded .mp3 paths');
+    assert.ok(htmlContent.includes('class="cassette-loader"'), 'index.html includes .cassette-loader button');
+    assert.ok(htmlContent.includes('data-cassette-loader'), 'index.html includes data-cassette-loader');
+    assert.ok(htmlContent.includes('id="cassette-loader-shell-grad"'), 'Loader SVG uses distinct shell gradient ID');
+    assert.ok(htmlContent.includes('id="cassette-loader-label-clip"'), 'Loader SVG uses distinct label clip ID');
+    assert.ok(htmlContent.includes('.image-wrapper.is-cassette-dropping .cassette-loader'), 'CSS defines drop-in transition');
+    assert.match(
+        htmlContent,
+        /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.cassette-loader/,
+        'CSS collapses loader transitions under prefers-reduced-motion'
+    );
+
+    // 2. Interactive playback, Continue queue, double-click guard, pause/dismiss, and /production/ handoff
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            contains(cls) { return set.has(cls); },
+            toggle(cls, force) {
+                if (force === undefined) {
+                    if (set.has(cls)) { set.delete(cls); return false; }
+                    set.add(cls); return true;
+                }
+                if (force) set.add(cls); else set.delete(cls);
+                return Boolean(force);
+            },
+        };
+    }
+
+    function makeEl(tag, { attrs = {}, classes = [], textContent = '', hidden = false, rect = null } = {}) {
+        const attrMap = { ...attrs };
+        const listeners = {};
+        const node = {
+            tagName: tag.toUpperCase(),
+            id: attrs.id || '',
+            attributes: [],
+            children: [],
+            childNodes: [],
+            style: {},
+            hidden,
+            disabled: false,
+            parentNode: null,
+            classList: makeClassList(classes),
+            _text: textContent,
+            get textContent() { return this._text; },
+            set textContent(v) {
+                this._text = String(v);
+                if (v === '') {
+                    this.children = [];
+                    this.childNodes = [];
+                }
+            },
+            set innerHTML(html) {
+                this._innerHTML = html;
+                this._byAttr = {
+                    '[data-sp-progress]': makeEl('div', { attrs: { 'data-sp-progress': '', role: 'slider' } }),
+                    '[data-sp-progress-fill]': makeEl('div', { attrs: { 'data-sp-progress-fill': '' } }),
+                    '[data-sp-prev]': makeEl('button', { attrs: { 'data-sp-prev': '' } }),
+                    '[data-sp-play]': (() => {
+                        const btn = makeEl('button', { attrs: { 'data-sp-play': '' } });
+                        btn.appendChild(makeEl('i', { attrs: { class: 'fa fa-play' } }));
+                        return btn;
+                    })(),
+                    '[data-sp-next]': makeEl('button', { attrs: { 'data-sp-next': '' } }),
+                    '[data-sp-cover]': makeEl('div', { attrs: { 'data-sp-cover': '' } }),
+                    '[data-sp-title]': makeEl('span', { attrs: { 'data-sp-title': '' } }),
+                    '[data-sp-source]': makeEl('a', { attrs: { 'data-sp-source': '', href: '/' } }),
+                    '[data-sp-meta]': makeEl('div', { attrs: { 'data-sp-meta': '' } }),
+                    '[data-sp-time]': makeEl('span', { attrs: { 'data-sp-time': '' } }),
+                    '[data-sp-share]': (() => {
+                        const btn = makeEl('button', { attrs: { 'data-sp-share': '' } });
+                        btn.appendChild(makeEl('i', { attrs: { class: 'fa fa-share-alt' } }));
+                        return btn;
+                    })(),
+                    '[data-sp-close]': makeEl('button', { attrs: { 'data-sp-close': '' } }),
+                };
+                this._modeButtons = [
+                    makeEl('button', { attrs: { 'data-sp-mode': 'loop', 'aria-pressed': 'false' } }),
+                    makeEl('button', { attrs: { 'data-sp-mode': 'continue', 'aria-pressed': 'true' } }),
+                ];
+            },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null; },
+            setAttribute(k, v) {
+                attrMap[k] = String(v);
+                if (k === 'id') this.id = String(v);
+            },
+            removeAttribute(k) { delete attrMap[k]; },
+            hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+            appendChild(child) {
+                child.parentNode = this;
+                this.children.push(child);
+                this.childNodes = this.children;
+                return child;
+            },
+            removeChild(child) {
+                child.parentNode = null;
+                this.children = this.children.filter((c) => c !== child);
+                this.childNodes = this.children;
+            },
+            addEventListener(type, fn) {
+                listeners[type] = listeners[type] || [];
+                listeners[type].push(fn);
+            },
+            removeEventListener(type, fn) {
+                if (!listeners[type]) return;
+                listeners[type] = listeners[type].filter((f) => f !== fn);
+            },
+            trigger(type, ev = {}) {
+                (listeners[type] || []).slice().forEach((fn) => fn(ev));
+            },
+            getBoundingClientRect() { return rect || { left: 0, top: 0, width: 400, height: 267 }; },
+            querySelector(sel) {
+                if (this._byAttr && this._byAttr[sel]) return this._byAttr[sel];
+                if (sel === 'i') return this.children.find((c) => c.tagName === 'I') || null;
+                return null;
+            },
+            querySelectorAll(sel) {
+                if (sel === '[data-sp-mode]') return this._modeButtons || [];
+                if (sel === 'span') return this.children;
+                return [];
+            },
+        };
+        return node;
+    }
+
+    const audioInstances = [];
+    class MockAudio {
+        constructor() {
+            this.src = '';
+            this.preload = '';
+            this.loop = false;
+            this.paused = true;
+            this.ended = false;
+            this.currentTime = 0;
+            this.duration = 120;
+            this.playbackRate = 1;
+            this._listeners = {};
+            audioInstances.push(this);
+        }
+        load() {}
+        addEventListener(type, fn) {
+            this._listeners[type] = this._listeners[type] || [];
+            this._listeners[type].push(fn);
+        }
+        emit(type) {
+            (this._listeners[type] || []).forEach((fn) => fn({}));
+        }
+        play() {
+            this.paused = false;
+            this.ended = false;
+            this.emit('playing');
+            return Promise.resolve();
+        }
+        pause() {
+            this.paused = true;
+            this.emit('pause');
+        }
+    }
+
+    const body = makeEl('body');
+    const head = makeEl('head');
+    const host = makeEl('div', { attrs: { 'data-ambiance-host': '' }, rect: { left: 0, top: 0, width: 400, height: 267 } });
+    const wrapper = makeEl('div', { classes: ['image-wrapper'], rect: { left: 0, top: 0, width: 400, height: 267 } });
+    const canvas = makeEl('canvas', { attrs: { 'data-ambiance-canvas': '' }, rect: { left: -64, top: -64, width: 528, height: 395 } });
+    const image = makeEl('img', { classes: ['profile-image'], rect: { left: 0, top: 0, width: 400, height: 267 } });
+    const loaderBtn = makeEl('button', { attrs: { 'data-cassette-loader': '', 'aria-label': 'Play featured Production track' } });
+    const leftReel = makeEl('g');
+    const rightReel = makeEl('g');
+    const leftTape = makeEl('circle');
+    const rightTape = makeEl('circle');
+    const cassetteTitleEl = makeEl('text');
+
+    canvas.getContext = () => ({
+        font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', textAlign: '', textBaseline: '',
+        save() {}, restore() {}, setTransform() {}, clearRect() {}, beginPath() {}, closePath() {},
+        moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, fill() {}, stroke() {}, fillText() {},
+        createLinearGradient() { return { addColorStop() {} }; },
+        createRadialGradient() { return { addColorStop() {} }; },
+    });
+
+    wrapper.querySelector = (sel) => {
+        if (sel === '[data-cassette-loader]') return loaderBtn;
+        if (sel === '[data-cassette-reel="left"]') return leftReel;
+        if (sel === '[data-cassette-reel="right"]') return rightReel;
+        if (sel === '[data-cassette-tape="left"]') return leftTape;
+        if (sel === '[data-cassette-tape="right"]') return rightTape;
+        if (sel === '[data-cassette-title]') return cassetteTitleEl;
+        return null;
+    };
+    host.querySelector = (sel) => {
+        if (sel === '.image-wrapper') return wrapper;
+        if (sel === '[data-ambiance-canvas]') return canvas;
+        if (sel === '.profile-image') return image;
+        return null;
+    };
+
+    const mockDoc = {
+        readyState: 'complete',
+        hidden: false,
+        title: 'Rohan Varshney — Senior Software Engineer at Lyft | ROVA',
+        body,
+        head,
+        documentElement: { style: {} },
+        createElement: (tag) => makeEl(tag),
+        createDocumentFragment: () => ({ _isFragment: true, children: [], appendChild(c) { this.children.push(c); } }),
+        getElementById: (id) => body.children.find((c) => c.id === id) || null,
+        querySelector: (sel) => (mockDoc._querySelector ? mockDoc._querySelector(sel) : (sel === '[data-ambiance-host]' ? host : null)),
+        querySelectorAll: (sel) => (mockDoc._querySelectorAll ? mockDoc._querySelectorAll(sel) : []),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    };
+
+    const sandbox = {
+        window: null,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0' },
+        location: new URL('https://rohanvarshney.github.io/'),
+        Audio: MockAudio,
+        URL,
+        setTimeout,
+        clearTimeout,
+        matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+        requestAnimationFrame: () => 1,
+        cancelAnimationFrame: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        Math: Object.create(Math, { random: { value: () => 0.5 } }),
+    };
+    sandbox.window = sandbox;
+
+    vm.runInNewContext(catalogJs, sandbox);
+    vm.runInNewContext(sitePlayerJs, sandbox);
+    vm.runInNewContext(ambianceJs, sandbox);
+
+    const expectedMashups = sandbox.__ROVA_AUDIO_CATALOG.production.filter((t) => t.category === 'mashup');
+    const ctrl = sandbox.PortraitAmbiance.init();
+
+    assert.strictEqual(
+        loaderBtn.getAttribute('aria-label'),
+        'Play featured Production track: Move Like I Do',
+        'Hydrates loader button aria-label with featured Production track title'
+    );
+    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Starts unloaded');
+
+    // Click protruding tape
+    loaderBtn.trigger('click');
+
+    const st = sandbox.SitePlayer.getState();
+    assert.strictEqual(st.isPlaying, true, 'Starts playback immediately on click');
+    assert.strictEqual(st.track.title, 'Move Like I Do', 'Plays Production featured track');
+    assert.strictEqual(st.playbackMode, 'continue', 'Enables continue playback mode');
+    assert.strictEqual(st.source.pagePath, '/production/', 'Sets source.pagePath to /production/');
+    assert.strictEqual(st.source.pageLabel, 'Production', 'Sets source.pageLabel to Production');
+    assert.strictEqual(st.source.sectionHash, '#releases', 'Sets source.sectionHash to #releases');
+    assert.strictEqual(st.queue.length, expectedMashups.length, 'Queues all Production mashup tracks');
+    assert.strictEqual(st.queueIndex, 0, 'Starts at featured track index in Mashups queue');
+
+    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), true, 'Adds is-cassette-dropping during drop animation');
+    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), true, 'Switches portrait to spinning cassette');
+    assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'playing', 'Sets data-portrait-cassette to playing');
+    assert.strictEqual(cassetteTitleEl.textContent, 'Move Like I Do', 'Writes featured track title onto cassette label');
+    assert.strictEqual(loaderBtn.disabled, true, 'Disables loader button while playing');
+    assert.strictEqual(loaderBtn.getAttribute('aria-hidden'), 'true', 'Hides loader button from AT while playing');
+    assert.strictEqual(loaderBtn.getAttribute('tabindex'), '-1', 'Removes loader button from tab order while playing');
+
+    const bar = mockDoc.getElementById('site-player-bar');
+    assert.ok(bar && !bar.hidden, 'Opens docked persistent media player');
+    assert.strictEqual(bar.querySelector('[data-sp-title]').textContent, 'Move Like I Do', 'Shows track title in mini-player');
+    assert.strictEqual(bar.querySelector('[data-sp-source]').textContent, 'Production', 'Shows Production badge in mini-player');
+    assert.strictEqual(bar.querySelector('[data-sp-next]').disabled, false, 'Enables Next button in mini-player');
+    assert.strictEqual(bar.querySelectorAll('[data-sp-mode]')[1].getAttribute('aria-pressed'), 'true', 'Highlights Continue mode in mini-player');
+
+    // Rapid double-click must not pause playback
+    loaderBtn.trigger('click');
+    assert.strictEqual(sandbox.SitePlayer.getState().isPlaying, true, 'Double-click does not pause playback');
+
+    // Continue mode advances to index 1 when featured track ends
+    const audio = audioInstances[audioInstances.length - 1];
+    audio.currentTime = 120;
+    audio.paused = true;
+    audio.ended = true;
+    audio.emit('ended');
+
+    const nextSt = sandbox.SitePlayer.getState();
+    assert.strictEqual(nextSt.track.title, 'The Floor Has Levels', 'Continue mode advances to second mashup track');
+    assert.strictEqual(nextSt.queueIndex, 1, 'Updates queueIndex to 1');
+    ctrl.renderFrame(0.05);
+    assert.strictEqual(cassetteTitleEl.textContent, 'The Floor Has Levels', 'Updates cassette label title to next track');
+
+    // Pause returns portrait to unloaded state with protruding tape re-enabled
+    sandbox.SitePlayer.pause('mini_player');
+    ctrl.renderFrame(0.05);
+    assert.strictEqual(wrapper.classList.contains('is-cassette-playing'), false, 'Returns to unloaded state when paused');
+    assert.strictEqual(host.getAttribute('data-portrait-cassette'), 'idle', 'Sets data-portrait-cassette to idle');
+    assert.strictEqual(loaderBtn.disabled, false, 'Re-enables loader button when paused');
+    assert.strictEqual(loaderBtn.getAttribute('aria-hidden'), 'false', 'Restores loader button aria-hidden to false');
+    assert.strictEqual(loaderBtn.getAttribute('tabindex'), '0', 'Restores loader button to tab order');
+
+    // Non-zero featured index check
+    const origCatalog = sandbox.__ROVA_AUDIO_CATALOG;
+    sandbox.__ROVA_AUDIO_CATALOG = {
+        production: origCatalog.production.slice(0, 3).map((t, idx) => ({ ...t, featured: idx === 1 })),
+    };
+    const nonZeroPayload = sandbox.PortraitAmbiance.buildProductionFeaturedPayload();
+    assert.strictEqual(nonZeroPayload.queueIndex, 1, 'Starts at featured track non-zero index');
+    assert.strictEqual(nonZeroPayload.track.title, 'The Floor Has Levels', 'Selects non-zero featured track');
+    sandbox.__ROVA_AUDIO_CATALOG = origCatalog;
+
+    // Soft-nav / mount onto /production/ preserves playing state and selects Mashups tab
+    await new Promise((r) => setTimeout(r, 410));
+    assert.strictEqual(wrapper.classList.contains('is-cassette-dropping'), false, 'Clears is-cassette-dropping after drop animation');
+    loaderBtn.trigger('click');
+    ctrl.destroy();
+    sandbox.location = new URL('https://rohanvarshney.github.io/production/');
+    const prodPlayBtn = makeEl('button', { attrs: { 'data-play-toggle': '' } });
+    const prodLoopBtn = makeEl('button', { attrs: { 'data-playback-mode': 'loop', 'aria-pressed': 'true' } });
+    const prodContinueBtn = makeEl('button', { attrs: { 'data-playback-mode': 'continue', 'aria-pressed': 'false' } });
+    const prodWave = makeEl('div', { attrs: { 'data-waveform': '', 'data-bars': '10', 'data-progress': '0' } });
+    const prodTitleEl = makeEl('h3', { attrs: { 'data-player-title': '' }, textContent: 'Featured Preview' });
+    const prodMetaEl = makeEl('div', { attrs: { 'data-player-meta': '' }, textContent: 'Portfolio audio preview' });
+    const prodTimeEl = makeEl('span', { attrs: { 'data-player-time': '' }, textContent: '0:00' });
+    const prodList = makeEl('ul', { attrs: { id: 'release-list', 'data-catalog-list': 'production', 'data-scroll-categories': 'original mashup' } });
+    const generatedRows = [];
+    prodList.appendChild = (frag) => {
+        const items = frag && frag._isFragment ? frag.children : [frag];
+        items.forEach((item) => {
+            item.parentNode = prodList;
+            generatedRows.push(item);
+        });
+    };
+    prodList.querySelector = (sel) => (sel === '.release.is-active' ? generatedRows.find((r) => r.classList.contains('is-active')) || null : null);
+    prodList.querySelectorAll = (sel) => {
+        if (sel === '[data-catalog-generated="true"]') return generatedRows.slice();
+        if (sel === '[data-release-play]') return [];
+        if (sel === '.release.is-active') return generatedRows.filter((r) => r.classList.contains('is-active'));
+        if (sel === '.release[data-audio-file], .release[data-audio-src]') return generatedRows;
+        return [];
+    };
+    const prodPlayer = makeEl('article', {
+        attrs: {
+            'data-audio-player': '',
+            'data-catalog-section': 'production',
+            'data-audio-base': '../assets/audio/',
+            'data-track-list': '#release-list',
+        },
+    });
+    prodPlayer.querySelector = (sel) => {
+        if (sel === '[data-play-toggle]') return prodPlayBtn;
+        if (sel === '[data-waveform]') return prodWave;
+        if (sel === '[data-player-title]') return prodTitleEl;
+        if (sel === '[data-player-meta]') return prodMetaEl;
+        if (sel === '[data-player-time]') return prodTimeEl;
+        return null;
+    };
+    prodPlayer.querySelectorAll = (sel) => (sel === '[data-playback-mode]' ? [prodLoopBtn, prodContinueBtn] : []);
+    const chipOrig = makeEl('button', { attrs: { 'data-filter': 'original', 'aria-pressed': 'true' }, textContent: 'Originals' });
+    const chipMix = makeEl('button', { attrs: { 'data-filter': 'mix', 'aria-pressed': 'false' }, textContent: 'Mixes & Edits' });
+    const chipMashup = makeEl('button', { attrs: { 'data-filter': 'mashup', 'aria-pressed': 'false' }, textContent: 'Mashups' });
+    const filterGroup = makeEl('div', { attrs: { 'data-filter-group': '#release-list', 'data-filter-empty': '#release-empty' } });
+    filterGroup.querySelectorAll = (sel) => (sel === '[data-filter]' ? [chipOrig, chipMix, chipMashup] : []);
+
+    mockDoc._querySelector = (sel) => (sel === '#release-list' ? prodList : null);
+    mockDoc._querySelectorAll = (sel) => {
+        if (sel === '[data-audio-player][data-catalog-section]') return [prodPlayer];
+        if (sel === '[data-catalog-list]') return [prodList];
+        if (sel === '[data-waveform]') return [prodWave];
+        if (sel === '[data-audio-player]') return [prodPlayer];
+        if (sel === '[data-filter-group]') return [filterGroup];
+        if (sel === '[data-subfilter-group]') return [];
+        if (sel === '#release-list [data-category]') return generatedRows;
+        return [];
+    };
+
+    vm.runInNewContext(portfolioJs, sandbox);
+    assert.strictEqual(chipMashup.getAttribute('aria-pressed'), 'true', 'Production mount selects Mashups filter tab when playing Mashup');
+    assert.strictEqual(prodContinueBtn.getAttribute('aria-pressed'), 'true', 'Production in-page player syncs Continue mode');
+    assert.strictEqual(prodPlayBtn.getAttribute('aria-pressed'), 'true', 'Production in-page player syncs playing state');
+
+    sandbox.SitePlayer.dismiss();
 });
