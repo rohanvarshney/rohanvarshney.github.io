@@ -4,7 +4,7 @@
 
 ## Pages
 
-- [Home](https://rohanvarshney.github.io/): Professional overview, links, software projects, and portfolio navigation.
+- [Home](https://rohanvarshney.github.io/): Work, life, music, and code overview with links to resume, profiles, music pages, and software projects.
 - [DJ ROVA — Bookings](https://rohanvarshney.github.io/dj/): Open-format DJ in Brooklyn, NYC blending Bollywood, house (disco, tech, progressive), hip-hop, and throwbacks for house parties, bars, lounges, and NYC nights. Includes press kit, technical rider, FAQ, and booking inquiry form.
 - [ROVA Production](https://rohanvarshney.github.io/production/): Original music, remixes, custom performance mixes, and studio production services (Logic Pro X).
 - [Raas All Stars XII–XV Archive](https://rohanvarshney.github.io/raas/): Collegiate Raas & Garba mixing portfolio (22 team mixes across 14 colleges, 2 national champion mixes, hall of fame, and mixing resources).

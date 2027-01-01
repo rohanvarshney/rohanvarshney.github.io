@@ -30,8 +30,8 @@ test('index.html structure and content', () => {
     const subIntroLine = 'EX-<span class="amazon-orange">AMAZON</span> &middot; EX-<span class="microsoft-blue">MICROSOFT</span>';
     assert.ok(htmlContent.includes(subIntroLine), 'Has EX-AMAZON · EX-MICROSOFT subtext with brand colors');
     const subIntroIdx = htmlContent.indexOf(subIntroLine);
-    const profSectionIdx = htmlContent.indexOf('<h2 id="section-professional" class="social-section-title">Professional</h2>');
-    assert.ok(introIdx < subIntroIdx && subIntroIdx < profSectionIdx, 'Places EX-AMAZON · EX-MICROSOFT below Lyft title and above Professional section');
+    const workSectionIdx = htmlContent.indexOf('<h2 id="section-work" class="social-section-title">Work</h2>');
+    assert.ok(introIdx < subIntroIdx && subIntroIdx < workSectionIdx, 'Places EX-AMAZON · EX-MICROSOFT below Lyft title and above Work section');
     
     // Profile Image
     assert.ok(htmlContent.includes('src="./assets/img/faces/rohan.jpg"'), 'Has profile picture');
@@ -49,59 +49,59 @@ test('index.html structure and content', () => {
     assert.ok(!htmlContent.includes('data-analytics-label="Culture Card"'), 'Removes Culture Card from Projects');
     
     // Sections and Taglines
-    assert.ok(htmlContent.includes('Professional'), 'Has Professional section');
-    assert.ok(htmlContent.includes('Moving data faster to the right places.'), 'Has Professional tagline');
-    assert.ok(htmlContent.includes('Personal'), 'Has Personal section');
-    assert.ok(htmlContent.includes('Always exploring, always eating, always listening.'), 'Has Personal tagline');
-    assert.ok(htmlContent.includes('Portfolio'), 'Has Portfolio section');
-    assert.ok(htmlContent.includes('Moving crowds to the right frequencies.'), 'Has Portfolio tagline');
-    assert.ok(htmlContent.includes('<h2 id="section-projects" class="social-section-title">Projects</h2>'), 'Has Projects section');
-    assert.ok(htmlContent.includes('Taking ideas from concept to code.'), 'Has Projects tagline');
+    assert.ok(htmlContent.includes('<h2 id="section-work" class="social-section-title">Work</h2>'), 'Has Work section');
+    assert.ok(htmlContent.includes('Moving data faster to the right places.'), 'Has Work tagline');
+    assert.ok(htmlContent.includes('<h2 id="section-life" class="social-section-title">Life</h2>'), 'Has Life section');
+    assert.ok(htmlContent.includes('Always exploring, always eating, always listening.'), 'Has Life tagline');
+    assert.ok(htmlContent.includes('<h2 id="section-music" class="social-section-title">Music</h2>'), 'Has Music section');
+    assert.ok(htmlContent.includes('Moving crowds to the right frequencies.'), 'Has Music tagline');
+    assert.ok(htmlContent.includes('<h2 id="section-code" class="social-section-title">Code</h2>'), 'Has Code section');
+    assert.ok(htmlContent.includes('Taking ideas from concept to code.'), 'Has Code tagline');
 
-    const professionalIndex = htmlContent.indexOf('<h2 id="section-professional" class="social-section-title">Professional</h2>');
-    const personalIndex = htmlContent.indexOf('<h2 id="section-personal" class="social-section-title">Personal</h2>');
-    const portfolioIndex = htmlContent.indexOf('<h2 id="section-portfolio" class="social-section-title">Portfolio</h2>');
-    const projectsIndex = htmlContent.indexOf('<h2 id="section-projects" class="social-section-title">Projects</h2>');
+    const workIndex = htmlContent.indexOf('<h2 id="section-work" class="social-section-title">Work</h2>');
+    const lifeIndex = htmlContent.indexOf('<h2 id="section-life" class="social-section-title">Life</h2>');
+    const musicIndex = htmlContent.indexOf('<h2 id="section-music" class="social-section-title">Music</h2>');
+    const codeIndex = htmlContent.indexOf('<h2 id="section-code" class="social-section-title">Code</h2>');
     const fuzzArchivesIndex = htmlContent.indexOf('data-analytics-label="FuzzArchives"');
     const spotkitIndex = htmlContent.indexOf('data-analytics-label="SpotKit"');
     const beliNormIndex = htmlContent.indexOf('data-analytics-label="Beli Ranking Normalization"');
     assert.ok(
-        professionalIndex !== -1 &&
-        personalIndex !== -1 &&
-        portfolioIndex !== -1 &&
-        projectsIndex !== -1 &&
-        professionalIndex < personalIndex &&
-        personalIndex < portfolioIndex &&
-        portfolioIndex < projectsIndex,
-        'Sections appear in order: Professional -> Personal -> Portfolio -> Projects'
+        workIndex !== -1 &&
+        lifeIndex !== -1 &&
+        musicIndex !== -1 &&
+        codeIndex !== -1 &&
+        workIndex < lifeIndex &&
+        lifeIndex < musicIndex &&
+        musicIndex < codeIndex,
+        'Sections appear in order: Work -> Life -> Music -> Code'
     );
     assert.ok(
-        fuzzArchivesIndex > projectsIndex &&
+        fuzzArchivesIndex > codeIndex &&
         spotkitIndex > fuzzArchivesIndex &&
         beliNormIndex > spotkitIndex,
-        'Projects items appear in order under Projects section: FuzzArchives -> SpotKit -> Beli Ranking Normalization'
+        'Code items appear in order under Code section: FuzzArchives -> SpotKit -> Beli Ranking Normalization'
     );
 
     const instagramIndex = htmlContent.indexOf('data-analytics-label="Instagram"');
     const beliIndex = htmlContent.indexOf('data-analytics-label="Beli"');
     const spotifyIndex = htmlContent.indexOf('data-analytics-label="Spotify"');
     assert.ok(
-        instagramIndex > personalIndex &&
+        instagramIndex > lifeIndex &&
         beliIndex > instagramIndex &&
         spotifyIndex > beliIndex &&
-        spotifyIndex < portfolioIndex,
-        'Personal items appear in order: Instagram -> Beli -> Spotify'
+        spotifyIndex < musicIndex,
+        'Life items appear in order: Instagram -> Beli -> Spotify'
     );
 
     const djingIndex = htmlContent.indexOf('data-analytics-label="DJing"');
     const productionIndex = htmlContent.indexOf('data-analytics-label="Production"');
     const raasIndex = htmlContent.indexOf('data-analytics-label="Raas / Garba"');
     assert.ok(
-        productionIndex > portfolioIndex &&
+        productionIndex > musicIndex &&
         djingIndex > productionIndex &&
         raasIndex > djingIndex &&
-        raasIndex < projectsIndex,
-        'Portfolio items appear in order: Production -> DJing -> Raas / Garba'
+        raasIndex < codeIndex,
+        'Music items appear in order: Production -> DJing -> Raas / Garba'
     );
 
     // Portfolio & Projects Links and Coming Soon Banner
@@ -172,8 +172,10 @@ test('index.html structure and content', () => {
     assert.match(htmlContent, /\.topnav-brand-dot\s*\{[^}]*color:\s*rgba\(0,\s*0,\s*0,\s*0\.32\);/, 'Homepage topnav brand dot uses subtle neutral gray');
     assert.match(htmlContent, /@media \(max-width: 560px\)[\s\S]*?\.topnav-brand \.topnav-brand-dot\s*\{\s*display:\s*none;/, 'Homepage hides .topnav-brand-dot on narrow mobile viewports alongside .topnav-signature');
 
-    const dropdownMatch = htmlContent.match(/<div id="home-projects-menu"[\s\S]*?<\/div>/);
-    assert.ok(dropdownMatch, 'Homepage topnav includes Projects dropdown menu');
+    assert.ok(htmlContent.includes('<div class="nav-switcher-label">Code</div>'), 'Mobile switcher uses Code label');
+    assert.ok(htmlContent.includes('aria-controls="home-code-menu">\n            <span>Code</span>'), 'Topnav dropdown trigger uses Code label');
+    const dropdownMatch = htmlContent.match(/<div id="home-code-menu"[\s\S]*?<\/div>/);
+    assert.ok(dropdownMatch, 'Homepage topnav includes Code dropdown menu');
     assert.match(
         htmlContent,
         /\.nav-dropdown-menu\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*calc\(100vw - 24px\);/,
@@ -4357,17 +4359,17 @@ test('secondary #006778 teal color motif across portfolio pages and assets', () 
     );
     assert.ok(indexContent.includes('#dc143c'), 'Homepage keeps #dc143c primary color');
     assert.ok(indexContent.includes('#006778'), 'Homepage includes #006778 secondary teal motif');
-    const personalSectionMatch = indexContent.match(/<h2 id="section-personal" class="social-section-title">Personal<\/h2>[\s\S]*?<div class="(social-icons[^"]*)">/);
+    const lifeSectionMatch = indexContent.match(/<h2 id="section-life" class="social-section-title">Life<\/h2>[\s\S]*?<div class="(social-icons[^"]*)">/);
     assert.strictEqual(
-        personalSectionMatch && personalSectionMatch[1],
+        lifeSectionMatch && lifeSectionMatch[1],
         'social-icons social-icons-teal',
-        'Homepage applies teal motif to Personal icon row'
+        'Homepage applies teal motif to Life icon row'
     );
-    const projectsSectionMatch = indexContent.match(/<h2 id="section-projects" class="social-section-title">Projects<\/h2>[\s\S]*?<div class="(social-icons[^"]*)">/);
+    const codeSectionMatch = indexContent.match(/<h2 id="section-code" class="social-section-title">Code<\/h2>[\s\S]*?<div class="(social-icons[^"]*)">/);
     assert.strictEqual(
-        projectsSectionMatch && projectsSectionMatch[1],
+        codeSectionMatch && codeSectionMatch[1],
         'social-icons social-icons-teal',
-        'Homepage applies teal motif to Projects icon row'
+        'Homepage applies teal motif to Code icon row'
     );
 
     const raasContent = fs.readFileSync(path.join(__dirname, '..', 'raas', 'index.html'), 'utf8');
